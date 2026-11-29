@@ -152,6 +152,10 @@ msgstr "의뢰 데일리 실행: 체력을 소모하여 선택한 일일 의뢰�
 msgid "进入音游后启动任务，自动演奏当前曲目。"
 msgstr "리듬 게임에 입장한 뒤 작업을 시작하면 현재 곡을 자동으로 연주합니다."
 
+#: src/tasks/trigger/minigame_tasks.py
+msgid "开启后，手动进入对应小游戏即可自动接管。"
+msgstr "켜고 해당 미니게임에 직접 들어가면 자동으로 플레이합니다."
+
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "自动冲刺"
 msgstr "자동 대시"
@@ -175,3 +179,19 @@ msgstr "자동 줍기"
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "检测到可拾取提示时自动连按 F，直到提示消失。"
 msgstr "수집 안내가 감지되면 사라질 때까지 F 키를 자동으로 연타합니다."
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动挖矿"
+msgstr "자동 채광"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
+msgstr "채광할 수 있는 자원이 선택된 것을 확인한 후 F를 한 번 누르고 상호작용 안내가 바뀔 때까지 기다립니다."
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动砍树"
+msgstr "자동 벌목"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
+msgstr "벌목할 수 있는 나무가 선택된 것을 확인한 후 F를 한 번 누르고 상호작용 안내가 바뀔 때까지 기다립니다."
