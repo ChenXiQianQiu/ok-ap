@@ -3,6 +3,7 @@ from enum import Enum
 
 class FeatureList(str, Enum):
     account_switch = 'account_switch'
+    active_check = 'active_check'
     active_daily_check = 'active_daily_check'
     active_daily_claim_task = 'active_daily_claim_task'
     active_daily_exclamation_mark = 'active_daily_exclamation_mark'
@@ -16,7 +17,6 @@ class FeatureList(str, Enum):
     big_month_card_levelup_popup = 'big_month_card_levelup_popup'
     big_month_card_reward_check = 'big_month_card_reward_check'
     big_month_card_task_check = 'big_month_card_task_check'
-    bond_levelup_popup = 'bond_levelup_popup'
     char_button = 'char_button'
     claim_popup = 'claim_popup'
     close_button = 'close_button'
@@ -47,6 +47,7 @@ class FeatureList(str, Enum):
     login_in = 'login_in'
     login_out = 'login_out'
     mail_button_claim_all = 'mail_button_claim_all'
+    mail_claimed_popup = 'mail_claimed_popup'
     menu_backpack = 'menu_backpack'
     pot_category_all_activated = 'pot_category_all_activated'
     shop_check = 'shop_check'
