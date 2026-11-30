@@ -1,4 +1,6 @@
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 import cv2
 
@@ -8,7 +10,7 @@ from src.config import config as app_config
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
 from src.core.base_mixin.runtime_mixin import RuntimeMixin
 from src.core.base_mixin.ui_mixin import UIMixin
-from src.core.config_migration import migrate_config_file_keys, migrate_config_values
+from src.core.config_migration import migrate_config_file_keys, migrate_config_values, migrate_trigger_task_config
 from src.core.game_window import find_game_hwnd
 from src.data.feature_list import FeatureList
 from src.data.page import PageNotFoundError, page_main
@@ -45,6 +47,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
     ``BaseGameTask, TriggerTask``。
     """
 
+    previous_trigger_config: str | None = None
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.current_user = ""  # 记录当前用户
@@ -62,6 +66,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         self._active_time_paused_total = 0.0
         self._seen_executor_pause_start = getattr(self.executor, "pause_start", None)
         self._logged_in = False
+        self._sleep_checks: tuple[Callable[[], None], ...] = ()
 
     @property
     def safe_box(self):
@@ -100,6 +105,28 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
             if remaining <= 0:
                 return True
             super().sleep(min(remaining, 0.1))
+
+    @contextmanager
+    def use_sleep_check(self, check: Callable[[], None], interval: float) -> Iterator[None]:
+        """在一段任务流程内接入框架的睡眠检查，退出时恢复宿主原有检查。"""
+        if interval < 0:
+            yield
+            return
+        previous_checks = self._sleep_checks
+        previous_interval = self.sleep_check_interval
+        if check not in previous_checks:
+            self._sleep_checks = (*previous_checks, check)
+        self.sleep_check_interval = min(previous_interval, interval) if previous_interval >= 0 else interval
+        try:
+            yield
+        finally:
+            self._sleep_checks = previous_checks
+            self.sleep_check_interval = previous_interval
+
+    def sleep_check(self):
+        super().sleep_check()
+        for check in self._sleep_checks:
+            check()
 
     def pause(self):
         if not isinstance(self, TriggerTask) and self._task_pause_started_at is None:
@@ -219,6 +246,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         先做纯键名复制（config_key_migrations），再做值转换（config_value_migrations），
         确保旧格式值（如布尔开关）在复制后仍能被正确转换为新格式（如列表）。
         """
+        if self.previous_trigger_config:
+            migrate_trigger_task_config(type(self).__name__, self.previous_trigger_config)
         key_migrations = {}
         value_migrations = {}
         for klass in type(self).__mro__:
