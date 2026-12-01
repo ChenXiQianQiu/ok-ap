@@ -46,6 +46,16 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成等工具 |
 | `tests/` | unittest 测试 |
 
+## 页面导航与加载
+
+脚本拉起游戏后会先校验首帧和分辨率，再等待 `page_login`。使用 `ForegroundBitBlt` 时，
+启动流程在每次取帧前确认游戏在前台，失焦时恢复游戏窗口。取帧期间失焦会丢弃该帧并重试。
+WGC 等支持后台截图的方式可以在窗口被遮挡时识别登录页。窗口最小化时，启动流程会先恢复窗口。
+
+任务可用 `self.is_loading_screen()` 判断当前画面是否正在加载。在 `self.loop()` 中调用 `self.is_loading_screen(frame)` 可复用本次取帧。
+识别依据是底部徽标两侧分段装饰线的轮廓。切换页面时，每次识别到加载画面都会清零未知页面计时，并等待下一帧。
+加载结束后，连续未识别页面的时间超过 `page_not_found_tolerance` 才会触发 `PageNotFoundError`。加载耗时仍计入导航总时限 `time_out`。
+
 ## 用户数据与实机配队
 
 只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。角色头像和绑定在 `char/`，账号覆盖在
