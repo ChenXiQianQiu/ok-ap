@@ -114,3 +114,95 @@ class TestHomeHarvest(unittest.TestCase):
         # The last frame would trigger a claim if the idle home had not finished.
         task = self.claim_frames(idle_home, idle_home, idle_home, self.home)
         task.click.assert_not_called()
+
+    def test_each_claim_spot_is_claimed_at_most_once_even_when_badges_persist(self):
+        # Both badges remain visible in self.home after each harvest, and the trailing
+        # harvest frame verifies claim() returned on idle instead of looping further.
+        task = self.claim_frames(
+            self.home,
+            self.harvest,
+            self.home,
+            self.harvest,
+            self.home,
+            self.home,
+            self.home,
+            self.harvest,
+        )
+        clicked = [call.args[0].name for call in task.click.call_args_list]
+        self.assertEqual(
+            clicked,
+            [
+                FeatureList.home_building_claim,
+                FeatureList.home_claim_cross,
+                FeatureList.home_ranch_claim,
+                FeatureList.home_claim_cross,
+            ],
+        )
+
+    def test_pending_claim_waits_for_harvest_before_claiming_other_spot(self):
+        # One delayed home frame after clicking building claim should not immediately
+        # consume the ranch claim before the building harvest screen opens.
+        task = self.claim_frames(
+            self.home,
+            self.home,
+            self.harvest,
+            self.home,
+            self.harvest,
+            self.home,
+            self.home,
+            self.home,
+        )
+        clicked = [call.args[0].name for call in task.click.call_args_list]
+        self.assertEqual(
+            clicked,
+            [
+                FeatureList.home_building_claim,
+                FeatureList.home_claim_cross,
+                FeatureList.home_ranch_claim,
+                FeatureList.home_claim_cross,
+            ],
+        )
+
+    def test_unresponsive_claim_spot_is_ignored_after_one_attempt(self):
+        # If clicking building claim never leaves the home page, ignore it after settling
+        # and still claim the ranch once before finishing cleanly.
+        task = self.claim_frames(
+            self.home,
+            self.home,
+            self.home,
+            self.harvest,
+            self.home,
+            self.home,
+            self.home,
+            self.harvest,
+        )
+        clicked = [call.args[0].name for call in task.click.call_args_list]
+        self.assertEqual(
+            clicked,
+            [
+                FeatureList.home_building_claim,
+                FeatureList.home_ranch_claim,
+                FeatureList.home_claim_cross,
+            ],
+        )
+
+    def test_single_claim_spot_ignores_persisting_badge_and_finishes(self):
+        ranch_only = self.home.copy()
+        building = self.templates.get_box_by_name(ranch_only, FeatureList.home_building_claim)
+        ranch_only[building.y:building.y + building.height, building.x:building.x + building.width] = 0
+        task = self.claim_frames(
+            ranch_only,
+            self.harvest,
+            ranch_only,
+            ranch_only,
+            ranch_only,
+            self.harvest,
+        )
+        clicked = [call.args[0].name for call in task.click.call_args_list]
+        self.assertEqual(
+            clicked,
+            [
+                FeatureList.home_ranch_claim,
+                FeatureList.home_claim_cross,
+            ],
+        )
