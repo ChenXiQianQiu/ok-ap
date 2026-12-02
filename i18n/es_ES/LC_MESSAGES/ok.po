@@ -482,3 +482,63 @@ msgstr "No se ha podido confirmar la llegada a {point}."
 #: src/tasks/test/test_teleport_task.py
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Has llegado a {point} en {area}. X={x:.2f}, Z={z:.2f}, orientación {heading:.0f}°."
+
+#: src/gui/kibo_tab.py
+msgid "奇波管理"
+msgstr "Gestión de kibos"
+
+#: src/gui/kibo_tab.py
+msgid "当前奇波"
+msgstr "Kibos visibles"
+
+#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
+msgid "奇波名"
+msgstr "Nombre del kibo"
+
+#: src/gui/kibo_tab.py
+msgid "正在截取奇波头像…"
+msgstr "Capturando los retratos de los kibos…"
+
+#: src/gui/kibo_tab.py
+msgid "当前画面没有完整且已发现的奇波。"
+msgstr "No hay ningún kibo descubierto cuyo retrato se vea completo."
+
+#: src/gui/kibo_tab.py
+msgid "读写奇波模板失败。{error}"
+msgstr "No se pudo leer o guardar la plantilla del kibo. {error}"
+
+#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
+msgid "请输入奇波名。"
+msgstr "Introduce el nombre del kibo."
+
+#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
+msgid "请在地图探索度页展开「星结奇波」。"
+msgstr "Abre la lista de kibos en el panel de exploración del mapa."
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "追踪奇波"
+msgstr "Rastrear un kibo"
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
+msgstr "Despliega la lista de kibos en el panel de exploración del mapa para rastrear un kibo de esta zona por su nombre registrado."
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "已追踪「{name}」。"
+msgstr "Rastreando a «{name}»."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "当前地区没有找到可追踪的「{name}」。"
+msgstr "No se ha encontrado a «{name}» para rastrearlo en esta zona."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "请先在奇波管理中注册「{name}」。"
+msgstr "Registra primero a «{name}» en Gestión de kibos."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "未能确认奇波追踪弹窗。"
+msgstr "No se pudo confirmar el aviso de rastreo del kibo."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "未能确认「{name}」已开始追踪。"
+msgstr "No se pudo comprobar que se hubiera iniciado el rastreo de «{name}»."

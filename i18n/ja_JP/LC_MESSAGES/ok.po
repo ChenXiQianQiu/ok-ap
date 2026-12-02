@@ -566,3 +566,63 @@ msgstr "「{point}」への到着を確認できませんでした。"
 #: src/tasks/test/test_teleport_task.py
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "「{point}」に到着しました。現在のマップは{area}、X={x:.2f}、Z={z:.2f}、向きは{heading:.0f}°です。"
+
+#: src/gui/kibo_tab.py
+msgid "奇波管理"
+msgstr "キボ管理"
+
+#: src/gui/kibo_tab.py
+msgid "当前奇波"
+msgstr "現在のキボ"
+
+#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
+msgid "奇波名"
+msgstr "キボの名前"
+
+#: src/gui/kibo_tab.py
+msgid "正在截取奇波头像…"
+msgstr "キボのアイコンを取得中…"
+
+#: src/gui/kibo_tab.py
+msgid "当前画面没有完整且已发现的奇波。"
+msgstr "この画面には全体が見える発見済みのキボがいません。"
+
+#: src/gui/kibo_tab.py
+msgid "读写奇波模板失败。{error}"
+msgstr "キボのテンプレートを読み書きできませんでした。{error}"
+
+#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
+msgid "请输入奇波名。"
+msgstr "キボの名前を入力してください。"
+
+#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
+msgid "请在地图探索度页展开「星结奇波」。"
+msgstr "マップの探索度画面でキボの一覧を開いてください。"
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "追踪奇波"
+msgstr "キボを追跡"
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
+msgstr "マップの探索度画面でキボの一覧を開き、登録した名前で現在のエリアのキボを追跡します。"
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "已追踪「{name}」。"
+msgstr "「{name}」を追跡中です。"
+
+#: src/core/base_mixin/map_mixin.py
+msgid "当前地区没有找到可追踪的「{name}」。"
+msgstr "現在のエリアに追跡できる「{name}」が見つかりませんでした。"
+
+#: src/core/base_mixin/map_mixin.py
+msgid "请先在奇波管理中注册「{name}」。"
+msgstr "先にキボ管理で「{name}」を登録してください。"
+
+#: src/core/base_mixin/map_mixin.py
+msgid "未能确认奇波追踪弹窗。"
+msgstr "キボの追跡確認ダイアログを確認できませんでした。"
+
+#: src/core/base_mixin/map_mixin.py
+msgid "未能确认「{name}」已开始追踪。"
+msgstr "「{name}」の追跡開始を確認できませんでした。"

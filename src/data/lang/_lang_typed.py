@@ -295,6 +295,15 @@ class MapUiModule(_LangModuleBaseT):
     track: re.Pattern[str]
     """^(?:追踪|取消追踪)$"""
 
+    kibo_tracking_prompt: re.Pattern[str]
+    """是否追踪(?:该|此)奇波"""
+
+    start_tracking: re.Pattern[str]
+    """^追踪$"""
+
+    stop_tracking: re.Pattern[str]
+    """^取消追踪$"""
+
     locked: re.Pattern[str]
     """未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"""
 

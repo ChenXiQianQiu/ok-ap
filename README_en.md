@@ -51,7 +51,9 @@ base class (`BaseChar`). Select **Default** to restore that binding. Multiple po
 across UI languages and party positions.
 To back up character templates, keep the PNG files and `bindings.json` together in `./user_data/char/`.
 
-`./user_data/` holds character templates, per-account overrides, and daily reports created by this project.
+Expand the Kibo list in the map’s exploration panel, open **Kibo management**, and select **Capture**. Choose **Edit** beside a portrait, enter a name, and save. The **Track a Kibo** task finds that name in the current area and enables tracking.
+
+`./user_data/` holds character templates, Kibo templates (`kibo/`), per-account overrides, and daily reports created by this project.
 ok-script stores task and UI settings in `configs/`, logs in `logs/`, and diagnostic screenshots in `screenshots/` at the installation root.
 
 ## 📥 Download & Install

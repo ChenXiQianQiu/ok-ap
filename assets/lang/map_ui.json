@@ -31,6 +31,30 @@
         "ko_KR": {"pattern": "^(?:추적|추적 해제)$"},
         "es_ES": {"pattern": "^(?:Seguir|Dejar de seguir)$"}
     },
+    "kibo_tracking_prompt": {
+        "zh_CN": {"pattern": "是否追踪(?:该|此)奇波"},
+        "zh_TW": {"pattern": "是否追蹤(?:該|此)奇波"},
+        "en_US": {"pattern": "(?i)track (?:this|the) kibo"},
+        "ja_JP": {"pattern": "(?:キボ|キボル).*追跡しますか"},
+        "ko_KR": {"pattern": "키보.*추적.*[까요]"},
+        "es_ES": {"pattern": "(?i)seguir (?:a )?(?:este|el) kibo"}
+    },
+    "start_tracking": {
+        "zh_CN": {"pattern": "^追踪$"},
+        "zh_TW": {"pattern": "^追蹤$"},
+        "en_US": {"pattern": "(?i)^track$"},
+        "ja_JP": {"pattern": "^追跡(?:する)?$"},
+        "ko_KR": {"pattern": "^추적$"},
+        "es_ES": {"pattern": "(?i)^seguir$"}
+    },
+    "stop_tracking": {
+        "zh_CN": {"pattern": "^取消追踪$"},
+        "zh_TW": {"pattern": "^取消追蹤$"},
+        "en_US": {"pattern": "(?i)^(?:untrack|stop tracking)$"},
+        "ja_JP": {"pattern": "^追跡(?:を)?(?:解除|中止)$"},
+        "ko_KR": {"pattern": "^추적\\s*(?:해제|취소)$"},
+        "es_ES": {"pattern": "(?i)^dejar de seguir$"}
+    },
     "locked": {
         "zh_CN": {"pattern": "未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"},
         "zh_TW": {"pattern": "未解鎖|尚未開啟|尚未開放|未啟用"},

@@ -479,3 +479,63 @@ msgstr "Could not verify arrival at {point}."
 #: src/tasks/test/test_teleport_task.py
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Arrived at {point} on {area}. X={x:.2f}, Z={z:.2f}, heading {heading:.0f}°."
+
+#: src/gui/kibo_tab.py
+msgid "奇波管理"
+msgstr "Kibo management"
+
+#: src/gui/kibo_tab.py
+msgid "当前奇波"
+msgstr "Current Kibo"
+
+#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
+msgid "奇波名"
+msgstr "Kibo name"
+
+#: src/gui/kibo_tab.py
+msgid "正在截取奇波头像…"
+msgstr "Capturing Kibo portraits…"
+
+#: src/gui/kibo_tab.py
+msgid "当前画面没有完整且已发现的奇波。"
+msgstr "No discovered Kibo is fully visible here."
+
+#: src/gui/kibo_tab.py
+msgid "读写奇波模板失败。{error}"
+msgstr "Could not read or write the Kibo template. {error}"
+
+#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
+msgid "请输入奇波名。"
+msgstr "Enter a Kibo name."
+
+#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
+msgid "请在地图探索度页展开「星结奇波」。"
+msgstr "Open the map’s exploration panel and expand the Kibo list."
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "追踪奇波"
+msgstr "Track a Kibo"
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
+msgstr "Expand the Kibo list in the map’s exploration panel to track a Kibo in this area by its registered name."
+
+#: src/tasks/onetime/track_kibo_task.py
+msgid "已追踪「{name}」。"
+msgstr "Now tracking {name}."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "当前地区没有找到可追踪的「{name}」。"
+msgstr "Could not find a trackable {name} in this area."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "请先在奇波管理中注册「{name}」。"
+msgstr "Register {name} in Kibo management first."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "未能确认奇波追踪弹窗。"
+msgstr "Could not confirm the Kibo tracking prompt."
+
+#: src/core/base_mixin/map_mixin.py
+msgid "未能确认「{name}」已开始追踪。"
+msgstr "Could not verify that tracking started for {name}."

@@ -21,13 +21,13 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
-| `src/core/user_data.py` | 项目自行持久化的角色模板、账号覆盖和日常汇总路径 |
+| `src/core/user_data.py` | 角色和奇波模板、账号覆盖和日常汇总的持久化路径 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 的 `META` 字典声明默认调度器和三名队员。`Combat` 校验元数据与实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
-| `src/image/team_portraits.py` | 客户区队伍槽位裁剪、出战标记和头像相似度计算 |
+| `src/image/team_portraits.py`、`src/image/kibo_portraits.py` | 客户区队伍槽位、出战标记、探索度列表的奇波头像提取与匹配 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
-| `src/data/char_templates.py` | 本机角色头像和 UUID 绑定索引的读写 |
+| `src/data/char_templates.py`、`src/data/kibo_templates.py` | 本机角色头像与绑定索引、用户命名的奇波 PNG 的读写 |
 | `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition` |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
@@ -37,7 +37,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 账号配置页和角色管理页 |
+| `src/gui/` | 账号配置、角色管理和奇波管理页 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
@@ -99,6 +99,19 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 `--verify-overlay tmp/map-preview` 可生成开发用坐标核对图。中、日文区域和点位名称的 OCR 对照保存在 `assets/lang/map_names.json`。
 
 ## 用户数据与实机配队
+
+### 奇波注册与追踪
+
+在「奇波管理」保存后，每个 `user_data/kibo/<uuid>.png` 同时保存头像和注册名，名字写入 PNG 的 `kibo_name` 文本字段。改名会保留 UUID，其他外观也可以使用同一个名字。
+
+任务在游戏已展开当前地区「星结奇波」时调用以下接口。使用名字会查找该名下的任一已注册外观，也可传 UUID 指定一张模板。成功时详情页显示「取消追踪」，找不到目标或无法验证追踪时抛出 `MapUnavailableError`。
+
+```python
+templates = self.registered_kibos()        # 每项包含 uuid、name 和 BGR 图像 image
+tracked = self.track_kibo("雾球蛙")         # 与管理页填写的名字一致
+```
+
+### 角色模板与账号数据
 
 只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。角色头像和绑定在 `char/`，账号覆盖在
 `configs/account_scoped_overrides.json`，日常任务生成的汇总在 `reports/`。首次访问账号覆盖时，如果新文件尚未建立，

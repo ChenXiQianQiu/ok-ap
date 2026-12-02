@@ -5,11 +5,14 @@ import unicodedata
 from contextlib import suppress
 from difflib import SequenceMatcher
 
+import cv2
 from ok import Box
 
 from src.data.game_map import map_catalog
+from src.data.kibo_templates import KiboTemplate, kibo_store, match_kibo
 from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
+from src.image.kibo_portraits import read_kibo_panel
 from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
@@ -73,6 +76,70 @@ def _named_box(boxes, names, other_names=()):
 
 
 class MapMixin:
+    def registered_kibos(self) -> tuple[KiboTemplate, ...]:
+        """读取当前已保存的奇波名字、稳定 UUID 和 BGR 模板。"""
+        return kibo_store.templates()
+
+    def _select_exploration_kibo(self, name, targets, library):
+        previous_list = previous_center = None
+        scrolling_up = True
+        for frame in self.loop(time_out=45, raise_if_time_out=False):
+            panel = read_kibo_panel(frame)
+            if panel is None:
+                raise MapUnavailableError(self.tr("请在地图探索度页展开「星结奇波」。"))
+            for portrait in panel.portraits:
+                item = match_kibo(portrait.image, library)
+                if item in targets:
+                    # 等到两帧中的同一头像停在同一位置，再点击，防止误点滚动中的相邻行。
+                    if previous_center and math.dist(portrait.center, previous_center) <= 3:
+                        self.click(*portrait.center, after_sleep=0.25)
+                        return item
+                    previous_center = portrait.center
+                    self.sleep(0.12)
+                    break
+            else:
+                previous_center = None
+                if previous_list is not None and cv2.absdiff(panel.thumbnail, previous_list).mean() < 1.2:
+                    if not scrolling_up:
+                        break
+                    scrolling_up = False
+                previous_list = panel.thumbnail
+                # 从任意滚动位置开始，先回到顶端，再用有重叠的小步幅向下查找。
+                self.scroll(*panel.scroll_center, 210 if scrolling_up else -40)
+                self.sleep(0.30)
+        raise MapUnavailableError(self.tr("当前地区没有找到可追踪的「{name}」。").format(name=name))
+
+    def track_kibo(self, name_or_id: str) -> KiboTemplate:
+        """从已展开的探索度列表按注册名或 UUID 追踪，确认详情按钮已经显示取消追踪。"""
+        library = self.registered_kibos()
+        key = name_or_id.strip()
+        targets = tuple(item for item in library if item.uuid == key) or tuple(
+            item for item in library if item.name == key)
+        if not targets:
+            raise MapUnavailableError(self.tr("请先在奇波管理中注册「{name}」。").format(name=key))
+        item = self._select_exploration_kibo(targets[0].name, targets, library)
+        for frame in self.loop(time_out=5, raise_if_time_out=False):
+            if self._map_text(frame, "kibo_tracking_prompt", (0.30, 0.46, 0.70, 0.53)):
+                confirm = self.ocr(0.56, 0.58, 0.73, 0.65, frame=frame,
+                                   match=self.lang.example.matchers_for_all_locales("confirm_button"))
+                if confirm:
+                    self.click(confirm[0], after_sleep=0.3)
+                    break
+            self.sleep(0.12)
+        else:
+            raise MapUnavailableError(self.tr("未能确认奇波追踪弹窗。"))
+
+        pressed = False
+        footer = (0.76, 0.89, 0.99, 0.955)
+        for frame in self.loop(time_out=7, raise_if_time_out=False):
+            if self._map_text(frame, "stop_tracking", footer):
+                return item
+            if not pressed and (button := self._map_text(frame, "start_tracking", footer)):
+                self.click(button[0], after_sleep=0.25)
+                pressed = True
+            self.sleep(0.12)
+        raise MapUnavailableError(self.tr("未能确认「{name}」已开始追踪。").format(name=item.name))
+
     def _map_names(self, kind, entry):
         return [entry.name, *self.lang.map_names.matchers_for_all_locales(f"{kind}_{entry.id}")]
 
