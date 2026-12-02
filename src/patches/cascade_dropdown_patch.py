@@ -14,14 +14,15 @@ _PATCH_INSTALLED = False
 
 
 class GroupedDropDownEditor(ConfigEditor):
-    def __init__(self, description, config, key, groups):
+    def __init__(self, description, config, key, groups, labels=None):
+        self.labels = labels or {}
         self.button = Button()
         super().__init__(description, config, key, self.button)
         menu = QMenu(self.button)
         for label, values in groups.items():
             submenu = menu.addMenu(og.app.tr(label))
             for value in values:
-                action = submenu.addAction(og.app.tr(value))
+                action = submenu.addAction(og.app.tr(self.labels.get(value, value)))
                 action.setData(value)
         menu.triggered.connect(self._select)
         self.button.setMenu(menu)
@@ -34,7 +35,8 @@ class GroupedDropDownEditor(ConfigEditor):
             self.update_value()
 
     def update_value(self):
-        self.button.setText(og.app.tr(self.config[self.key]))
+        value = self.config[self.key]
+        self.button.setText(og.app.tr(self.labels.get(value, value)))
 
 
 def install_cascade_dropdown_patch():
@@ -48,7 +50,7 @@ def install_cascade_dropdown_patch():
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and spec.get("option_groups"):
-            return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"])
+            return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"], spec.get("option_labels"))
         if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):
             return CollapsibleTextEditor(config_desc, config, key)
         return original(config_type, config_desc, config, key, value, task)

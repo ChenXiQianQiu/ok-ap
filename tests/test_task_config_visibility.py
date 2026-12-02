@@ -14,6 +14,7 @@ from unittest import mock
 
 from src.tasks.test.test_interaction_task import TestInteractionTask
 from src.tasks.test.test_screenshot_task import TestScreenshotTask
+from src.tasks.test.test_teleport_task import TestTeleportTask
 from src.tasks.test.test_treasure_band_task import TestTreasureBandTask
 from src.tasks.test.test_ui_navigate_task import TestUINavigateTask
 from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
@@ -23,7 +24,7 @@ from src.tasks.trigger.skip_dialog_task import SkipDialogTask
 from src.tasks.trigger.star_link_assist_task import StarLinkAssistTask
 
 #: 纯调试任务：应满足 visible == debug
-DEBUG_TASKS = [TestScreenshotTask, TestInteractionTask, TestTreasureBandTask, TestUINavigateTask]
+DEBUG_TASKS = [TestScreenshotTask, TestInteractionTask, TestTeleportTask, TestTreasureBandTask, TestUINavigateTask]
 
 #: 正式业务任务：不设 visible，任何模式下都应可见
 BUSINESS_TASKS = [AutoPickupTask, AutoSprintTask, SkipDialogTask, StarLinkAssistTask, AutoMinigameTask]
@@ -43,6 +44,7 @@ EXPECTED_VISIBLE_KEYS = {
     TestUINavigateTask: [
         "目标界面", "超时时间(秒)", "防抖等待(秒)",
     ],
+    TestTeleportTask: ["目标传送点"],
 }
 
 

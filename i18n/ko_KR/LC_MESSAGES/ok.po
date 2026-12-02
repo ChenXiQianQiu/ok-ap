@@ -434,3 +434,39 @@ msgstr "납품한 주문"
 
 msgid "提交普通订单"
 msgstr "일반 주문 납품"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "传送测试"
+msgstr "순간이동 테스트"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "选择一个传送点，传送后显示实际地图、坐标和朝向。"
+msgstr "순간이동 지점을 선택하세요. 도착 후 실제 지도, 좌표, 방향을 표시합니다."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "目标传送点"
+msgstr "목표 순간이동 지점"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "请重新选择有效的目标传送点。"
+msgstr "유효한 순간이동 지점을 다시 선택하세요."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "地图「{area}」尚未解锁。"
+msgstr "지도 ‘{area}’이(가) 아직 해금되지 않았습니다."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "传送点「{point}」未解锁或仅支持追踪。"
+msgstr "‘{point}’ 지점이 잠겨 있거나 추적만 가능합니다."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "无法确认地图或玩家位置。"
+msgstr "지도 또는 플레이어 위치를 확인할 수 없습니다."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "未能确认传送到「{point}」。"
+msgstr "‘{point}’ 지점 도착을 확인할 수 없습니다."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
+msgstr "‘{point}’에 도착했습니다. 현재 지도는 {area}이며 X={x:.2f}, Z={z:.2f}, 방향은 {heading:.0f}°입니다."

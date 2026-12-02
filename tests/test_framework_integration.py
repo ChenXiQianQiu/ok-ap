@@ -19,9 +19,12 @@ from PySide6.QtWidgets import QApplication
 
 from src.config import config
 from src.core import game_window
+from src.core.base_mixin.map_mixin import WaypointLockedError
+from src.data.game_map import map_catalog
 from src.gui.account_config_tab import AccountConfigTab, InMemoryConfig
 from src.patches import cascade_dropdown_patch, task_config_lock_patch
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
+from src.tasks.test.test_teleport_task import TestTeleportTask
 from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
 from src.tasks.trigger.auto_pickup_task import AutoPickupTask
 from src.tasks.trigger.auto_sprint_task import AutoSprintTask
@@ -315,3 +318,55 @@ class TestFrameworkIntegration(unittest.TestCase):
             self.assertEqual(values[key], choices[-1].data())
             tab.deleteLater()
             app.processEvents()
+
+    def test_teleport_menu_selection_runs_the_exact_waypoint(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        key = "目标传送点"
+        with (
+            patch.object(og, "app", SimpleNamespace(tr=str)),
+            patch.object(config_form, "config_editor", config_form.config_editor),
+            patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False),
+        ):
+            cascade_dropdown_patch.install_cascade_dropdown_patch()
+            task = TestTeleportTask(Mock(), og.app)
+            task.config = InMemoryConfig(task.default_config, task.default_config)
+            form = config_form.ConfigForm(task, task.config, task.default_config, {}, task.config_type)
+            editor = form.config_widget_by_key[key]
+            groups = editor.button.menu().actions()
+            areas = [area for area in map_catalog().values() if area.waypoints]
+            self.assertEqual([group.text() for group in groups], [area.name for area in areas])
+            actions = {}
+            for group, area in zip(groups, areas, strict=True):
+                for action, point in zip(group.menu().actions(), area.waypoints, strict=True):
+                    self.assertEqual(action.text(), point.name)
+                    self.assertEqual(action.data(), f"{area.id}/{point.id}")
+                    actions[action.data()] = action
+
+            # The village entrance is selected on the valley map; arrival is measured in the village.
+            actions["100000/1000100"].trigger()
+            self.assertEqual(editor.button.text(), "夏露露村")
+            self.assertEqual(task.config[key], "100000/1000100")
+            position = SimpleNamespace(map_name="夏露露村", x=-19.91, z=-56.41, heading_deg=106)
+            with patch.object(task, "teleport_to", return_value=position) as travel, patch.object(task, "log_info") as log:
+                task.run()
+                travel.assert_called_once_with(100000, 1000100)
+                message = log.call_args.args[0]
+                for value in ("夏露露村", "X=-19.91", "Z=-56.41", "106°"):
+                    self.assertIn(value, message)
+            form.deleteLater()
+            app.processEvents()
+
+    def test_teleport_task_rejects_stale_or_locked_selections(self):
+        task = TestTeleportTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {"目标传送点": "missing"}
+        lock = WaypointLockedError("tracking only")
+        with patch.object(task, "teleport_to", side_effect=lock) as travel, patch.object(task, "log_info") as success:
+            with self.assertRaisesRegex(ValueError, "重新选择"):
+                task.run()
+            travel.assert_not_called()
+            task.config["目标传送点"] = "101000/1010007"
+            with self.assertRaisesRegex(WaypointLockedError, "缤纷巡游团") as error:
+                task.run()
+            self.assertIs(error.exception.__cause__, lock)
+            travel.assert_called_once_with(101000, 1010007)
+            success.assert_not_called()

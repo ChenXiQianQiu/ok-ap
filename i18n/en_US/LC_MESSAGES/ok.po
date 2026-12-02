@@ -443,3 +443,39 @@ msgstr "Orders delivered"
 
 msgid "提交普通订单"
 msgstr "Submit normal orders"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "传送测试"
+msgstr "Teleport Test"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "选择一个传送点，传送后显示实际地图、坐标和朝向。"
+msgstr "Select a waypoint to teleport to. The result shows your map, coordinates and heading."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "目标传送点"
+msgstr "Destination waypoint"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "请重新选择有效的目标传送点。"
+msgstr "Please select a valid destination waypoint."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "地图「{area}」尚未解锁。"
+msgstr "The map {area} is still locked."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "传送点「{point}」未解锁或仅支持追踪。"
+msgstr "The waypoint {point} is locked or only supports tracking."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "无法确认地图或玩家位置。"
+msgstr "Could not verify the map or player position."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "未能确认传送到「{point}」。"
+msgstr "Could not verify arrival at {point}."
+
+#: src/tasks/test/test_teleport_task.py
+msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
+msgstr "Arrived at {point} on {area}. X={x:.2f}, Z={z:.2f}, heading {heading:.0f}°."

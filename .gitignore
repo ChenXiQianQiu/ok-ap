@@ -272,6 +272,8 @@ ok-lang-hints
 /tests/logs
 label_class
 /screenshots/
+# 旧版地图提取器生成的全彩底图。发布使用同目录下的 reference.jpg。
+/assets/map/*/map.png
 
 
 ############################

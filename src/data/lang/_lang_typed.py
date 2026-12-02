@@ -131,6 +131,193 @@ class HomeOrderModule(_LangModuleBaseT):
 
 
 
+class MapNamesModule(_LangModuleBaseT):
+    """map_names — OCR 语言节点（值取自 zh_CN）"""
+
+    area_100000: str
+    """新芽山谷"""
+
+    waypoint_1000001: str
+    """狼嚎平原·星脉节点"""
+
+    waypoint_1000002: str
+    """倚风林地·星脉节点"""
+
+    waypoint_1000003: str
+    """雾叶密林·星脉节点"""
+
+    waypoint_1000004: str
+    """缘岩山地·星脉节点"""
+
+    waypoint_1000005: str
+    """迹影崖谷·星脉节点"""
+
+    waypoint_1000011: str
+    """灰石遗迹·简易节点"""
+
+    waypoint_1000012: str
+    """残迹深涧·简易节点"""
+
+    waypoint_1000013: str
+    """沐风小径·简易节点"""
+
+    waypoint_1000014: str
+    """风障山坞·简易节点"""
+
+    waypoint_1000015: str
+    """唤雷遗迹·简易节点"""
+
+    waypoint_1000016: str
+    """帝那图姆·简易节点"""
+
+    waypoint_1000017: str
+    """幽湾白陵·简易节点"""
+
+    waypoint_1000100: str
+    """夏露露村"""
+
+    waypoint_1000101: str
+    """弗利斯城邦"""
+
+    waypoint_100101: str
+    """日渡尘影·日渡塔遗迹"""
+
+    waypoint_1001001: str
+    """巨刺凶鸟"""
+
+    waypoint_1001002: str
+    """铁鬃霸主"""
+
+    waypoint_1001003: str
+    """角斗蜥"""
+
+    waypoint_1001004: str
+    """森彩灵蝶"""
+
+    waypoint_1001005: str
+    """怯影之翼"""
+
+    area_101000: str
+    """弗利斯城邦"""
+
+    waypoint_1010002: str
+    """融冬湖·星脉节点"""
+
+    waypoint_1010003: str
+    """弗利斯城·星脉节点"""
+
+    waypoint_1010004: str
+    """迷迹森林·星脉节点"""
+
+    waypoint_1010005: str
+    """终战之痕·星脉节点"""
+
+    waypoint_1010001: str
+    """贡多洛镇·简易节点"""
+
+    waypoint_1010006: str
+    """护林员之家·简易节点"""
+
+    waypoint_1010007: str
+    """缤纷巡游团·简易节点"""
+
+    waypoint_1010008: str
+    """花林幽境·简易节点"""
+
+    waypoint_1010009: str
+    """壬阳关·简易节点"""
+
+    waypoint_1010010: str
+    """执言者祭坛·简易节点"""
+
+    waypoint_1010011: str
+    """融冬飞瀑·简易节点"""
+
+    waypoint_1010012: str
+    """瀑布湖·简易节点"""
+
+    waypoint_1010014: str
+    """丰饶谷地·简易节点"""
+
+    waypoint_1010013: str
+    """委托·弗利斯城邦"""
+
+    waypoint_1011001: str
+    """雷冠牦"""
+
+    waypoint_1011004: str
+    """炎鬃霸主"""
+
+    waypoint_1011002: str
+    """幻域兽·柯瑞夏"""
+
+    waypoint_1011003: str
+    """幻域兽·阿玛尔蒂亚"""
+
+    area_200000: str
+    """夏露露村"""
+
+    waypoint_2000001: str
+    """夏露露村·星脉节点"""
+
+    waypoint_2005003: str
+    """委托·夏露露村"""
+
+    area_701001: str
+    """家园"""
+
+    waypoint_70103: str
+    """牧场"""
+
+    waypoint_70104: str
+    """主宅"""
+
+    waypoint_70105: str
+    """景观区"""
+
+    waypoint_70106: str
+    """中央广场"""
+
+
+
+class MapUiModule(_LangModuleBaseT):
+    """map_ui — OCR 语言节点（值取自 zh_CN）"""
+
+    region_title: re.Pattern[str]
+    """冒险地图"""
+
+    world_title: re.Pattern[str]
+    """世界地图"""
+
+    travel: re.Pattern[str]
+    """^(?:传送|前往传送)$"""
+
+    track: re.Pattern[str]
+    """^(?:追踪|取消追踪)$"""
+
+    locked: re.Pattern[str]
+    """未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"""
+
+    enter_home: re.Pattern[str]
+    """(?:进入|前往)家园"""
+
+    leave_home: re.Pattern[str]
+    """离开家园"""
+
+    ranch: re.Pattern[str]
+    """前往牧场"""
+
+    house: re.Pattern[str]
+    """前往主宅"""
+
+    garden: re.Pattern[str]
+    """前往景观区"""
+
+    square: re.Pattern[str]
+    """前往中央广场"""
+
+
+
 class ResourceGatheringModule(_LangModuleBaseT):
     """resource_gathering — OCR 语言节点（值取自 zh_CN）"""
 
@@ -146,4 +333,6 @@ class _LangAccessorTyped:
     example: ExampleModule
     home: HomeModule
     home_order: HomeOrderModule
+    map_names: MapNamesModule
+    map_ui: MapUiModule
     resource_gathering: ResourceGatheringModule

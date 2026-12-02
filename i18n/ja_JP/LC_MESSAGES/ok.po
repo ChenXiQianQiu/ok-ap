@@ -530,3 +530,39 @@ msgstr "納品した注文"
 
 msgid "提交普通订单"
 msgstr "普通の注文を納品する"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "传送测试"
+msgstr "ワープテスト"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "选择一个传送点，传送后显示实际地图、坐标和朝向。"
+msgstr "ワープ先を選んでください。到着後に実際のマップ、座標、向きが表示されます。"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "目标传送点"
+msgstr "ワープ先"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "请重新选择有效的目标传送点。"
+msgstr "有効なワープ先を選び直してください。"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "地图「{area}」尚未解锁。"
+msgstr "マップ「{area}」は未解放です。"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "传送点「{point}」未解锁或仅支持追踪。"
+msgstr "「{point}」は未解放か、追跡のみ可能です。"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "无法确认地图或玩家位置。"
+msgstr "マップまたはプレイヤーの位置を確認できませんでした。"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "未能确认传送到「{point}」。"
+msgstr "「{point}」への到着を確認できませんでした。"
+
+#: src/tasks/test/test_teleport_task.py
+msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
+msgstr "「{point}」に到着しました。現在のマップは{area}、X={x:.2f}、Z={z:.2f}、向きは{heading:.0f}°です。"

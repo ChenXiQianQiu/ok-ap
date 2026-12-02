@@ -8,6 +8,7 @@ from ok import BaseTask, TaskDisabledException, TriggerTask, WaitFailedException
 
 from src.config import config as app_config
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
+from src.core.base_mixin.map_mixin import MapMixin
 from src.core.base_mixin.runtime_mixin import RuntimeMixin
 from src.core.base_mixin.ui_mixin import UIMixin
 from src.core.config_migration import migrate_config_file_keys, migrate_config_values, migrate_trigger_task_config
@@ -40,7 +41,7 @@ def _round_ratio(value):
         return value
 
 
-class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
+class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, BaseTask):
     """游戏自动化任务基类，提供通用的交互和识别功能。
 
     新项目从本类派生一次性任务；触发式任务继承

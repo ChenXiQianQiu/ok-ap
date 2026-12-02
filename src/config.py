@@ -101,6 +101,7 @@ config = {
         ["src.tasks.test.test_interaction_task", "TestInteractionTask"],
         ["src.tasks.test.test_treasure_band_task", "TestTreasureBandTask"],
         ["src.tasks.test.test_ui_navigate_task", "TestUINavigateTask"],
+        ["src.tasks.test.test_teleport_task", "TestTeleportTask"],
     ],
     "custom_tabs": [
         ["src.gui.character_tab", "CharacterTab"],
