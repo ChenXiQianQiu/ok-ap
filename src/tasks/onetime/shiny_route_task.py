@@ -4,28 +4,29 @@ import math
 import re
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Event
 
 import cv2
 from ok import TaskDisabledException, og
 from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
 
+from src.combat import Combat
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.map_mixin import (
     KiboNotInDistrict,
     KiboTrackingUnavailable,
     MapLocalizationError,
     MapUnavailableError,
-    NoTrackableKibo,
 )
 from src.data.game_map import map_catalog
-from src.data.kibo_routes import SAME_SITE, SITE_RADIUS, route_store
+from src.data.kibo_routes import SAME_SITE, SITE_RADIUS, RoutePose, route_store
 from src.image.combat_hud import battle_visible
-from src.image.kibo_hunt import TrackedKiboIcon, hunt_view, shiny_badge_rim, special_kibo_markers
+from src.image.kibo_hunt import TrackedKiboIcon, has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
 from src.image.map_location import locate_map_view
-from src.image.route_navigation import MinimapLocator, tracker_range_crop
-from src.tasks.kibo_routes.navigation import RouteNavigationError, RouteNavigationMixin
+from src.image.route_navigation import MinimapLocator, minimap_heading, tracker_range_crop
+from src.image.team_portraits import read_team_hud
+from src.tasks.kibo_routes.navigation import RouteKeys, RouteNavigationError, RouteNavigationMixin
 from src.tasks.onetime.special_kibo_task import SpecialKiboFound, SpecialKiboTask
 
 
@@ -40,7 +41,18 @@ class RecordingControl:
             raise TaskDisabledException()
 
 
+class ShinyRouteCombat(Combat):
+    def detect_in_combat(self):
+        # A neutral Kibo's lock star is visible before any attack reveals its HP.
+        if has_kibo_target_lock(self.task.frame):
+            self._last_battle_hud = self.task.active_time()
+            return True
+        return super().detect_in_combat()
+
+
 class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
+    combat_class = ShinyRouteCombat
+
     def _configure_hunt(self):
         self.name = self.tr("自动刷闪")
         self.description = self.tr("从固定传送点循环执行已录制的刷闪路线。")
@@ -84,6 +96,13 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
         if self._watching:
             view = hunt_view(frame)
             for x, y in special_kibo_markers(view, full_field=True):
+                # The numbered party badges can acquire the marker's blue and gold
+                # outline when a companion passes behind the translucent slots.
+                if 917 <= x <= 944 and any(
+                    contrast and abs(y - (116.75 + 42.5 * slot)) <= 12
+                    for slot, contrast in enumerate(read_team_hud(frame))
+                ):
+                    continue
                 label = (max(0, x-37)/960, (y+10)/540, min(960, x+30)/960, min(540, y+48)/540)
                 if (shiny_badge_rim(view, x, y) or (x < 119 and y < 111 and self._map_hud(frame))
                         or self._map_text(frame, "marker_distance", label)):
@@ -230,9 +249,10 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
             return self._detail_site(map_catalog()[route.area_id])
         return None
 
-    def _track_next(self, route, index, status, *, previous_icon=None):
+    def _track_next(self, route, index, status, *, previous_icon=None, allow_transit=False):
         expected = route.sites[index] if index < len(route.sites) else None
         first_search = True
+        previous_duplicate = None
         for _ in self.loop(time_out=math.inf, yield_frame=False):
             try:
                 candidate = None
@@ -246,6 +266,7 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
                         first_search = False
                     candidate = self._select_site(route, same_origin=True)
                     if candidate is None:
+                        previous_duplicate = None
                         status(self.tr("暂无可追踪点，稍后重新追踪「{name}」。").format(name=route.kibo.name))
                 if candidate:
                     site, icon = candidate
@@ -254,12 +275,19 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
                     if duplicate is None and (expected is None or math.dist(expected, site) <= SAME_SITE):
                         self._return_map_hud()
                         return site, icon
+                    if allow_transit and duplicate is not None and duplicate == previous_duplicate:
+                        # Reselecting the same recorded pin may never change it from this location.
+                        # Replay may walk the saved path and check again at the spawn itself.
+                        self._return_map_hud()
+                        return site, icon
+                    previous_duplicate = duplicate
                     if duplicate:
                         status(self.tr("追踪到了重复的刷新点 {number}，正在重新追踪。").format(number=duplicate))
                     else:
                         status(self.tr("追踪坐标与本段终点不符，正在重新追踪。"))
                     self._cancel_tracking()
             except MapUnavailableError as exc:
+                previous_duplicate = None
                 self.logger.info(f"Retry route tracking: {exc}")
                 status(self.tr("暂无可追踪点，稍后重新追踪「{name}」。").format(name=route.kibo.name))
             try:
@@ -292,56 +320,107 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
         self._manual_frame()
         self.replay_segment(route, index, route.segment(index))
 
-    def _clear_site(self, route, segment, icon):
+    def _search_view(self, frame):
+        if not (has_kibo_target_lock(frame) or battle_visible(frame)):
+            if not self._map_hud(frame):
+                raise RouteNavigationError(self.tr("无法确认本刷新点已清空，已停止刷闪。"))
+            frame = self.combat.acquire_target()
+            if not (has_kibo_target_lock(frame) or battle_visible(frame)):
+                return False
+        return self.combat.combat_once(raise_if_not_found=False)
+
+    def _clear_site(self):
         if not self._set_mounted(False):
             raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
+        frame = self.next_frame()
+        first_heading = heading = minimap_heading(frame, camera=True)
+        # Live camera yaw is about 90 degrees per 1170 mouse counts at default sensitivity.
+        gain = 90 / 1170
         engaged = False
-        confirmed_here = False
-        checked = self.active_time()
-        for frame in self.loop(time_out=150, raise_if_time_out=False):
-            center, meters = self._marker(icon, frame)
-            if battle_visible(frame):
-                engaged |= self.combat.combat_once(raise_if_not_found=False)
-                continue
-            elapsed = self.active_time() - checked
-            if (elapsed > 2 and (meters is None or meters > 24)) or (engaged and elapsed > 7):
-                # Only a different tracked map pin or the explicit exhaustion notice proves completion.
-                try:
-                    active = self._active_site(map_catalog()[route.area_id], icon)
-                    if active is None:
-                        active = self._select_site(route)
-                except NoTrackableKibo:
-                    self._return_map_hud()
-                    return icon
-                except MapUnavailableError:
-                    active = None
-                self._return_map_hud()
-                if active:
-                    site, icon = active
-                    if math.dist(site, segment.site) > SAME_SITE:
-                        return icon
-                confirmed_here = active is not None
-                checked = self.active_time()
-                continue
-            if center and meters is not None and meters <= 24 and self._map_hud(frame):
-                self._face(center[0])
-                if abs(center[0] - 480) < 80:
-                    if meters > 6:
-                        self._pulse(("w",), min(0.35, meters/35))
-                    if meters < 14:
-                        self.next_frame()
-                        self.click(down_time=0.06, after_sleep=0.18)
-                        engaged = True
-            elif confirmed_here and meters is None and self._map_hud(frame):
-                # At point-blank range the distance label can be occluded by the player.
-                # Only engage after a map check identified this exact pin at our arrival.
-                if center:
-                    self._face(center[0])
-                self.next_frame()
-                self.click(down_time=0.06, after_sleep=0.18)
-                engaged = True
-            self.sleep(0.10)
-        raise RouteNavigationError(self.tr("无法确认本刷新点已清空，已停止刷闪。"))
+        for side in range(4):
+            fought = self._search_view(frame)
+            engaged |= fought
+            if side == 3:
+                break
+            if fought:
+                heading = minimap_heading(self.next_frame(), camera=True)
+            turn = 90
+            if first_heading is not None and heading is not None:
+                error = (first_heading + (side + 1) * 90 - heading + 180) % 360 - 180
+                # A stationary terrain edge can be mistaken for the camera cone.
+                if fought or 35 <= error <= 145:
+                    turn = error
+            dx = round(turn / gain)
+            if dx and not self._route_turn(dx, 0):
+                raise RouteNavigationError(self.tr("游戏窗口已失去焦点。"))
+            self.sleep(0.08)
+            frame = self.next_frame()
+            observed = minimap_heading(frame, camera=True)
+            if heading is not None and observed is not None and abs(dx) >= 200:
+                measured = ((observed - heading + 180) % 360 - 180) / dx
+                if 0.03 <= measured <= 0.2:
+                    gain = measured
+            heading = observed
+        return engaged
+
+    def _replay_after_combat(self, route, index, segment):
+        # A melee chase can finish tens of metres from the spawn, even below its ledge.
+        locator = MinimapLocator(map_catalog()[route.area_id], route.start(index))
+        for frame in self.loop(time_out=3, raise_if_time_out=False):
+            here = locator.locate(frame, radius=100)
+            if here is not None:
+                break
+        else:
+            raise RouteNavigationError(self.tr("请前往所选路段的起点，并确认小地图地形可见。"))
+        path = segment.path
+        take_off = None
+        if not path[0].flying and math.dist(here, path[0].xz) > 2:
+            airborne = next((i for i, pose in enumerate(path) if pose.flying), None)
+            if airborne and all(not p.jump and math.dist(p.xz, path[airborne].xz) <= 3 for p in path[:airborne]):
+                approach = (RoutePose(here, False), RoutePose(here, True))
+                segment = replace(segment, path=(*approach, *path[airborne:]))
+                take_off = self._take_off_near_site
+            else:
+                self._join_ground_path(locator, path[0].xz)
+        self.replay_segment(route, index, segment, locator=locator, take_off=take_off)
+
+    def _join_ground_path(self, locator, target):
+        # A tree can obstruct the straight approach from where a melee chase ended.
+        for sideways in (0, 6, -6):
+            here = locator.position
+            dx, dz = target[0] - here[0], target[1] - here[1]
+            distance = math.hypot(dx, dz)
+            if distance <= 2:
+                return
+            points = [here, target]
+            if sideways:
+                ox, oz = sideways * dz / distance, -sideways * dx / distance
+                points[1:1] = [(here[0] + ox, here[1] + oz), (target[0] + ox, target[1] + oz)]
+            bearing = math.degrees(math.atan2(points[1][0] - here[0], points[1][1] - here[1]))
+            self._face_departure(locator, target, None, direction=bearing)
+            try:
+                with RouteKeys(self.executor.interaction, self._can_drive) as keys:
+                    self._follow_line(locator, [RoutePose(p, False) for p in points], target, None, keys)
+                return
+            except RouteNavigationError:
+                if sideways == -6 or not self._can_drive() or locator.locate(self.next_frame()) is None:
+                    raise
+
+    def _take_off_near_site(self):
+        # A large mount needs more clearance than the on-foot character beside a cliff.
+        for step in (None, "d", "w", "a"):
+            frame = self.next_frame()
+            if self._riding(frame) is True:
+                return True
+            if not self._map_hud(frame):
+                return False
+            if step:
+                self._pulse((step,), 0.70)
+            self.send_key("t", down_time=0.09, after_sleep=0.55)
+            for frame in self.loop(time_out=0.8, raise_if_time_out=False):
+                if self._riding(frame) is True:
+                    return True
+        return False
 
     def run_route(self, route):
         segments = [route.segment(i) for i in range(len(route.sites))]
@@ -355,13 +434,14 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
                 # The first segment independently verifies the origin on the live minimap.
                 self.logger.info(f"Verifying route teleport on the minimap: {exc}")
                 self._return_map_hud()
-            icon = None
+            engaged = False
             for index, segment in enumerate(segments):
                 self.info_set(self.tr("刷新点"), f"{index+1}/{len(segments)}")
-                self._position_at(route, route.start(index))
-                _, icon = self._track_next(route, index, self.log_info, previous_icon=icon)
-                self.replay_segment(route, index, segment, icon)
-                icon = self._clear_site(route, segment, icon)
+                if engaged:
+                    self._replay_after_combat(route, index, segment)
+                else:
+                    self.replay_segment(route, index, segment)
+                engaged = self._clear_site()
 
     def run(self):
         key = self.config.get("刷闪路线")

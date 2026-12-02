@@ -183,6 +183,11 @@ class Combat:
     def on_wait_combat_tick(self) -> None:
         """等待入战期间每帧触发，可用于索敌或移动。"""
 
+    def acquire_target(self) -> np.ndarray:
+        """大世界接敌时按一次中键索敌，返回镜头转向后的新帧。"""
+        self.task.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20)
+        return self.task.next_frame()
+
     def send_switch_char_key(self, target: BaseChar) -> None:
         self.task.send_key(str(target.index + 1))
 

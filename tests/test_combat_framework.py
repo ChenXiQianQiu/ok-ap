@@ -77,6 +77,13 @@ def make_combat(task=None, *, meta=META):
 
 
 class TestCombatState(unittest.TestCase):
+    def test_acquire_target_middle_clicks_then_reads_the_turned_camera(self):
+        task = Mock()
+        combat = make_combat(task)
+        self.assertIs(combat.acquire_target(), task.next_frame.return_value)
+        self.assertEqual(task.method_calls, [call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20),
+                                             call.next_frame()])
+
     def test_shared_hud_gaps_and_new_fights(self):
         combat = make_combat()
         empty = dict.fromkeys(ELEMENTS, 0)

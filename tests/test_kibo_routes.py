@@ -23,8 +23,9 @@ from src.core.base_mixin.map_mixin import KiboNotInDistrict, MapLocalizationErro
 from src.data.game_map import map_catalog
 from src.data.kibo_routes import KiboRouteStore, RoutePose, RouteSegment
 from src.data.kibo_templates import KiboTemplate
+from src.data.lang import LangAccessor
 from src.gui.kibo_route_tab import KiboRouteTab, _NewRouteDialog
-from src.image.kibo_hunt import hunt_view, shiny_badge_rim, special_kibo_markers
+from src.image.kibo_hunt import TrackedKiboIcon, has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
 from src.image.route_navigation import (
     MinimapLocator,
     SceneMatch,
@@ -44,7 +45,7 @@ from src.tasks.kibo_routes.navigation import (
     _flight_ranges,
     _pin_yaw_error,
 )
-from src.tasks.onetime.shiny_route_task import RecordingControl, ShinyRouteTask, SpecialKiboFound
+from src.tasks.onetime.shiny_route_task import RecordingControl, ShinyRouteCombat, ShinyRouteTask, SpecialKiboFound
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -424,6 +425,19 @@ class TestMovementObservations(unittest.TestCase):
         self.assertEqual(task._route_turn.call_args_list, [call(0, -50)])
         self.assertTrue(all(command == call() for command in keys.set.call_args_list))
 
+    def test_short_hover_correction_waits_for_drift_to_stop(self):
+        task, locator, keys = Mock(), Mock(), Mock()
+        pose = RoutePose((0, 8), True, meters=15, marker=(480, 240))
+        locator.locate.side_effect = [(0, 4), pose.xz, pose.xz]
+        task._resting_position.side_effect = [(0, 4), pose.xz]
+        task.loop.return_value = range(3)
+        task._marker.return_value = ((480, 240), 15)
+        flight = FlightControl(task, [pose], (0, 0))
+        ShinyRouteTask._settle_flight(task, locator, pose, Mock(), keys, flight)
+        task._pulse.assert_called_once_with(("w",), 0.2)
+        self.assertEqual(task._resting_position.call_count, 2)
+        task._follow_line.assert_not_called()
+
     def test_unmeasurable_hover_releases_the_probe_and_keeps_its_reference(self):
         pose = RoutePose((0, 8), True, scene=b"reference", lift=1)
         task, keys, locator, flight = Mock(), Mock(), Mock(), Mock(site=(0, 0))
@@ -648,6 +662,56 @@ class TestMovementObservations(unittest.TestCase):
 
 
 class TestHuntSequence(unittest.TestCase):
+    def test_only_a_verified_combat_handoff_rejoins_a_nearby_start(self):
+        task = Mock()
+        task.tr = str
+        task.loop.return_value = [object()]
+        route = SimpleNamespace(area_id=100000)
+        origin = (0, 0)
+        with patch("src.tasks.kibo_routes.navigation.MinimapLocator") as make_locator:
+            locator = make_locator.return_value
+            locator.locate.return_value = (14.5, 0)
+            with self.assertRaises(RouteNavigationError):
+                ShinyRouteTask._position_at(task, route, origin)
+            locator.locate.return_value = (40, 0)
+            with self.assertRaises(RouteNavigationError):
+                ShinyRouteTask._position_at(task, route, origin, after_combat=True)
+            task._follow_line.assert_not_called()
+            locator.locate.return_value = (14.5, 0)
+            task._resting_position.side_effect = [(14.5, 0), (11.1, 0)]
+            self.assertIs(ShinyRouteTask._position_at(task, route, origin, after_combat=True), locator)
+            start, end = task._follow_line.call_args.args[1]
+            self.assertEqual(start.xz, (14.5, 0))
+            self.assertLess(math.dist(end.xz, origin), 14)
+            self.assertLess(math.dist(end.xz, start.xz), 5)
+
+    def test_player_arrow_over_selected_map_portrait(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        frame[50:80, 1464:1494] = cv2.imread(str(FIXTURES / "kibo/selected_pin_header.png"))
+        frame[478:602, 898:1022] = cv2.imread(str(FIXTURES / "kibo/overlapping_map_pin.webp"))
+        icon = TrackedKiboIcon.from_detail(frame)
+        self.assertIsNotNone(icon)
+        self.assertEqual(icon.map_center, (0.5, 0.5))
+        # The tracking portrait must still match a clean HUD pin after the map closes.
+        field = np.zeros((540, 960, 3), np.uint8)
+        field[230:244, 300:314] = cv2.resize(hunt_view(frame)[27:37, 734:744], (14, 14))
+        self.assertEqual(icon.find(field), (307, 237))
+        for name in ("overlapping_map_pin_center.png", "overlapping_map_pin_east.png"):
+            frame[478:602, 898:1022] = cv2.imread(str(FIXTURES / "kibo" / name))
+            self.assertEqual(TrackedKiboIcon.from_detail(frame).map_center, (0.5, 0.5))
+        frame[505:575, 925:996] = 0
+        self.assertIsNone(TrackedKiboIcon.from_detail(frame))
+
+    def test_dismount_does_not_remount_when_altitude_hints_linger(self):
+        task = Mock(lang=LangAccessor())
+        task.loop.return_value = [object(), object()]
+        task._riding.side_effect = lambda frame: ShinyRouteTask._riding(task, frame)
+        task.active_time.return_value = 10
+        task.ocr.side_effect = [[SimpleNamespace(name=word) for word in ("提升高度", "降低高度", action)]
+                                for action in ("退出骑乘", "骑乘")]
+        self.assertTrue(ShinyRouteTask._set_mounted(task, False))
+        task.send_key.assert_called_once()
+
     def test_first_page_retries_same_portrait_until_expected_site(self):
         task = Mock()
         route = SimpleNamespace(sites=((5, 5), (40, 40)), kibo=SimpleNamespace(name="test"), area_id=100000)
@@ -689,6 +753,17 @@ class TestHuntSequence(unittest.TestCase):
         self.assertEqual(visited, ["first", "second", "first", "second"])
         self.assertEqual(task.track_kibo.call_count, 3)
         self.assertEqual(task._tracking_district, (1, "second"))
+
+    def test_replay_transit_needs_two_consecutive_confirmations_of_another_recorded_site(self):
+        task = Mock(tr=str)
+        route = SimpleNamespace(sites=((1, 2), (30, 40)), kibo=SimpleNamespace(name="test"))
+        icon = object()
+        later = (route.sites[1], icon)
+        task.loop.return_value = range(5)
+        task._select_site.side_effect = [later, NoTrackableKibo(), ((90, 70), icon), later, later]
+        self.assertEqual(ShinyRouteTask._track_next(task, route, 0, Mock(), allow_transit=True), later)
+        self.assertEqual(task._select_site.call_count, 5)
+        self.assertEqual(task._cancel_tracking.call_count, 3)
 
     def test_wrong_automatic_switch_discovers_the_portrait_at_the_new_origin(self):
         task = Mock()
@@ -742,39 +817,173 @@ class TestHuntSequence(unittest.TestCase):
         task.loop = lambda **_: range(2)
         task.tr = str
         route.area_id, route.waypoint_id, route.sites = 100000, 1000003, [(1, 0), (2, 0)]
-        route.segment.side_effect = ["A", "B"]
-        task._track_next.return_value = ((0, 0), "icon")
+        first, second = (RouteSegment(site, (RoutePose(site, False),)) for site in route.sites)
+        task._clear_site.return_value = False
+        route.segment.side_effect = [first, second]
         ShinyRouteTask.run_route(task, route)
-        events = [c for c in task.mock_calls if c[0] in ("teleport_to", "_clear_site")]
-        self.assertEqual([c.args[1] for c in events], [1000003, "A", "B", 1000003, "A", "B"])
+        events = [c for c in task.mock_calls if c[0] in ("teleport_to", "replay_segment", "_clear_site")]
+        self.assertEqual(events, [call.teleport_to(100000, 1000003), call.replay_segment(route, 0, first),
+                                  call._clear_site(), call.replay_segment(route, 1, second),
+                                  call._clear_site()] * 2)
+        task._position_at.assert_not_called()
+        task._track_next.assert_not_called()
+        task._select_site.assert_not_called()
+        task._active_site.assert_not_called()
 
-    def test_failed_teleport_fix_requires_matching_minimap_before_any_tracking(self):
+    def test_failed_teleport_fix_requires_matching_minimap_before_departure(self):
         task, route = Mock(), Mock()
         route.sites = [(10, 20)]
         task.loop.return_value = range(1)
         task.tr = str
         task.teleport_to.side_effect = MapLocalizationError("arrow covered")
         task._position_at.side_effect = RouteNavigationError("wrong origin")
+        task.replay_segment.side_effect = lambda *args: ShinyRouteTask.replay_segment(task, *args)
         with self.assertRaisesRegex(RouteNavigationError, "wrong origin"):
             ShinyRouteTask.run_route(task, route)
         task._return_map_hud.assert_called_once()
-        task._track_next.assert_not_called()
+        task._set_mounted.assert_not_called()
+        task._clear_site.assert_not_called()
 
-    def test_nearby_pack_waits_for_confirmed_map_change(self):
-        frame, icon = object(), object()
+    def test_melee_displacement_joins_a_nearby_takeoff_from_the_live_position(self):
+        task, route = Mock(), Mock()
+        here = (23., -31.)
+        task.loop.return_value = [object()]
+        route.area_id = 100000
+        ground = RoutePose((0., 0.), False)
+        air = RoutePose((1., 0.), True)
+        segment = RouteSegment((25., 3.), (ground, air, RoutePose((25., 3.), False)))
+        with patch("src.tasks.onetime.shiny_route_task.MinimapLocator") as make_locator:
+            locator = make_locator.return_value
+            locator.locate.return_value = here
+            ShinyRouteTask._replay_after_combat(task, route, 1, segment)
+            joined = task.replay_segment.call_args.args[2]
+            self.assertEqual(joined.path, (RoutePose(here, False), RoutePose(here, True), *segment.path[1:]))
+            self.assertEqual(segment.path[0], ground)
+            self.assertEqual(joined.site, segment.site)
+            task.replay_segment.assert_called_with(route, 1, joined, locator=locator, take_off=task._take_off_near_site)
+            task._join_ground_path.assert_not_called()
+            for first in (RoutePose((0., 0.), False, jump=True), RoutePose((-4., 0.), False)):
+                approach = RouteSegment(segment.site, (first, *segment.path[1:]))
+                ShinyRouteTask._replay_after_combat(task, route, 1, approach)
+                task.replay_segment.assert_called_with(route, 1, approach, locator=locator, take_off=None)
+        self.assertEqual(task._join_ground_path.call_count, 2)
+
+    def test_ground_rejoin_detours_around_a_blocked_approach_after_combat(self):
         task = Mock()
-        task.tr = str
-        task.active_time.side_effect = [0, 3, 3.1, 3.5, 11]
-        task._set_mounted.return_value = True
-        task.loop = lambda **_: [frame] * 3
-        task._marker.return_value = (None, None)
-        task._active_site.side_effect = [((2, 3), icon), ((30, 80), icon)]
-        with patch("src.tasks.onetime.shiny_route_task.battle_visible", return_value=False):
-            result = ShinyRouteTask._clear_site(task, SimpleNamespace(area_id=100000),
-                                               SimpleNamespace(site=(2, 3)), icon)
-        self.assertIs(result, icon)
-        task.click.assert_called_once()
-        self.assertEqual(task._active_site.call_count, 2)
+        locator = Mock(position=(0., 0.))
+        task._follow_line.side_effect = [RouteNavigationError("obstacle"), None]
+        with patch("src.tasks.onetime.shiny_route_task.RouteKeys"):
+            ShinyRouteTask._join_ground_path(task, locator, (0., 15.))
+        direct, detour = task._follow_line.call_args_list
+        self.assertEqual([p.xz for p in direct.args[1]], [(0., 0.), (0., 15.)])
+        self.assertEqual([p.xz for p in detour.args[1]], [(0., 0.), (6., 0.), (6., 15.), (0., 15.)])
+
+    def test_cramped_takeoff_moves_aside_only_if_the_first_mount_fails(self):
+        task = Mock()
+        task.loop.side_effect = [[object()], [object()]]
+        task._riding.side_effect = [False, False, False, True]
+        self.assertTrue(ShinyRouteTask._take_off_near_site(task))
+        task._pulse.assert_called_once_with(("d",), 0.70)
+        self.assertEqual(task.send_key.call_count, 2)
+        task.click.assert_not_called()
+
+    def test_empty_site_scans_four_views_in_place_and_leaves(self):
+        task = Mock()
+        frame = np.zeros((540, 960, 3), np.uint8)
+        task.next_frame.return_value = task.combat.acquire_target.return_value = frame
+        task._search_view = ShinyRouteTask._search_view.__get__(task)
+        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", return_value=None):
+            self.assertFalse(ShinyRouteTask._clear_site(task))
+        task._set_mounted.assert_called_once_with(False)
+        self.assertEqual(task._route_turn.call_args_list, [call(1170, 0)] * 3)
+        self.assertEqual(task.combat.acquire_target.call_count, 4)
+        self.assertEqual(task.sleep.call_args_list, [call(0.08)] * 3)
+        task.combat.combat_once.assert_not_called()
+        task.click.assert_not_called()
+        task._pulse.assert_not_called()
+        task.loop.assert_not_called()
+
+    def test_combat_mid_sweep_resumes_remaining_views_once(self):
+        task = Mock()
+        task._search_view.side_effect = [False, True, False, False]
+        # The second view locks east, then Combat leaves the camera facing west.
+        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", side_effect=[350, 80, 260, 170, 260]):
+            self.assertTrue(ShinyRouteTask._clear_site(task))
+        self.assertEqual(task._search_view.call_count, 4)
+        self.assertEqual(task._route_turn.call_args_list, [call(1170, 0), call(-1170, 0), call(1170, 0)])
+        task._pulse.assert_not_called()
+        task.loop.assert_not_called()
+
+    def test_sweep_adapts_to_a_different_mouse_sensitivity_without_extra_turns(self):
+        task = Mock()
+        task._search_view.return_value = False
+        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", side_effect=[0, 120, 180, 270]):
+            ShinyRouteTask._clear_site(task)
+        self.assertEqual(task._route_turn.call_args_list, [call(1170, 0), call(585, 0), call(878, 0)])
+
+    def test_sweep_stops_on_focus_loss(self):
+        task = Mock(tr=str)
+        task._search_view.return_value = False
+        task._route_turn.return_value = False
+        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", return_value=None), self.assertRaises(RouteNavigationError):
+            ShinyRouteTask._clear_site(task)
+        task._search_view.assert_called_once()
+        task._pulse.assert_not_called()
+
+    def test_lock_on_a_neutral_kibo_dispatches_combat_before_any_attack(self):
+        task = Mock()
+        world = np.zeros((1080, 1920, 3), np.uint8)
+        frame = world.copy()
+        frame[246:334, 720:840] = cv2.imread(str(FIXTURES / "kibo/locked_butterfly.png"))
+        task.combat.acquire_target.return_value = frame
+        self.assertTrue(ShinyRouteTask._search_view(task, world))
+        task.combat.acquire_target.assert_called_once_with()
+        task.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
+        task.click.assert_not_called()
+        task.sleep.assert_not_called()
+        combat = ShinyRouteCombat.__new__(ShinyRouteCombat)
+        combat.task = Mock(frame=frame)
+        self.assertTrue(combat.detect_enter_combat())
+        self.assertIs(ShinyRouteTask.combat_class, ShinyRouteCombat)
+
+    def test_arrival_in_combat_dispatches_before_search_inputs(self):
+        task = Mock()
+        frame = np.zeros((540, 960, 3), np.uint8)
+        with patch("src.tasks.onetime.shiny_route_task.battle_visible", return_value=True):
+            self.assertTrue(ShinyRouteTask._search_view(task, frame))
+        task.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
+        task.combat.acquire_target.assert_not_called()
+        task._route_turn.assert_not_called()
+        task.click.assert_not_called()
+
+    def test_hidden_hud_stops_search_before_input(self):
+        task = Mock(tr=str)
+        task._map_hud.return_value = False
+        with self.assertRaises(RouteNavigationError):
+            ShinyRouteTask._search_view(task, np.zeros((540, 960, 3), np.uint8))
+        task.combat.acquire_target.assert_not_called()
+        task.click.assert_not_called()
+
+    def test_lock_star_on_neutral_kibos_and_after_unlocking(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        for name, locked in (("locked_butterfly", True), ("locked_purple_kibo", True), ("unlocked_butterfly", False)):
+            frame[246:334, 720:840] = cv2.imread(str(FIXTURES / f"kibo/{name}.png"))
+            for size in ((1920, 1080), (1280, 720), (2560, 1440)):
+                with self.subTest(name=name, size=size):
+                    self.assertEqual(has_kibo_target_lock(cv2.resize(frame, size)), locked)
+
+    def test_combat_effect_is_not_a_target_lock(self):
+        frame = np.zeros((540, 960, 3), np.uint8)
+        frame[98:387, 352:477] = cv2.imread(str(FIXTURES / "kibo/combat_glow.webp"))
+        self.assertFalse(has_kibo_target_lock(frame))
+
+    def test_shiny_after_lock_on_stops_before_attack(self):
+        task = Mock(tr=str)
+        task.combat.acquire_target.side_effect = SpecialKiboFound
+        with self.assertRaises(SpecialKiboFound):
+            ShinyRouteTask._search_view(task, np.zeros((540, 960, 3), np.uint8))
+        task.click.assert_not_called()
+        task.combat.combat_once.assert_not_called()
 
     def test_attachment_marker_stops_first_frame_and_notifies(self):
         frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
@@ -800,6 +1009,39 @@ class TestHuntSequence(unittest.TestCase):
         task = Mock(_watching=True, _control=None)
         task._map_hud.return_value = False
         task._map_text.return_value = []
+        ShinyRouteTask._inspect_frame(task, view)
+
+    def test_party_slot_over_companion_does_not_stop_the_hunt(self):
+        view = np.zeros((540, 960, 3), np.uint8)
+        view[95:235, 835:953] = cv2.imread(str(FIXTURES / "kibo/party_slots.png"))
+        task = Mock(_watching=True, _control=None)
+        task._map_hud.return_value = True
+        task._map_text.return_value = []
+        ShinyRouteTask._inspect_frame(task, view)
+
+    def test_visible_world_marker_beside_party_badges_still_stops_the_hunt(self):
+        view = np.zeros((540, 960, 3), np.uint8)
+        view[95:235, 835:953] = cv2.imread(str(FIXTURES / "kibo/party_slots.png"))
+        source = hunt_view(cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg")))
+        view[141:191, 837:884] = source[274:324, 321:368]
+        task = Mock(_watching=True, _control=None)
+        task._map_hud.return_value = True
+        task._map_text.return_value = []
+        with self.assertRaises(SpecialKiboFound):
+            ShinyRouteTask._inspect_frame(task, view)
+
+    def test_combat_glow_does_not_stop_the_hunt(self):
+        view = np.zeros((540, 960, 3), np.uint8)
+        view[98:387, 352:477] = cv2.imread(str(FIXTURES / "kibo/combat_glow.webp"))
+        task = Mock(_watching=True, _control=None)
+        task._map_text.return_value = []
+        ShinyRouteTask._inspect_frame(task, view)
+
+    def test_character_sleeve_is_not_a_field_marker_even_near_a_distance_label(self):
+        view = np.zeros((540, 960, 3), np.uint8)
+        view[282:367, 467:544] = cv2.imread(str(FIXTURES / "kibo/character_sleeve.webp"))
+        task = Mock(_watching=True, _control=None)
+        task._map_text.return_value = [object()]
         ShinyRouteTask._inspect_frame(task, view)
 
     def test_cancelled_rerecord_never_replaces_a_saved_segment(self):

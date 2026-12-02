@@ -13,7 +13,7 @@ from src.data.kibo_templates import KiboTemplate, kibo_store, match_kibo
 from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
 from src.image.kibo_portraits import read_kibo_panel
-from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player
+from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
 
@@ -254,6 +254,7 @@ class MapMixin:
         previous = None
         started = self.active_time()
         adjustments = 0
+        clicked_recenter = False
         for frame in self.loop(time_out=12, raise_if_time_out=False):
             view = locate_map_view(frame, area)
             pose = locate_player(frame, view, recentered=adjustments == 0) if view else None
@@ -266,6 +267,11 @@ class MapMixin:
             ):
                 return pose
             previous = pose
+            if view and not pose and not clicked_recenter and (button := player_arrow(frame, offscreen=True)):
+                h, w = frame.shape[:2]
+                self.click_relative(button[0]/w, button[1]/h, after_sleep=0.45)
+                clicked_recenter = True
+                continue
             if (
                 not pose
                 and adjustments < 2

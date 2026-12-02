@@ -36,9 +36,11 @@ class HuntSite:
 
 
 class SpecialKiboTask(BaseGameTask):
+    combat_class = Combat
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.combat = Combat(self, META)
+        self.combat = self.combat_class(self, META)
         self._watching = False
         self._special_frame = None
         self._configure_hunt()
@@ -142,15 +144,21 @@ class SpecialKiboTask(BaseGameTask):
             return True
         return False
 
+    def _riding(self, frame):
+        words = self.ocr(0.79, 0.525, 0.992, 0.79, frame=frame)
+        # Altitude hints can remain after dismounting. The explicit Mount action
+        # on the same frame takes precedence over those lingering controls.
+        for key, state in (("mount", False), ("flying", True)):
+            patterns = self.lang.map_ui.matchers_for_all_locales(key)
+            if any(pattern.search(word.name) for word in words for pattern in patterns):
+                return state
+        return None
+
     def _set_mounted(self, mounted):
-        controls = (0.79, 0.525, 0.992, 0.79)
         next_press = 0
         for frame in self.loop(time_out=8, raise_if_time_out=False):
-            if self._map_text(frame, "flying", controls):
-                riding = True
-            elif self._map_text(frame, "mount", controls):
-                riding = False
-            else:
+            riding = self._riding(frame)
+            if riding is None:
                 self.sleep(0.18)
                 continue
             if riding == mounted:
@@ -231,6 +239,7 @@ class SpecialKiboTask(BaseGameTask):
     def _clear_pack(self, site):
         if not self._set_mounted(False):
             return Approach.LOST
+        self.combat.acquire_target()
         last_near = self.active_time()
         for frame in self.loop(time_out=45, raise_if_time_out=False):
             center, distance = self._marker(site.icon, frame)

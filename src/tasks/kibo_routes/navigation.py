@@ -422,24 +422,30 @@ class FlightControl:
 
 
 class RouteNavigationMixin:
-    def _position_at(self, route, origin):
+    def _position_at(self, route, origin, *, after_combat=False):
         locator = MinimapLocator(map_catalog()[route.area_id], origin)
         for frame in self.loop(time_out=4, raise_if_time_out=False):
             position = locator.locate(frame, radius=42)
             if position and math.dist(position, origin) <= SITE_RADIUS:
                 return locator
+            if after_combat and position and math.dist(position, origin) <= 2 * SITE_RADIUS:
+                # A confirmed clear can end with a melee lunge outside the next
+                # start radius. Walk back just inside it from a stationary fix.
+                here = self._resting_position(locator)
+                distance = math.dist(here, origin)
+                if distance <= SITE_RADIUS:
+                    return locator
+                if distance <= 2 * SITE_RADIUS:
+                    offset = (SITE_RADIUS - 3) / distance
+                    target = tuple(o + (p-o)*offset for p, o in zip(here, origin))
+                    with RouteKeys(self.executor.interaction, self._can_drive) as keys:
+                        self._follow_line(locator, [RoutePose(here, False), RoutePose(target, False)],
+                                          origin, None, keys, stop_at_end=True)
+                    if math.dist(self._resting_position(locator), origin) <= SITE_RADIUS:
+                        return locator
+                break
             self.sleep(0.10)
         raise RouteNavigationError(self.tr("请前往所选路段的起点，并确认小地图地形可见。"))
-
-    def _riding(self, frame):
-        # Read both states from a single OCR crop. T is an intent, the HUD confirms the transition.
-        region = (0.79, 0.525, 0.992, 0.79)
-        words = self.ocr(*region, frame=frame)
-        for key, state in (("flying", True), ("mount", False)):
-            patterns = self.lang.map_ui.matchers_for_all_locales(key)
-            if any(pattern.search(word.name) for pattern in patterns for word in words):
-                return state
-        return None
 
     def _aim_at_marker(self, icon, goal):
         # Start every demonstration and replay with the same measurable line of sight.
@@ -916,7 +922,15 @@ class RouteNavigationMixin:
             if math.dist(here, pose.xz) > 3.2:
                 keys.set()
                 here = self._resting_position(locator)
-                if math.dist(here, pose.xz) > 2:
+                separation = math.dist(here, pose.xz)
+                if 3.2 < separation <= 8:
+                    # A short continuous flight can coast through the same hover
+                    # point in both directions. Recheck at rest after each nudge.
+                    bearing = _turn(pose.xz[0]-here[0], pose.xz[1]-here[1])
+                    self._face_departure(locator, flight.site, icon, direction=bearing)
+                    self._pulse(("w",), min(0.30, separation / 20))
+                    self._resting_position(locator)
+                elif separation > 8:
                     self._follow_line(locator, [replace(pose, xz=here), pose], flight.site, icon, keys, flight,
                                       leave_hover=True, stop_at_end=True)
                     keys.set()
@@ -1032,8 +1046,9 @@ class RouteNavigationMixin:
                 return here
         raise RouteNavigationError(self.tr("未能从小地图确认角色已停稳，已停止回放。"))
 
-    def replay_segment(self, route, index, segment, icon=None):
-        locator = self._position_at(route, route.start(index))
+    def replay_segment(self, route, index, segment, icon=None, *, locator=None, take_off=None):
+        if locator is None:
+            locator = self._position_at(route, route.start(index))
         path = _flight_ranges(segment)
         first = path[0]
         if not self._set_mounted(first.flying):
@@ -1051,7 +1066,12 @@ class RouteNavigationMixin:
                     keys.set()
                     if mode:
                         self._face_takeoff(locator, path[start:end], segment.site, icon, keys)
-                    if not self._set_mounted(mode):
+                    if mode and take_off is not None:
+                        confirmed = take_off()
+                        take_off = None
+                    else:
+                        confirmed = self._set_mounted(mode)
+                    if not confirmed:
                         raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
                 poses = list(path[start:end])
                 flight = FlightControl(self, poses, segment.site) if mode else None
