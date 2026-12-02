@@ -283,6 +283,21 @@ class MapNamesModule(_LangModuleBaseT):
 class MapUiModule(_LangModuleBaseT):
     """map_ui — OCR 语言节点（值取自 zh_CN）"""
 
+    exploration: re.Pattern[str]
+    """探索度"""
+
+    district_kibos: re.Pattern[str]
+    """星结奇波"""
+
+    mount: re.Pattern[str]
+    """^骑乘$"""
+
+    flying: re.Pattern[str]
+    """退出骑乘|提升高度|降低高度"""
+
+    marker_distance: re.Pattern[str]
+    """(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"""
+
     region_title: re.Pattern[str]
     """冒险地图"""
 
@@ -303,6 +318,9 @@ class MapUiModule(_LangModuleBaseT):
 
     stop_tracking: re.Pattern[str]
     """^取消追踪$"""
+
+    no_trackable_kibo: re.Pattern[str]
+    """(?:暂无|没有|无可|未找到|未发现).{0,10}(?:追踪|追蹤).{0,6}(?:奇波|目标)"""
 
     locked: re.Pattern[str]
     """未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"""

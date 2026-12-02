@@ -111,6 +111,12 @@ templates = self.registered_kibos()        # 每项包含 uuid、name 和 BGR �
 tracked = self.track_kibo("雾球蛙")         # 与管理页填写的名字一致
 ```
 
+`exploration_districts(area_id)` 依次打开区域地图中各分区的奇波列表。「自动刷特殊奇波」保存用户所选头像的 UUID，从追踪详情读取当次地图头像和地点。场景识别位于 `src/image/kibo_hunt.py`，飞行、遇阻恢复、清怪和等待刷新由 `src/tasks/onetime/special_kibo_task.py` 编排。
+
+固定路线由 `src/tasks/onetime/shiny_route_task.py` 驱动。录制和自动刷闪寻找刷新点时，首次匹配的奇波头像确定重试分区，目标坐标通过核对后才开始移动。编辑器在执行器线程上完成追踪、录制和回放，取消与保存通过事件传递。「回放所选段」直接载入路段并从小地图确认起点。`src/image/route_navigation.py` 使用区域底图配准小地图，读取世界 X/Z 和玩家箭头朝向。`src/tasks/kibo_routes/navigation.py` 按录制顺序沿折线持续前进，根据实际速度选择前方目标，并用小地图反馈修正转向。单段回放使用录制的场景地标校正飞行，自动刷闪还可使用已核对的奇波标记和距离。失焦、取消或长时间收不到新帧时松开移动键。地标图采用统一画幅，保存在路线目录中。
+
+`src/data/kibo_routes.py` 负责可移植的路线格式。每个子目录含 `route.json`、保留名字的奇波 PNG 和从 `0001.jsonl` 开始的编号路段。每段首行保存刷新点坐标，后续每行是一次空间观测。分段文件完整写入后原子替换，重录保留相邻段。地图按随程序发布的区域和传送点 ID 查询，奇波匹配直接读取路线内的头像。
+
 ### 角色模板与账号数据
 
 只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。角色头像和绑定在 `char/`，账号覆盖在

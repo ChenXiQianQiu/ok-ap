@@ -22,6 +22,7 @@
 - 角色模板使用 `user_data/char/<uuid>.png`，同目录 `bindings.json` 将 UUID 映射到稳定 Char 名。
   各语言的角色显示名走 gettext。实机三槽位由 `TeamManager` 直接匹配用户头像，不经过 `FeatureList`。
 - 奇波管理仅在手动命名并保存后写入 `user_data/kibo/<uuid>.png`。PNG 的 `kibo_name` 字段保存用户填写的名字，地图任务按注册名或 UUID 追踪。
+- 刷闪路线保存在 `user_data/kibo_route/`，每条路线使用独立子目录，内含奇波头像、起始传送点和分段录制。整目录复制到另一台设备后即可使用，路线内的数据使用相对路径和稳定标识。
 - 角色管理只列出 `src/char/` 中定义的专属 `BaseChar` 子类以及「默认」。类名是跨语言的稳定标识，例如 `Starborn`。
   未识别的头像和手动选择的「默认」都绑定到 `BaseChar`，战斗时使用基类实例，角色识别置信度为 0。
 - ok-script 自带的数据使用框架原有路径。任务参数和界面设置由框架写入根目录的 `configs/`，日志、诊断截图、脚本和插件分别使用

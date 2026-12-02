@@ -529,3 +529,189 @@ msgstr "未能确认奇波追踪弹窗。"
 #: src/core/base_mixin/map_mixin.py
 msgid "未能确认「{name}」已开始追踪。"
 msgstr "未能确认「{name}」已开始追踪。"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "自动刷特殊奇波"
+msgstr "自动刷特殊奇波"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
+msgstr "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
+
+#: src/patches/cascade_dropdown_patch.py
+msgid "选择奇波"
+msgstr "选择奇波"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "暂无可追踪点，稍后重新追踪「{name}」。"
+msgstr "暂无可追踪点，稍后重新追踪「{name}」。"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "请先在奇波管理中注册奇波，再选择追踪目标。"
+msgstr "请先在奇波管理中注册奇波，再选择追踪目标。"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "发现特殊奇波！已停止操作，请前往捕捉。"
+msgstr "发现特殊奇波！已停止操作，请前往捕捉。"
+
+msgid "自动刷闪"
+msgstr "自动刷闪"
+
+msgid "从固定传送点循环执行已录制的刷闪路线。"
+msgstr "从固定传送点循环执行已录制的刷闪路线。"
+
+msgid "刷闪路线"
+msgstr "刷闪路线"
+
+msgid "选择路线"
+msgstr "选择路线"
+
+msgid "刷闪路径管理"
+msgstr "刷闪路径管理"
+
+msgid "新建路线"
+msgstr "新建路线"
+
+msgid "路线名称"
+msgstr "路线名称"
+
+msgid "初始传送点 · {name}"
+msgstr "初始传送点 · {name}"
+
+msgid "刷新点"
+msgstr "刷新点"
+
+msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "刷新点 {number}（{x:.1f}, {z:.1f}）"
+
+msgid "录制下一段"
+msgstr "录制下一段"
+
+msgid "重录所选段"
+msgstr "重录所选段"
+
+msgid "回放所选段"
+msgstr "回放所选段"
+
+msgid "开始录制"
+msgstr "开始录制"
+
+msgid "结束并保存"
+msgstr "结束并保存"
+
+msgid "取消"
+msgstr "取消"
+
+msgid "已取消。"
+msgstr "已取消。"
+
+msgid "已保存路线。"
+msgstr "已保存路线。"
+
+msgid "已到达本段终点。"
+msgstr "已到达本段终点。"
+
+msgid "正在读取初始传送点…"
+msgstr "正在读取初始传送点…"
+
+msgid "正在确认起点并追踪奇波…"
+msgstr "正在确认起点并追踪奇波…"
+
+msgid "正在确认起点并回放…"
+msgstr "正在确认起点并回放…"
+
+msgid "请先停止正在运行的任务。"
+msgstr "请先停止正在运行的任务。"
+
+msgid "请站到一个已解锁的传送点旁，再新建路线。"
+msgstr "请站到一个已解锁的传送点旁，再新建路线。"
+
+msgid "无法确认追踪标记的地图坐标。"
+msgstr "无法确认追踪标记的地图坐标。"
+
+msgid "未能确认已取消上一次追踪。"
+msgstr "未能确认已取消上一次追踪。"
+
+msgid "追踪到了重复的刷新点 {number}，正在重新追踪。"
+msgstr "追踪到了重复的刷新点 {number}，正在重新追踪。"
+
+msgid "追踪坐标与本段终点不符，正在重新追踪。"
+msgstr "追踪坐标与本段终点不符，正在重新追踪。"
+
+msgid "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
+msgstr "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
+
+msgid "录制中，到达刷新点后点击「结束并保存」。"
+msgstr "录制中，到达刷新点后点击「结束并保存」。"
+
+msgid "未能确认骑乘状态。"
+msgstr "未能确认骑乘状态。"
+
+msgid "无法确认本刷新点已清空，已停止刷闪。"
+msgstr "无法确认本刷新点已清空，已停止刷闪。"
+
+msgid "请先录制一条刷闪路线。"
+msgstr "请先录制一条刷闪路线。"
+
+msgid "请先在刷闪路径管理中录制并选择路线。"
+msgstr "请先在刷闪路径管理中录制并选择路线。"
+
+msgid "请前往所选路段的起点，并确认小地图地形可见。"
+msgstr "请前往所选路段的起点，并确认小地图地形可见。"
+
+msgid "无法确认位置或骑乘状态，请重新录制这一段。"
+msgstr "无法确认位置或骑乘状态，请重新录制这一段。"
+
+msgid "定位中断期间发生了位移，请重新录制这一段。"
+msgstr "定位中断期间发生了位移，请重新录制这一段。"
+
+msgid "尚未到达指定刷新点，本段录制未保存。"
+msgstr "尚未到达指定刷新点，本段录制未保存。"
+
+msgid "游戏窗口已失去焦点。"
+msgstr "游戏窗口已失去焦点。"
+
+msgid "小地图定位中断超过 3 秒，已停止移动。"
+msgstr "小地图定位中断超过 3 秒，已停止移动。"
+
+msgid "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
+msgstr "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
+
+msgid "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。"
+msgstr "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。"
+
+msgid "未能从小地图确认角色已停稳，已停止回放。"
+msgstr "未能从小地图确认角色已停稳，已停止回放。"
+
+msgid "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
+msgstr "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
+
+msgid "飞行高度或视角无法复核，已停止回放。"
+msgstr "飞行高度或视角无法复核，已停止回放。"
+
+msgid "发现闪光奇波！已停止操作，请前往捕捉。"
+msgstr "发现闪光奇波！已停止操作，请前往捕捉。"
+
+msgid "请先在游戏中站到起始传送点旁。"
+msgstr "请先在游戏中站到起始传送点旁。"
+
+msgid "创建路线"
+msgstr "创建路线"
+
+msgid "删除路线"
+msgstr "删除路线"
+
+msgid "将「{name}」和已录制的全部路段移到回收站？"
+msgstr "将「{name}」和已录制的全部路段移到回收站？"
+
+msgid "删除路线失败。{error}"
+msgstr "删除路线失败。{error}"
+
+msgid "已将「{name}」移到回收站。"
+msgstr "已将「{name}」移到回收站。"
+
+msgid "无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。"
+msgstr "无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。"
+
+msgid "路线已创建，可点击「录制下一段」。"
+msgstr "路线已创建，可点击「录制下一段」。"

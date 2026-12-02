@@ -33,6 +33,18 @@ class MapLocalizationError(MapUnavailableError):
     """Too little terrain or player-marker evidence for a reliable position."""
 
 
+class KiboNotInDistrict(MapUnavailableError):
+    """Scrolled the district's complete discovered list without finding the registered portrait."""
+
+
+class KiboTrackingUnavailable(MapUnavailableError):
+    """The selected portrait did not produce a trackable spawn."""
+
+
+class NoTrackableKibo(KiboTrackingUnavailable):
+    """The game explicitly reported that this Kibo has no remaining spawn."""
+
+
 TITLE = (0.015, 0.009, 0.24, 0.079)
 WORLD_BUTTON = (0.86, 0.915, 0.995, 0.985)
 PANEL_TITLE = (0.782, 0.028, 0.992, 0.097)
@@ -80,6 +92,40 @@ class MapMixin:
         """读取当前已保存的奇波名字、稳定 UUID 和 BGR 模板。"""
         return kibo_store.templates()
 
+    def exploration_districts(self, area_id):
+        """打开区域地图，逐个展示探索分区的奇波列表。调用方找到目标后可直接离开。"""
+        self.open_region_map(area_id)
+        for frame in self.loop(time_out=5, raise_if_time_out=False):
+            if button := self._map_text(frame, "exploration", (0.89, 0.51, 1.0, 0.86)):
+                self.click(button[0], after_sleep=0.45)
+                break
+        else:
+            return  # 城镇等地图没有探索度。
+        seen = set()
+        previous = None
+        while True:
+            expand_after = self.active_time() + 0.6
+            for frame in self.loop(time_out=5, raise_if_time_out=False):
+                if read_kibo_panel(frame) is None:
+                    if self.active_time() >= expand_after:
+                        if header := self._map_text(frame, "district_kibos", (0.68, 0.28, 0.98, 0.39)):
+                            self.click(header[0], after_sleep=0.45)
+                        expand_after = self.active_time() + 0.8
+                    self.sleep(0.10)
+                    continue
+                title = "".join(b.name for b in self.ocr(0.73, 0.072, 0.935, 0.129, frame=frame)).strip()
+                if title and title != previous:
+                    break
+                self.sleep(0.12)
+            else:
+                return
+            if title in seen:
+                return
+            seen.add(title)
+            yield title
+            previous = title
+            self.click_relative(0.968, 0.101, after_sleep=0.45)
+
     def _select_exploration_kibo(self, name, targets, library):
         previous_list = previous_center = None
         scrolling_up = True
@@ -107,14 +153,18 @@ class MapMixin:
                 # 从任意滚动位置开始，先回到顶端，再用有重叠的小步幅向下查找。
                 self.scroll(*panel.scroll_center, 210 if scrolling_up else -40)
                 self.sleep(0.30)
-        raise MapUnavailableError(self.tr("当前地区没有找到可追踪的「{name}」。").format(name=name))
+        raise KiboNotInDistrict(self.tr("当前地区没有找到可追踪的「{name}」。").format(name=name))
 
-    def track_kibo(self, name_or_id: str) -> KiboTemplate:
+    def track_kibo(self, name_or_id: str | KiboTemplate) -> KiboTemplate:
         """从已展开的探索度列表按注册名或 UUID 追踪，确认详情按钮已经显示取消追踪。"""
-        library = self.registered_kibos()
-        key = name_or_id.strip()
-        targets = tuple(item for item in library if item.uuid == key) or tuple(
-            item for item in library if item.name == key)
+        if isinstance(name_or_id, KiboTemplate):
+            # A copied route owns this portrait even on an empty installation.
+            targets = library = (name_or_id,)
+        else:
+            library = self.registered_kibos()
+            key = name_or_id.strip()
+            targets = tuple(item for item in library if item.uuid == key) or tuple(
+                item for item in library if item.name == key)
         if not targets:
             raise MapUnavailableError(self.tr("请先在奇波管理中注册「{name}」。").format(name=key))
         item = self._select_exploration_kibo(targets[0].name, targets, library)
@@ -125,9 +175,11 @@ class MapMixin:
                 if confirm:
                     self.click(confirm[0], after_sleep=0.3)
                     break
+            if self._map_text(frame, "no_trackable_kibo", SWITCH_NOTICES):
+                raise NoTrackableKibo(item.name)
             self.sleep(0.12)
         else:
-            raise MapUnavailableError(self.tr("未能确认奇波追踪弹窗。"))
+            raise KiboTrackingUnavailable(self.tr("未能确认奇波追踪弹窗。"))
 
         pressed = False
         footer = (0.76, 0.89, 0.99, 0.955)
@@ -137,8 +189,10 @@ class MapMixin:
             if not pressed and (button := self._map_text(frame, "start_tracking", footer)):
                 self.click(button[0], after_sleep=0.25)
                 pressed = True
+            elif self._map_text(frame, "no_trackable_kibo", SWITCH_NOTICES):
+                raise NoTrackableKibo(item.name)
             self.sleep(0.12)
-        raise MapUnavailableError(self.tr("未能确认「{name}」已开始追踪。").format(name=item.name))
+        raise KiboTrackingUnavailable(self.tr("未能确认「{name}」已开始追踪。").format(name=item.name))
 
     def _map_names(self, kind, entry):
         return [entry.name, *self.lang.map_names.matchers_for_all_locales(f"{kind}_{entry.id}")]
@@ -185,6 +239,10 @@ class MapMixin:
         next_press = 0
         for frame in self.loop(time_out=9, raise_if_time_out=False):
             if self._map_text(frame, "region_title", TITLE) or self._map_text(frame, "world_title", WORLD_BUTTON):
+                # 有追踪时按 M 可能直接打开上次的详情，遮住探索度和世界地图入口。
+                if self._map_text(frame, "track", PANEL_ACTIONS) or self._map_text(frame, "travel", PANEL_ACTIONS):
+                    self.send_key("esc", down_time=0.08, after_sleep=0.4)
+                    continue
                 return
             if self._map_hud(frame) and self.active_time() >= next_press:
                 self.send_key("m", down_time=0.09)

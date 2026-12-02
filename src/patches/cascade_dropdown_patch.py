@@ -39,6 +39,35 @@ class GroupedDropDownEditor(ConfigEditor):
         self.button.setText(og.app.tr(self.labels.get(value, value)))
 
 
+class LiveDropDownEditor(ConfigEditor):
+    """Rebuild named choices on opening, so user registrations and renames are immediately available."""
+
+    def __init__(self, description, config, key, provider, placeholder="选择奇波"):
+        self.provider = provider
+        self.placeholder = placeholder
+        self.button = Button()
+        super().__init__(description, config, key, self.button)
+        self.menu = QMenu(self.button)
+        self.menu.aboutToShow.connect(self.refresh)
+        self.menu.triggered.connect(self.select)
+        self.button.setMenu(self.menu)
+        self.refresh()
+
+    def refresh(self):
+        self.menu.clear()
+        self.labels = self.provider()
+        for value, label in self.labels.items():
+            self.menu.addAction(label).setData(value)
+        self.update_value()
+
+    def select(self, action):
+        self.update_config(action.data())
+        self.update_value()
+
+    def update_value(self):
+        self.button.setText(self.labels.get(self.config.get(self.key), og.app.tr(self.placeholder)))
+
+
 def install_cascade_dropdown_patch():
     global _PATCH_INSTALLED
     if _PATCH_INSTALLED:
@@ -49,6 +78,9 @@ def install_cascade_dropdown_patch():
     @wraps(original)
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
+        if isinstance(spec, dict) and spec.get("type") == "drop_down" and callable(spec.get("options_provider")):
+            return LiveDropDownEditor(config_desc, config, key, spec["options_provider"],
+                                      spec.get("placeholder", "选择奇波"))
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and spec.get("option_groups"):
             return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"], spec.get("option_labels"))
         if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):

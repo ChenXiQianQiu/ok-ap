@@ -91,6 +91,14 @@ class KiboTemplateStore:
             temporary.unlink(missing_ok=True)
         return KiboTemplate(key, name, image)
 
+    def snapshot(self, item: KiboTemplate):
+        """将已注册的头像和名字原样保存在独立路线目录中。"""
+        return self._write(str(UUID(item.uuid)), item.name, item.image)
+
+    def get(self, key: str) -> KiboTemplate:
+        with self._lock:
+            return self._read(self._path(key))
+
     def register(self, image: np.ndarray, name: str) -> KiboTemplate:
         if (image.ndim != 3 or image.shape[2] != 3 or image.dtype != np.uint8
                 or (image.shape[1], image.shape[0]) not in (PORTRAIT_SIZE, TAGGED_SIZE)):

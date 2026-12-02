@@ -53,6 +53,10 @@ To back up character templates, keep the PNG files and `bindings.json` together 
 
 Expand the Kibo list in the map’s exploration panel, open **Kibo management**, and select **Capture**. Choose **Edit** beside a portrait, enter a name, and save. The **Track a Kibo** task finds that name in the current area and enables tracking.
 
+Equip a flying mount and select a registered Kibo in **Hunt for special Kibo**. The task tracks and clears ordinary groups, checks again while waiting for respawns, and stops with a notification when a special marker appears.
+
+For a fixed route, stand beside the starting teleport point, open **Shiny route manager**, and create a route for a registered Kibo. Record or replay each segment separately, then select the route in **Hunt shiny Kibo**. To transfer it, copy its entire folder under `user_data/kibo_route/` to the same location in the other installation. The folder includes the Kibo portrait.
+
 `./user_data/` holds character templates, Kibo templates (`kibo/`), per-account overrides, and daily reports created by this project.
 ok-script stores task and UI settings in `configs/`, logs in `logs/`, and diagnostic screenshots in `screenshots/` at the installation root.
 

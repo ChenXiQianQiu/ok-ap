@@ -542,3 +542,189 @@ msgstr "No se pudo confirmar el aviso de rastreo del kibo."
 #: src/core/base_mixin/map_mixin.py
 msgid "未能确认「{name}」已开始追踪。"
 msgstr "No se pudo comprobar que se hubiera iniciado el rastreo de «{name}»."
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "自动刷特殊奇波"
+msgstr "Buscar kibos especiales"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
+msgstr "Sigue al kibo seleccionado y derrota a los grupos normales. Se detiene y avisa cuando aparece un marcador especial."
+
+#: src/patches/cascade_dropdown_patch.py
+msgid "选择奇波"
+msgstr "Seleccionar kibo"
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "暂无可追踪点，稍后重新追踪「{name}」。"
+msgstr "No hay puntos disponibles. En breve se volverá a rastrear a {name}."
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "请先在奇波管理中注册奇波，再选择追踪目标。"
+msgstr "Registra un kibo en Gestión de kibos y selecciónalo como objetivo."
+
+#: src/tasks/onetime/special_kibo_task.py
+msgid "发现特殊奇波！已停止操作，请前往捕捉。"
+msgstr "¡Kibo especial a la vista! La tarea se ha detenido para que puedas capturarlo."
+
+msgid "自动刷闪"
+msgstr "Buscar Kibo variocolor"
+
+msgid "从固定传送点循环执行已录制的刷闪路线。"
+msgstr "Repite la ruta grabada desde su punto de teletransporte."
+
+msgid "刷闪路线"
+msgstr "Ruta variocolor"
+
+msgid "选择路线"
+msgstr "Seleccionar ruta"
+
+msgid "刷闪路径管理"
+msgstr "Gestor de rutas variocolor"
+
+msgid "新建路线"
+msgstr "Nueva ruta"
+
+msgid "路线名称"
+msgstr "Nombre de la ruta"
+
+msgid "初始传送点 · {name}"
+msgstr "Teletransporte inicial · {name}"
+
+msgid "刷新点"
+msgstr "Punto de aparición"
+
+msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "Punto {number} ({x:.1f}, {z:.1f})"
+
+msgid "录制下一段"
+msgstr "Grabar siguiente tramo"
+
+msgid "重录所选段"
+msgstr "Volver a grabar el tramo"
+
+msgid "回放所选段"
+msgstr "Reproducir tramo"
+
+msgid "开始录制"
+msgstr "Iniciar grabación"
+
+msgid "结束并保存"
+msgstr "Finalizar y guardar"
+
+msgid "取消"
+msgstr "Cancelar"
+
+msgid "已取消。"
+msgstr "Cancelado."
+
+msgid "已保存路线。"
+msgstr "Ruta guardada."
+
+msgid "已到达本段终点。"
+msgstr "Se ha llegado al final del tramo."
+
+msgid "正在读取初始传送点…"
+msgstr "Leyendo el punto de teletransporte inicial…"
+
+msgid "正在确认起点并追踪奇波…"
+msgstr "Comprobando el inicio y rastreando al Kibo…"
+
+msgid "正在确认起点并回放…"
+msgstr "Comprobando el inicio y reproduciendo el tramo…"
+
+msgid "请先停止正在运行的任务。"
+msgstr "Detén primero la tarea en curso."
+
+msgid "请站到一个已解锁的传送点旁，再新建路线。"
+msgstr "Acércate a un punto de teletransporte desbloqueado antes de crear la ruta."
+
+msgid "无法确认追踪标记的地图坐标。"
+msgstr "No se pudieron confirmar las coordenadas del marcador."
+
+msgid "未能确认已取消上一次追踪。"
+msgstr "No se pudo confirmar la cancelación del rastreo anterior."
+
+msgid "追踪到了重复的刷新点 {number}，正在重新追踪。"
+msgstr "El punto {number} ya figura en esta ruta. Reintentando el rastreo."
+
+msgid "追踪坐标与本段终点不符，正在重新追踪。"
+msgstr "Las coordenadas no coinciden con el destino. Reintentando el rastreo."
+
+msgid "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
+msgstr "Rastreando el punto {number} ({x:.1f}, {z:.1f})."
+
+msgid "录制中，到达刷新点后点击「结束并保存」。"
+msgstr "Grabando. Pulsa Finalizar y guardar cuando llegues al punto."
+
+msgid "未能确认骑乘状态。"
+msgstr "No se pudo confirmar el estado de la montura."
+
+msgid "无法确认本刷新点已清空，已停止刷闪。"
+msgstr "No se pudo confirmar que el punto esté despejado. Se detuvo la búsqueda."
+
+msgid "请先录制一条刷闪路线。"
+msgstr "Graba primero una ruta variocolor."
+
+msgid "请先在刷闪路径管理中录制并选择路线。"
+msgstr "Graba una ruta en el gestor de rutas variocolor y selecciónala."
+
+msgid "请前往所选路段的起点，并确认小地图地形可见。"
+msgstr "Ve al inicio del tramo y asegúrate de que se vea el terreno del minimapa."
+
+msgid "无法确认位置或骑乘状态，请重新录制这一段。"
+msgstr "No se pudo confirmar la posición o la montura. Vuelve a grabar el tramo."
+
+msgid "定位中断期间发生了位移，请重新录制这一段。"
+msgstr "El personaje se movió mientras no había posición. Vuelve a grabar el tramo."
+
+msgid "尚未到达指定刷新点，本段录制未保存。"
+msgstr "No se ha llegado al punto indicado. El tramo no se ha guardado."
+
+msgid "游戏窗口已失去焦点。"
+msgstr "La ventana del juego perdió el foco."
+
+msgid "小地图定位中断超过 3 秒，已停止移动。"
+msgstr "Se detuvo el movimiento tras más de 3 segundos sin poder leer la posición en el minimapa."
+
+msgid "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
+msgstr "El personaje no ha avanzado por la ruta en 6 segundos. Posición actual ({x:.1f}, {z:.1f}), siguiente punto ({tx:.1f}, {tz:.1f})."
+
+msgid "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。"
+msgstr "Se agotó el tiempo de reproducción antes de alcanzar el punto ({x:.1f}, {z:.1f})."
+
+msgid "未能从小地图确认角色已停稳，已停止回放。"
+msgstr "Se detuvo la reproducción porque el minimapa no pudo confirmar que el personaje se había detenido."
+
+msgid "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
+msgstr "El personaje se detuvo en ({x:.1f}, {z:.1f}), fuera del radio de llegada del objetivo ({tx:.1f}, {tz:.1f})."
+
+msgid "飞行高度或视角无法复核，已停止回放。"
+msgstr "No se pudo verificar la altitud o el ángulo de cámara. Se detuvo la reproducción."
+
+msgid "发现闪光奇波！已停止操作，请前往捕捉。"
+msgstr "¡Kibo variocolor a la vista! La tarea se ha detenido para que puedas capturarlo."
+
+msgid "请先在游戏中站到起始传送点旁。"
+msgstr "Colócate junto al punto de teletransporte inicial en el juego."
+
+msgid "创建路线"
+msgstr "Crear ruta"
+
+msgid "删除路线"
+msgstr "Eliminar ruta"
+
+msgid "将「{name}」和已录制的全部路段移到回收站？"
+msgstr "¿Mover «{name}» y todos sus tramos grabados a la papelera?"
+
+msgid "删除路线失败。{error}"
+msgstr "No se pudo eliminar la ruta. {error}"
+
+msgid "已将「{name}」移到回收站。"
+msgstr "Se ha movido «{name}» a la papelera."
+
+msgid "无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。"
+msgstr "No se pudo leer tu posición. Vuelve a la pantalla principal del juego, colócate junto al punto de teletransporte inicial e inténtalo de nuevo."
+
+msgid "路线已创建，可点击「录制下一段」。"
+msgstr "Ruta creada. Selecciona «Grabar siguiente tramo» para empezar."
