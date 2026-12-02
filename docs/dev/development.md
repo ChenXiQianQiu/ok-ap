@@ -16,6 +16,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/config.py` | ok-script 应用配置：窗口、OCR、模板匹配、任务与 Tab 注册 |
 | `src/core/base_game_task.py` | **任务基类**：暂停感知计时、临时睡眠检查、配置迁移、异常处理、配置分组 |
 | `src/core/base_mixin/runtime_mixin.py` | 通用能力库：分辨率映射、点击验证、YOLO 检测、画面稳定判定、键鼠 |
+| `src/core/base_mixin/map_mixin.py` | 区域地图与世界地图导航、玩家定位、传送和到达验证 |
 | `src/core/base_mixin/framework_override_mixin.py` | 用"同名覆写 + `super()`"扩展框架方法（不复制框架代码） |
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
@@ -24,12 +25,14 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 的 `META` 字典声明默认调度器和三名队员。`Combat` 校验元数据与实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位裁剪、出战标记和头像相似度计算 |
+| `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
 | `src/data/char_templates.py` | 本机角色头像和 UUID 绑定索引的读写 |
 | `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition` |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
+| `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
@@ -40,10 +43,11 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
 | `ok_templates/` | 内置模板页截取的完整游戏画面和源标注 `coco_annotations.json` |
 | `assets/templates/` | 随应用发布的拆分模板，每个 PNG 保存一个标注区域 |
+| `assets/map/` | 每个区域的灰度定位底图 `reference.jpg` 和保存原始坐标系、地图投影与传送点的 `map.json` |
 | `ok-script-toolkit.json` | VS Code 的 ok 开发插件使用的源目录、标签枚举路径与类名 |
 | `assets/lang/` | **OCR 匹配文本**（不是 UI 文案） |
 | `i18n/` | gettext 目录（**UI 文案**） |
-| `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成等工具 |
+| `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成、大地图与传送点提取（`tools/extract_maps.py`）等工具 |
 | `tests/` | unittest 测试 |
 
 ## 页面导航与加载
@@ -55,6 +59,44 @@ WGC 等支持后台截图的方式可以在窗口被遮挡时识别登录页。�
 任务可用 `self.is_loading_screen()` 判断当前画面是否正在加载。在 `self.loop()` 中调用 `self.is_loading_screen(frame)` 可复用本次取帧。
 识别依据是底部徽标两侧分段装饰线的轮廓。切换页面时，每次识别到加载画面都会清零未知页面计时，并等待下一帧。
 加载结束后，连续未识别页面的时间超过 `page_not_found_tolerance` 才会触发 `PageNotFoundError`。加载耗时仍计入导航总时限 `time_out`。
+
+## 地图定位与传送
+
+`BaseGameTask` 已包含 `MapMixin`。以下调用均使用当前连接的游戏窗口。
+
+```python
+pos = self.get_player_position()
+print(pos.area_id, pos.map_name, pos.x, pos.z, pos.heading_deg)
+
+arrival = self.teleport_to(100000, 1000001)  # 新芽山谷，狼嚎平原·星脉节点
+view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地图打开
+```
+
+定位会从主界面按 M 打开玩家所在区域，配准可见地形，读取金色箭头，连续两帧一致后回到主界面。
+区域边缘可能限制平移，因此箭头可以偏离屏幕中心。地图标题、任务标记、详情卡和部分迷雾盖住地形时，配准使用其余可见地标。
+箭头或地标证据不足时，任务会先平移、再放大重测。连续两帧仍无法确认位置和朝向时抛出 `MapLocalizationError`。
+已取得区域地图帧的调用方可以直接用 `src.image.map_location.locate_player(frame)` 读取单帧结果。证据不足时返回 `None`。
+
+| 字段 | 坐标约定 |
+|------|------|
+| `x`、`z` | 游戏水平面上的世界坐标。地图只提供平面信息 |
+| `pixel` | 原始地图纹理上的浮点位置，原点在左上，向右、向下递增 |
+| `heading_deg` | 角色世界朝向，+Z 为 0°，+X 为 90° |
+| `map_heading_deg` | 从画面正上方顺时针计算的箭头角度，单位为度 |
+| `inliers`、`residual_px` | 地形配准采用的地标数及其中位拟合残差，残差单位为客户区像素 |
+
+`teleport_to(area_id, waypoint)` 接受区域内的传送点整数 ID 或目录中的完整名称，调用方可用
+`src.data.game_map.map_catalog()[area_id].waypoints` 枚举。进入家园经主界面 H 和确认框，家园内的四个目的地通过实体路牌交互。
+普通跨图传送经 M、右下角世界地图、区域入口、目标详情卡与传送按钮。脚本会在加载后重新测量玩家位置，核对目标场景和出生点。
+
+调试版任务列表中的「传送测试」提供按地图分组的「目标传送点」菜单。选定点位后运行，任务日志会显示实际到达的地图、X/Z 和朝向。
+
+可以分别捕获 `MapLockedError`（游戏明确提示区域未解锁）、`WaypointLockedError`（目标已核实，详情提示未解锁或只提供追踪）、
+`MapLocalizationError`（可见地形或箭头不足）。三者均继承 `MapUnavailableError`。入口缺失、按钮被遮挡、无法靠近路牌或落点核对失败时也会抛出 `MapUnavailableError`。
+
+在仓库根目录运行 `uv run --locked python tools/extract_maps.py` 可重新生成地图资源。`--server jp` 选择日服，
+`--area-ids 200000` 可只更新指定区域。提取器按瓦片转换亮度并缩小到最长边 1536 像素，传送点和投影继续使用原图的 8192 或 2048 像素坐标。
+`--verify-overlay tmp/map-preview` 可生成开发用坐标核对图。中、日文区域和点位名称的 OCR 对照保存在 `assets/lang/map_names.json`。
 
 ## 用户数据与实机配队
 
@@ -693,7 +735,7 @@ self.visible = self.debug      # self.debug -> executor.debug，main_debug.py �
 ```
 
 正式业务任务**不要**设 `visible`，任何模式下都应可见。当前按此约定归类的调试任务是
-`TestScreenshotTask`、`TestInteractionTask`、`TestTreasureBandTask`、`TestUINavigateTask`。
+`TestScreenshotTask`、`TestInteractionTask`、`TestTreasureBandTask`、`TestUINavigateTask`、`TestTeleportTask`。
 
 两条契约都由 `tests/test_task_config_visibility.py` 固化，改配置项时会被它挡住。
 

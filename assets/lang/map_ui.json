@@ -1,0 +1,90 @@
+{
+    "region_title": {
+        "zh_CN": {"pattern": "冒险地图"},
+        "zh_TW": {"pattern": "冒險地圖"},
+        "en_US": {"pattern": "Adventure Map"},
+        "ja_JP": {"pattern": "冒険マップ|冒険地図"},
+        "ko_KR": {"pattern": "모험 지도"},
+        "es_ES": {"pattern": "Mapa de aventuras"}
+    },
+    "world_title": {
+        "zh_CN": {"pattern": "世界地图"},
+        "zh_TW": {"pattern": "世界地圖"},
+        "en_US": {"pattern": "World Map"},
+        "ja_JP": {"pattern": "世界地図|ワールドマップ|世界マップ"},
+        "ko_KR": {"pattern": "세계 지도|월드맵"},
+        "es_ES": {"pattern": "Mapa del mundo"}
+    },
+    "travel": {
+        "zh_CN": {"pattern": "^(?:传送|前往传送)$"},
+        "zh_TW": {"pattern": "^(?:傳送|前往傳送)$"},
+        "en_US": {"pattern": "^(?:Teleport|Fast Travel)$"},
+        "ja_JP": {"pattern": "^(?:転移|ワープ|ファストトラベル|転送)$"},
+        "ko_KR": {"pattern": "^(?:워프|이동|순간이동)$"},
+        "es_ES": {"pattern": "^(?:Teletransporte|Teletransportarse|Viaje rápido)$"}
+    },
+    "track": {
+        "zh_CN": {"pattern": "^(?:追踪|取消追踪)$"},
+        "zh_TW": {"pattern": "^(?:追蹤|取消追蹤)$"},
+        "en_US": {"pattern": "^(?:Track|Untrack|Stop Tracking)$"},
+        "ja_JP": {"pattern": "^(?:追跡|追跡解除|追跡する)$"},
+        "ko_KR": {"pattern": "^(?:추적|추적 해제)$"},
+        "es_ES": {"pattern": "^(?:Seguir|Dejar de seguir)$"}
+    },
+    "locked": {
+        "zh_CN": {"pattern": "未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"},
+        "zh_TW": {"pattern": "未解鎖|尚未開啟|尚未開放|未啟用"},
+        "en_US": {"pattern": "(?i)\\blocked\\b|\\bnot (?:yet )?unlocked\\b"},
+        "ja_JP": {"pattern": "未解放|未開放|[解開]放されてい(?:ません|ない)"},
+        "ko_KR": {"pattern": "미개방|잠겨|미해금"},
+        "es_ES": {"pattern": "(?i)\\bbloquead[oa]\\b|\\bsin desbloquear\\b"}
+    },
+    "enter_home": {
+        "zh_CN": {"pattern": "(?:进入|前往)家园"},
+        "zh_TW": {"pattern": "(?:進入|前往)家園"},
+        "en_US": {"pattern": "[Ee]nter (?:your |the )?(?:[Hh]ome|[Hh]omestead)"},
+        "ja_JP": {"pattern": "(?:農園|ホーム)(?:に(?:入|移動)|へ移動)"},
+        "ko_KR": {"pattern": "홈에 입장|홈으로 이동"},
+        "es_ES": {"pattern": "[Ee]ntrar (?:en |a )(?:tu |el )?hogar"}
+    },
+    "leave_home": {
+        "zh_CN": {"pattern": "离开家园"},
+        "zh_TW": {"pattern": "離開家園"},
+        "en_US": {"pattern": "[Ll]eave (?:your |the )?(?:[Hh]ome|[Hh]omestead)"},
+        "ja_JP": {"pattern": "(?:農園|ホーム)(?:から出|を出|を離れ)"},
+        "ko_KR": {"pattern": "홈에서 나가"},
+        "es_ES": {"pattern": "[Ss]alir (?:de tu |del )?hogar"}
+    },
+    "ranch": {
+        "zh_CN": {"pattern": "前往牧场"},
+        "zh_TW": {"pattern": "前往牧場"},
+        "en_US": {"pattern": "(?:Go to|Visit) (?:the )?Ranch"},
+        "ja_JP": {"pattern": "牧場へ|牧場に"},
+        "ko_KR": {"pattern": "목장으로"},
+        "es_ES": {"pattern": "Ir al rancho"}
+    },
+    "house": {
+        "zh_CN": {"pattern": "前往主宅"},
+        "zh_TW": {"pattern": "前往主宅"},
+        "en_US": {"pattern": "(?:Go to|Visit) (?:the )?Main House"},
+        "ja_JP": {"pattern": "母屋へ|本宅へ|メインハウスへ"},
+        "ko_KR": {"pattern": "본채로"},
+        "es_ES": {"pattern": "Ir a la casa principal"}
+    },
+    "garden": {
+        "zh_CN": {"pattern": "前往景观区"},
+        "zh_TW": {"pattern": "前往景觀區"},
+        "en_US": {"pattern": "(?:Go to|Visit) (?:the )?(?:Garden|Landscape Area)"},
+        "ja_JP": {"pattern": "景観エリアへ|庭園へ"},
+        "ko_KR": {"pattern": "정원으로|경관 구역으로"},
+        "es_ES": {"pattern": "Ir al jardín"}
+    },
+    "square": {
+        "zh_CN": {"pattern": "前往中央广场"},
+        "zh_TW": {"pattern": "前往中央廣場"},
+        "en_US": {"pattern": "(?:Go to|Visit) (?:the )?Central (?:Square|Plaza)"},
+        "ja_JP": {"pattern": "中央広場へ|中央広場に"},
+        "ko_KR": {"pattern": "중앙 광장으로"},
+        "es_ES": {"pattern": "Ir a la plaza central"}
+    }
+}

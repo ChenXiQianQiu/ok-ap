@@ -251,6 +251,10 @@ page_home_building.link(_find_with_scroll_then_click(FeatureList.home_building_p
 page_home_restaurant = Page(FeatureList.home_restaurant_check)
 page_home.link(_click_box(0.7229, 0.8731, 0.7510, 0.9083), page_home_restaurant, back_button=_send_key('esc'))
 
+# page_home_order
+page_home_order = Page(FeatureList.home_order_sell)
+page_home.link(_click_box(0.7917, 0.8769, 0.8130, 0.9120), page_home_order, back_button=_send_key('esc'))
+
 # commission
 page_commission = Page(FeatureList.commission_check)
 page_main.link(_send_key('f4'), page_commission, _send_key('esc'))

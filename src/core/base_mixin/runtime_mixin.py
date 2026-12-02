@@ -1011,19 +1011,21 @@ class RuntimeMixin:
         key: str = "left",
     ):
         self.send_key_down("alt")
-        self.sleep(0.5)
-        self.click(
-            x=x,
-            y=y,
-            move_back=move_back,
-            name=name,
-            interval=interval,
-            move=move,
-            down_time=down_time,
-            after_sleep=after_sleep,
-            key=key,
-        )
-        self.send_key_up("alt")
+        try:
+            self.sleep(0.5)
+            self.click(
+                x=x,
+                y=y,
+                move_back=move_back,
+                name=name,
+                interval=interval,
+                move=move,
+                down_time=down_time,
+                after_sleep=after_sleep,
+                key=key,
+            )
+        finally:
+            self.send_key_up("alt")
 
     # ── Action 生命周期 ─────────────────────────────────
 

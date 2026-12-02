@@ -311,6 +311,12 @@
       "file_name": "screenshot_20261201_194738.png",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": 73,
+      "file_name": "screenshot_20261202_023352.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -1093,6 +1099,19 @@
       ],
       "area": 725,
       "iscrowd": 0
+    },
+    {
+      "id": 100,
+      "image_id": 73,
+      "category_id": 67,
+      "bbox": [
+        54,
+        916,
+        69,
+        66
+      ],
+      "area": 4554,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -1388,6 +1407,11 @@
     {
       "id": 66,
       "name": "mail_claimed_popup",
+      "supercategory": ""
+    },
+    {
+      "id": 67,
+      "name": "home_order_sell",
       "supercategory": ""
     }
   ]
