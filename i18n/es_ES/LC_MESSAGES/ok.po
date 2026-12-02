@@ -434,3 +434,15 @@ msgstr "Usar el combate automático del juego"
 #: src/tasks/onetime/commission_daily_task.py
 msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
 msgstr "Al desactivar esta opción, el script combate y, tras completar la misión, activa el combate automático del juego para recoger las recompensas."
+
+msgid "一键家园订单"
+msgstr "Pedidos del hogar"
+
+msgid "提交家园订单，并在材料充足时安排建筑并行制作。"
+msgstr "Entrega pedidos del hogar y usa varios edificios a la vez cuando haya materiales para el pedido completo."
+
+msgid "已提交订单"
+msgstr "Pedidos entregados"
+
+msgid "提交普通订单"
+msgstr "Entregar pedidos normales"

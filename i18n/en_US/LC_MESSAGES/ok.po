@@ -431,3 +431,15 @@ msgstr "Use in-game auto-battle"
 #: src/tasks/onetime/commission_daily_task.py
 msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
 msgstr "When this is off, the script fights and then turns on in-game auto-battle to collect the rewards."
+
+msgid "一键家园订单"
+msgstr "Homestead orders"
+
+msgid "提交家园订单，并在材料充足时安排建筑并行制作。"
+msgstr "Deliver homestead orders and run buildings in parallel when all materials are available."
+
+msgid "已提交订单"
+msgstr "Orders delivered"
+
+msgid "提交普通订单"
+msgstr "Submit normal orders"
