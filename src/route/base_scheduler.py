@@ -38,7 +38,7 @@ class BaseScheduler(ABC):
         # Validate before moving. Editor operations skip this so broken segments can be repaired.
         self._segments = tuple(self.route.segment(i) for i in range(len(self.route.points)))
         if not self._segments:
-            raise RouteNavigationError(self.task.tr("请先录制至少一个路径点。"))
+            raise RouteNavigationError(self.task.tr("请先录制至少一个途径点。"))
         self.run()
 
     @abstractmethod
@@ -57,7 +57,7 @@ class BaseScheduler(ABC):
         """Follow one recorded leg. Use rejoin when a previous action displaced the player."""
         if not 0 <= index < len(self._segments):
             raise IndexError(index)
-        self.task.info_set(self.task.tr("路径点"), f"{index + 1}/{len(self._segments)}")
+        self.task.info_set(self.task.tr("途径点"), f"{index + 1}/{len(self._segments)}")
         replay = self.task.rejoin_segment if rejoin else self.task.replay_segment
         replay(self.route, index, self._segments[index])
 

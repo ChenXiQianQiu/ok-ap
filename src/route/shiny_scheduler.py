@@ -68,7 +68,7 @@ class ShinyScheduler(DefaultScheduler):
             # The minimap, party slots and explicit Mount prompt also establish the on-foot HUD.
             if (not self.task._map_hud(frame)
                     and not (party_and_minimap_visible(frame) and self.task._riding(frame) is False)):
-                raise RouteNavigationError(self.task.tr("无法确认本路径点已清空，已停止刷闪。"))
+                raise RouteNavigationError(self.task.tr("无法确认本途径点已清空，已停止刷闪。"))
             frame = self.combat.acquire_target()
             if not (has_kibo_target_lock(frame) or battle_visible(frame)):
                 return False
@@ -81,7 +81,7 @@ class ShinyScheduler(DefaultScheduler):
             if not has_kibo_target_lock(self.task.next_frame()):
                 return engaged
             if sidestep is None:
-                raise RouteNavigationError(self.task.tr("无法确认本路径点已清空，已停止刷闪。"))
+                raise RouteNavigationError(self.task.tr("无法确认本途径点已清空，已停止刷闪。"))
             # Melee attacks can keep lunging into the same rock below a flying Kibo.
             # Step clear of its face, then jump towards the still-locked target.
             self.task._pulse(("s", sidestep), 1.1)
@@ -93,7 +93,7 @@ class ShinyScheduler(DefaultScheduler):
         for frame in self.task.loop(time_out=6, raise_if_time_out=False):
             if self.task._map_hud(frame) or party_and_minimap_visible(frame):
                 return frame
-        raise RouteNavigationError(self.task.tr("无法确认本路径点已清空，已停止刷闪。"))
+        raise RouteNavigationError(self.task.tr("无法确认本途径点已清空，已停止刷闪。"))
 
     def _clear_site(self):
         if not self.task._set_mounted(False):

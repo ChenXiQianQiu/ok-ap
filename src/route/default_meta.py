@@ -14,6 +14,6 @@ from src.route.shiny_scheduler import ShinyScheduler
 
 META = {
     "shiny": {"name": "刷闪", "scheduler": ShinyScheduler},
-    # 取消下一行的注释，重新打开路径管理，即可将本路线切换为单次导航。
+    # 取消下一行的注释，重新打开路线管理，即可将本路线切换为单次导航。
     # "walk": {"name": "单次导航", "scheduler": DefaultScheduler},
 }

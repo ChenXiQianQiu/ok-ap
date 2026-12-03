@@ -483,13 +483,13 @@ msgstr "No se ha podido confirmar la llegada a {point}."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Has llegado a {point} en {area}. X={x:.2f}, Z={z:.2f}, orientación {heading:.0f}°."
 
-msgid "选择已录制的路线，按路线类型执行导航和路径点动作。"
+msgid "选择已录制的路线，按路线类型执行导航和途径点动作。"
 msgstr "Selecciona una ruta grabada. Su tipo determina cómo recorrerla y qué hacer en cada punto."
 
 msgid "选择路线"
 msgstr "Seleccionar ruta"
 
-msgid "路径管理"
+msgid "路线管理"
 msgstr "Gestor de rutas"
 
 msgid "路线"
@@ -528,10 +528,10 @@ msgstr "Nombre de la ruta"
 msgid "初始传送点 · {name}"
 msgstr "Teletransporte inicial · {name}"
 
-msgid "路径点"
+msgid "途径点"
 msgstr "Punto de ruta"
 
-msgid "路径点 {number}（{x:.1f}, {z:.1f}）"
+msgid "途径点 {number}（{x:.1f}, {z:.1f}）"
 msgstr "Punto {number} ({x:.1f}, {z:.1f})"
 
 msgid "录制下一段"
@@ -573,13 +573,13 @@ msgstr "Acércate a un punto de teletransporte desbloqueado antes de crear la ru
 msgid "未能确认骑乘状态。"
 msgstr "No se pudo confirmar el estado de la montura."
 
-msgid "无法确认本路径点已清空，已停止刷闪。"
+msgid "无法确认本途径点已清空，已停止刷闪。"
 msgstr "No se pudo confirmar que este punto estuviera despejado. Se ha detenido la búsqueda."
 
-msgid "请先录制至少一个路径点。"
+msgid "请先录制至少一个途径点。"
 msgstr "Primero graba al menos un punto de ruta."
 
-msgid "请先在路径管理中录制路线，再选择路线。"
+msgid "请先在路线管理中录制路线，再选择路线。"
 msgstr "Graba una ruta en el gestor de rutas y selecciónala."
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"

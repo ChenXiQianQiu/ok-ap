@@ -49,7 +49,7 @@ class _NewRouteDialog(Dialog):
 
 
 class RouteTab(CustomTab):
-    name = "路径管理"
+    name = "路线管理"
     icon = Icon.GAME
     add_after_default_tabs = False
 
@@ -91,7 +91,7 @@ class RouteTab(CustomTab):
         self.add_widget(Label(self.tr("站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"),
                               "secondary", word_wrap=True))
         self.segments = QListWidget()
-        self.segments.setAccessibleName(self.tr("路径点"))
+        self.segments.setAccessibleName(self.tr("途径点"))
         self.segments.currentRowChanged.connect(self._buttons)
         self.add_widget(self.segments)
         line = QHBoxLayout()
@@ -219,7 +219,7 @@ class RouteTab(CustomTab):
                 self.route = route = self.store.load(key)
                 for number, point in enumerate(route.points, 1):
                     x, z = point.xz
-                    self.segments.addItem(self.tr("路径点 {number}（{x:.1f}, {z:.1f}）")
+                    self.segments.addItem(self.tr("途径点 {number}（{x:.1f}, {z:.1f}）")
                                           .format(number=number, x=x, z=z))
             except (OSError, ValueError, KeyError) as exc:
                 self.message.setText(str(exc))
