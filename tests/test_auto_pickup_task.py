@@ -14,6 +14,7 @@ from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config as app_config
 from src.data.feature_list import FeatureList
+from src.data.lang import get_lang_accessor, get_supported_locales
 from src.icons import Icons
 from src.tasks.trigger.auto_pickup_task import (
     COLLECT_AFTER_SLEEP,
@@ -194,16 +195,28 @@ class TestAutoPickupTask(unittest.TestCase):
         self.assertEqual(task.send_key.call_count, 2)
 
 
+    def test_builtin_blacklist_matches_interactions_in_every_ui_locale(self):
+        labels = (
+            "互动", "前往", "层", "触摸花瓣", "推动", "按压", "开启玩法", "采矿场", "对话", "投食点",
+            "开始", "看书", "深藏器中·乌咪", "藏在这里", "堆叠抱枕", "商店", "继续前进", "下一阶段",
+            "结束教程", "退出副本", "第3層", "營地商店", "深藏器中烏咪", "調查",
+        )
+        for locale in get_supported_locales():
+            pattern = get_lang_accessor(locale).resource_gathering.blocked_label
+            for label in labels:
+                with self.subTest(locale=locale, label=label):
+                    self.assertIsNotNone(pattern.search(label))
+
     def test_editable_blacklist_checks_selected_name_before_each_press(self):
         task = _build_task()
         task.find_one = mock.Mock(return_value=COLLECT_ICON)
-        task.config["拾取黑名单"] = "^野花.{0,2}$\n商店"
+        task.config["拾取黑名单"] = "^野花.{0,2}$\n红果"
         task.active_time = mock.Mock(return_value=0.0)
         task.send_key = mock.Mock(return_value=True)
         task.next_frame = mock.Mock(return_value=INITIAL_FRAME)
         task.ocr = mock.Mock(side_effect=[
             [Box(0, 0, 30, 10, name="低木枝", confidence=0.95)],
-            [Box(0, 0, 30, 10, name="营地商 店管理员", confidence=0.96)],
+            [Box(0, 0, 30, 10, name="野生红 果", confidence=0.96)],
         ])
         self.assertTrue(task.run())
         task.send_key.assert_called_once_with("f", after_sleep=0.1)
