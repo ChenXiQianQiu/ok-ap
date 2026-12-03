@@ -59,6 +59,7 @@ class RoutePose:
     jump: bool = False
     scene: bytes = b""
     lift: int = 0
+    lift_seconds: float | None = None
 
     def _validate_recording(self):
         if type(self.lift) is not int or self.lift not in (-1, 0, 1):
@@ -67,19 +68,27 @@ class RoutePose:
             raise ValueError("Invalid movement mode")
         if self.flying and not self.scene:
             raise ValueError("Missing flight observation")
+        if self.lift_seconds is not None and (
+                not self.flying or not self.lift or type(self.lift_seconds) not in (int, float)
+                or not 0 <= self.lift_seconds <= 4):
+            raise ValueError("Invalid flight input duration")
 
     def dump(self):
         self._validate_recording()
-        return [_xz(self.xz), self.flying, self.jump, base64.b64encode(self.scene).decode("ascii"), self.lift]
+        row = [_xz(self.xz), self.flying, self.jump, base64.b64encode(self.scene).decode("ascii"), self.lift]
+        if self.lift_seconds is not None:
+            row.append(self.lift_seconds)
+        return row
 
     @classmethod
     def load(cls, row):
-        if not isinstance(row, list) or len(row) != 5:
-            raise ValueError("Expected five fields in route observation")
-        xz, flying, jump, scene, lift = row
+        if (not isinstance(row, list) or len(row) not in (5, 6)
+                or (len(row) == 6 and type(row[5]) not in (int, float))):
+            raise ValueError("Expected five fields and an optional lift duration in route observation")
+        xz, flying, jump, scene, lift, *duration = row
         if not isinstance(scene, str):
             raise ValueError("Invalid flight observation")
-        pose = cls(_xz(xz), flying, jump, base64.b64decode(scene, validate=True), lift)
+        pose = cls(_xz(xz), flying, jump, base64.b64decode(scene, validate=True), lift, *duration)
         pose._validate_recording()
         return pose
 

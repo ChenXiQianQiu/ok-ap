@@ -393,6 +393,18 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
                 with self.assertRaisesRegex(ValueError, "0002.jsonl"):
                     self.store.load(route.directory.name)
 
+    def test_timed_lift_round_trips_alongside_untimed_v3_samples(self):
+        timed = RoutePose(self.start, True, scene=b"abc", lift=-1, lift_seconds=0.215)
+        old = RoutePose(self.site, True, scene=b"def", lift=1)
+        saved = self.store.save_segment(self.route, 0, [timed, old])
+        self.assertEqual(self.store.load(saved.directory.name).segment(0), (timed, old))
+        self.assertEqual(len(old.dump()), 5)
+        for duration in (-1, True, None, float("nan"), float("inf"), 999):
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                RoutePose.load([*old.dump(), duration])
+        with self.assertRaises(ValueError):
+            RoutePose.load([*self.segment[0].dump(), 0.2])
+
     def test_v3_rejects_old_observations_before_movement(self):
         route = self.store.save_segment(self.route, 0, self.segment)
         file = route.directory / "0001.jsonl"
@@ -1027,6 +1039,60 @@ class TestMovementObservations(unittest.TestCase):
             self.assertEqual(list(_flight_hovers([a, b])), [])
             self.assertEqual(list(_flight_hovers([a, b])), [(0, 1)])
 
+    def test_recording_keeps_lift_duration_and_release_without_landmarks(self):
+        recorder = RouteRecorder()
+        blank = np.zeros((270, 480), np.uint8)
+        for now, lift in [(1., 1), (1.11, 1), (1.39, 0), (3., -1), (3.23, 0)]:
+            recorder.observe((1, 2), True, False, blank, lift=lift, now=now)
+        path = recorder.finish()
+        self.assertEqual([(p.lift, p.lift_seconds) for p in path],
+                         [(1, 0.11), (1, 0.28), (0, None), (-1, 0.23), (0, None)])
+        self.assertEqual(list(_flight_hovers(path)), [(0, 4)])
+
+    def test_hover_replays_each_direction_once_without_waiting_for_intermediate_photos(self):
+        task, locator, keys, flight = Mock(), Mock(), Mock(), Mock()
+        locator.locate.return_value = (0, 0)
+        task.loop.side_effect = lambda **kwargs: [object()]
+        path = [RoutePose((0, 0), True, lift=lift, lift_seconds=dt)
+                for lift, dt in [(1, 0.25), (1, 0.5), (0, None), (-1, 0.125), (0, None)]]
+        with patch("src.route.navigation.scene_image"), patch("src.route.navigation.Scenery"):
+            BaseRouteTask._replay_hover(task, locator, path, keys, flight)
+        self.assertEqual([c.kwargs["time_out"] for c in task.loop.call_args_list], [0.75, 0.125])
+        self.assertEqual(keys.set.call_args_list, [call("space"), call(), call("ctrl"), call()])
+        task._settle_flight.assert_not_called()
+
+    def test_hover_keeps_last_timed_interval_when_release_drifts_outside_stationary_cluster(self):
+        path = [RoutePose((x, 0), True, lift=1, lift_seconds=0.25) for x in (0, 0.1, 0.2)]
+        path.extend([RoutePose((0.9, 0), True), RoutePose((4, 0), True)])
+        self.assertEqual(list(_flight_hovers(path)), [(0, 3)])
+
+    def test_untimed_hover_can_climb_when_old_photos_do_not_match_current_lighting(self):
+        task, locator, keys, flight = Mock(), Mock(), Mock(), Mock()
+        path = [RoutePose((0, 0), True, lift=1)] * 8 + [RoutePose((0, 0), True)]
+        locator.locate.return_value = (0, 0)
+        task.loop.return_value = range(3)
+        task.active_time.side_effect = [0., 0.25, 0.5]
+        with patch("src.route.navigation.scene_image"), patch("src.route.navigation.Scenery") as scene:
+            scene.return_value.match.return_value.rotation_and_parallax.return_value = ((0, 0), 3)
+            BaseRouteTask._replay_hover(task, locator, path, keys, flight)
+        task.loop.assert_called_once_with(time_out=2., raise_if_time_out=False)
+        self.assertEqual(keys.set.call_args_list, [call("space")] * 3 + [call()])
+        task._settle_flight.assert_not_called()
+
+    def test_untimed_hover_requires_live_movement_and_releases_on_lost_position(self):
+        path = [RoutePose((0, 0), True, lift=1)] * 12
+        for lost in (True, False):
+            task, locator, keys = Mock(tr=str), Mock(), Mock()
+            task.loop.return_value = range(5)
+            task.active_time.side_effect = (0., 0.3, 0.6, 0.9, 1.2)
+            locator.locate.side_effect = [(0, 0), None] if lost else [(0, 0)] * 5
+            with patch("src.route.navigation.scene_image"), patch("src.route.navigation.Scenery") as scene:
+                scene.return_value.match.return_value = None
+                with self.assertRaises(RouteNavigationError):
+                    BaseRouteTask._replay_hover(task, locator, path, keys, Mock())
+            self.assertIn(call("space"), keys.set.call_args_list)
+            self.assertEqual(keys.set.call_args, call())
+
     def test_navigation_failure_distinguishes_lost_fixes_from_a_stalled_leg(self):
         poses = [RoutePose(p, False) for p in ((0, 0), (0, 12))]
         for fix, reason in ((None, "小地图定位中断"), ((0, 0), "连续 6 秒")):
@@ -1127,6 +1193,37 @@ class TestMovementObservations(unittest.TestCase):
         for p in positions:
             recorder.observe(p, False, False)
         self.assertEqual([p.xz for p in recorder.finish()], [(0, 0), (6, 0), (6, 4)])
+
+    def test_ground_simplification_keeps_a_return_along_the_same_road(self):
+        recorder = RouteRecorder()
+        for x in (0, 4, 8, 12, 8, 4, 8, 12, 16):
+            recorder.observe((x, 0), False, False)
+        self.assertEqual([p.xz[0] for p in recorder.finish()], [0, 12, 4, 16])
+
+    def test_aligned_departure_does_not_turn_back_to_the_stationary_body_arrow(self):
+        task, locator, keys = Mock(), Mock(position=(0, 0)), Mock()
+        locator.area.projection.rotation_deg = 0
+        locator.locate.side_effect = lambda frame, **_: frame
+        task.loop.return_value = [(0, 0), (0, 0), (0, 19.5)]
+        task.active_time.side_effect = iter(np.arange(0, 3, 0.1))
+        with patch("src.route.navigation.minimap_heading", side_effect=lambda f, camera=False: 0 if camera else 180):
+            BaseRouteTask._follow_line(task, locator, [RoutePose((0, z), False) for z in (0, 20)],
+                                       keys, align_departure=True)
+        task._face_departure.assert_called_once()
+        task._route_turn.assert_not_called()
+
+    def test_hover_approach_can_stop_just_short_of_dense_last_fixes(self):
+        task, locator, keys, flight = Mock(), Mock(position=(0, 0)), Mock(), Mock()
+        locator.area.projection.rotation_deg = 0
+        locator.locate.side_effect = lambda frame, **_: frame
+        task.loop.return_value = [(0, z) for z in [0, 3, 6, 8, *([8.4] * 25)]]
+        task.active_time.side_effect = iter(np.arange(0, 15, 0.1))
+        flight.in_motion.return_value = (0, 0)
+        poses = [RoutePose((0, z), True) for z in (0, 6, 9.6, 9.8, 10)]
+        with patch("src.route.navigation.minimap_heading", return_value=0):
+            BaseRouteTask._follow_line(task, locator, poses, keys, flight, stop_at_end=True)
+        self.assertIn(call("w"), keys.set.call_args_list)
+        self.assertEqual(keys.set.call_args, call())
 
     def test_hovering_drops_animated_scenery_and_keeps_pitched_forward_climb(self):
         recorder = RouteRecorder()
