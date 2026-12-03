@@ -89,7 +89,7 @@ class TestToolGatheringTask(unittest.TestCase):
 
     def test_each_category_uses_only_its_own_regular_expressions(self):
         cases = [
-            ("拾取", self.world, "营地商店", "^不存在$\n商店"),
+            ("拾取", self.world, "低木枝", "^不存在$\n木枝"),
             ("挖矿", self.prompt_frame(self.double_ore), "尘石", "^尘.{1,2}$"),
             ("砍树", self.prompt_frame(self.tree), "红果树", "苹果|红果"),
         ]
@@ -120,7 +120,7 @@ class TestToolGatheringTask(unittest.TestCase):
             for custom_rule in ("", "^其他$"):
                 with self.subTest(option=option, custom_rule=custom_rule):
                     task.config[f"{option}黑名单"] = custom_rule
-                    task.ocr = mock.Mock(return_value=[Box(0, 0, 30, 10, name="城镇商 店", confidence=0.96)])
+                    task.ocr = mock.Mock(return_value=[Box(0, 0, 30, 10, name="营地商 店", confidence=0.96)])
                     self.assertEqual(task._can_collect(frame), option != "拾取")
                     self.assertEqual(task.ocr.call_count, int(option == "拾取" or bool(custom_rule)))
 

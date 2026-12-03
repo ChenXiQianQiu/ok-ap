@@ -10,7 +10,7 @@ from ok import Box
 from src.data.game_map import map_catalog
 from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
-from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player
+from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
 
@@ -100,7 +100,7 @@ class MapMixin:
                 self.sleep(0.12)
         raise MapUnavailableError("Could not return from the map to the game HUD")
 
-    def _await_view(self, area=None, *, switching=False, prior_locks=()):
+    def _await_view(self, area, *, switching=False, prior_locks=()):
         for frame in self.loop(time_out=7, raise_if_time_out=False):
             if view := locate_map_view(frame, area):
                 return view
@@ -111,13 +111,17 @@ class MapMixin:
                         for old in prior_locks
                     ):
                         raise MapLockedError(f"Map {area.id} is locked")
-        raise MapLocalizationError(f"Could not register terrain for map {area.id if area else 'under player'}")
+        raise MapLocalizationError(f"Could not register terrain for map {area.id}")
 
     def _open_player_map(self):
         self._return_map_hud()
         next_press = 0
         for frame in self.loop(time_out=9, raise_if_time_out=False):
             if self._map_text(frame, "region_title", TITLE) or self._map_text(frame, "world_title", WORLD_BUTTON):
+                # 按 M 可能直接打开上次的详情，遮住世界地图入口。
+                if self._map_text(frame, "track", PANEL_ACTIONS) or self._map_text(frame, "travel", PANEL_ACTIONS):
+                    self.send_key("esc", down_time=0.08, after_sleep=0.4)
+                    continue
                 return
             if self._map_hud(frame) and self.active_time() >= next_press:
                 self.send_key("m", down_time=0.09)
@@ -129,6 +133,7 @@ class MapMixin:
         previous = None
         started = self.active_time()
         adjustments = 0
+        clicked_recenter = False
         for frame in self.loop(time_out=12, raise_if_time_out=False):
             view = locate_map_view(frame, area)
             pose = locate_player(frame, view, recentered=adjustments == 0) if view else None
@@ -141,6 +146,11 @@ class MapMixin:
             ):
                 return pose
             previous = pose
+            if view and not pose and not clicked_recenter and (button := player_arrow(frame, offscreen=True)):
+                h, w = frame.shape[:2]
+                self.click_relative(button[0]/w, button[1]/h, after_sleep=0.45)
+                clicked_recenter = True
+                continue
             if (
                 not pose
                 and adjustments < 2
@@ -209,18 +219,16 @@ class MapMixin:
         self._open_player_map()
         return self._await_view(home)
 
-    def open_region_map(self, area_id: int | None = None) -> MapView:
-        """Open the player's region or browse a specified area. Entering home changes the actual scene."""
-        area = map_catalog()[area_id] if area_id is not None else None
+    def open_region_map(self, area_id: int) -> MapView:
+        """Open the requested area. Entering home changes the actual scene."""
+        area = map_catalog()[area_id]
         self._open_player_map()
         # Give the terrain time to fade in. The world button remains usable in full fog.
         for frame in self.loop(time_out=3, raise_if_time_out=False):
             if view := locate_map_view(frame):
-                if area is None or view.area.id == area.id:
+                if view.area.id == area.id:
                     return view
                 break
-        if area is None:
-            raise MapLocalizationError("No visible terrain to identify the current region")
         if area.is_home:
             return self._enter_map_home(area)
 

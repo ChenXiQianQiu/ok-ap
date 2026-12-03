@@ -97,6 +97,7 @@ config = {
         ["src.tasks.onetime.commission_daily_task", "CommissionDailyTask"],
         ["src.tasks.onetime.claim_daily_task", "ClaimDailyTask"],
         ["src.tasks.onetime.home_order_task", "HomeOrderTask"],
+        ["src.tasks.onetime.run_route_task", "RunRouteTask"],
         ["src.tasks.test.test_screenshot_task", "TestScreenshotTask"],
         ["src.tasks.test.test_interaction_task", "TestInteractionTask"],
         ["src.tasks.test.test_treasure_band_task", "TestTreasureBandTask"],
@@ -105,6 +106,7 @@ config = {
     ],
     "custom_tabs": [
         ["src.gui.character_tab", "CharacterTab"],
+        ["src.gui.route_tab", "RouteTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],
     "trigger_tasks": [  # 不断执行的触发式任务

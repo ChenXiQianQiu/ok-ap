@@ -13,6 +13,11 @@ from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 from src.config import config
 from src.data.feature_list import FeatureList
 from src.tasks.onetime.commission_daily_task import (
+    CHEST_CLAIM_BOX,
+    CHEST_CLAIM_BUTTON,
+    CHEST_POWER_BOX,
+    CHEST_REWARD_BOX,
+    COMMISSION_COSTS,
     COMMISSION_LABEL_BOX,
     COMMISSION_NAME_KEYS,
     COMMISSION_PAGES,
@@ -146,7 +151,7 @@ class TestCommissionCombat(unittest.TestCase):
         self.assertEqual(events, expected)
 
 
-class TestCommissionNames(unittest.TestCase):
+class TestCommissionOcr(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
@@ -160,6 +165,67 @@ class TestCommissionNames(unittest.TestCase):
         task = CommissionDailyTask(executor, Mock())
         task.config = {"选择委托": "银光闪闪"}
         return task
+
+    def test_chest_switches_from_three_to_one_then_returns(self):
+        for size in ((1920, 1080), (2560, 1440)):
+            with self.subTest(size=size):
+                clicks = self.replay_chest(size)
+                expected = [(1227, 409), (1252, 457), (1399, 749), (1281, 943)]
+                for (x, y), (ex, ey) in zip(clicks, expected, strict=True):
+                    self.assertAlmostEqual(x * 1920 / size[0], ex, delta=10)
+                    self.assertAlmostEqual(y * 1080 / size[1], ey, delta=10)
+
+    def replay_chest(self, size):
+        # 实机 46/300，默认选中 3 倍。保留原位置的体力、倍数、消耗和两个结算按钮。
+        task = self.make_task(*size)
+        default, options, selected = (
+            cv2.resize(cv2.imread(str(FIXTURES / f"zh_chest_{state}.png")), size)
+            for state in ("default", "options", "selected")
+        )
+        result = cv2.resize(cv2.imread(str(SCREEN_PAIRS["JP"][1])), size)
+        board = cv2.resize(cv2.imread(str(FIXTURES / "ja_material_labels.png")), size)
+        self.assertEqual(task._read_power(default, CHEST_POWER_BOX), 46)
+
+        def frames():
+            # 确认后弹窗多停留一帧，不能重复提交。
+            for frame in (default, options, selected, selected, result, board):
+                task.executor.frame = frame
+                yield frame
+
+        task.executor.next_frame.side_effect = frames()
+        task._game_auto_combat_enabled = Mock(return_value=None)
+        task.ui_page_appear = lambda page: task.frame is board
+        task.sleep = Mock()
+        task.click = Mock()
+        task._finish_commission(True, COMMISSION_COSTS["daily_material"])
+        return [call.args[0].center() for call in task.click.call_args_list]
+
+    def test_chest_selects_highest_affordable_option_for_each_cost(self):
+        task = self.make_task()
+        frame = cv2.imread(str(FIXTURES / "zh_chest_options.png"))
+        claim = task.find_button(task.box_of_screen(*CHEST_CLAIM_BOX), frame=frame, thresholds=CHEST_CLAIM_BUTTON)
+        self.assertIsNotNone(claim)
+        task.ocr = Mock(return_value=task.ocr(box=task.box_of_screen(*CHEST_REWARD_BOX), frame=frame))
+        for group, cost in COMMISSION_COSTS.items():
+            for power, y in ((cost - 1, None), (cost, 457), (2 * cost - 1, 457),
+                             (2 * cost, 502), (3 * cost - 1, 502), (3 * cost, 546), (300, 546)):
+                with self.subTest(group=group, power=power):
+                    task._read_power = Mock(return_value=power)
+                    action = task._chest_action(frame, claim, cost)
+                    if y is None:
+                        self.assertIsNone(action)
+                    else:
+                        self.assertAlmostEqual(action.center()[1], y, delta=10)
+
+    def test_claim_requires_readable_power_and_matching_displayed_cost(self):
+        task = self.make_task()
+        frame = cv2.imread(str(FIXTURES / "zh_chest_selected.png"))
+        claim = task.find_button(task.box_of_screen(*CHEST_CLAIM_BOX), frame=frame, thresholds=CHEST_CLAIM_BUTTON)
+        self.assertIsNotNone(claim)
+        # 46 点体力两种关卡都应选 1 倍，但画面显示消耗 30，不能按武备的 40 结算。
+        self.assertIsNone(task._chest_action(frame, claim, 40))
+        frame[30:82, 1700:1890] = 0
+        self.assertIsNone(task._chest_action(frame, claim, 30))
 
     def test_japanese_menu_and_ocr_agree_on_every_stage(self):
         task = self.make_task()

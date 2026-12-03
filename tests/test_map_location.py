@@ -18,7 +18,7 @@ from src.core.base_mixin.map_mixin import (
 )
 from src.data.game_map import map_catalog
 from src.data.lang import LangAccessor
-from src.image.map_location import locate_map_view, locate_player
+from src.image.map_location import locate_map_view, locate_player, player_arrow
 
 FIXTURES = Path(__file__).parent / "fixtures" / "map"
 
@@ -32,6 +32,22 @@ def map_frame(name):
 
 
 class TestMapLocation(unittest.TestCase):
+    def test_offscreen_arrow_recenters_before_measuring_terrain(self):
+        centered = map_frame("valley")
+        edge = np.zeros_like(centered)
+        edge[50:150, 701:801] = cv2.imread(str(FIXTURES / "offscreen_player.png"))
+        button = player_arrow(edge, offscreen=True)
+        self.assertIsNotNone(button)
+        view = locate_map_view(centered)
+        self.assertIsNone(locate_player(edge, view))
+        task = Mock()
+        task.loop.return_value = [edge, centered, centered]
+        with patch("src.core.base_mixin.map_mixin.locate_map_view", return_value=view):
+            position = MapMixin._read_map_position(task)
+        task.click_relative.assert_called_once_with(button[0]/1920, button[1]/1080, after_sleep=0.45)
+        expected = map_catalog()[100000].waypoint(1000001).spawn_xz
+        self.assertLess(math.dist((position.x, position.z), expected), 0.25)
+
     def test_known_spawns_on_three_maps(self):
         for name, area_id, point_id, heading in (
             ("valley", 100000, 1000001, 108),
