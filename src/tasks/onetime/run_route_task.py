@@ -1,6 +1,5 @@
 """Framework entry point shared by all route types."""
 
-from src.core.config_migration import inherit_task_config
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteNavigationError
 from src.route.registry import route_labels
@@ -9,12 +8,7 @@ from src.route.task import BaseRouteTask
 
 
 class RunRouteTask(BaseRouteTask):
-    config_key_migrations = {"刷闪路线": "路线"}
     route_config_key = "路线"
-
-    def load_config(self):
-        inherit_task_config(type(self).__name__, "ShinyRouteTask")
-        super().load_config()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

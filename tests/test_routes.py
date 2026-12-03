@@ -16,17 +16,15 @@ from unittest.mock import Mock, call, patch
 import cv2
 import numpy as np
 from ok import TaskDisabledException
-from ok.util.config import Config
 from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
 from ok.ui.qt.kit.dialogs import Dialog
+from ok.util.config import Config
 from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QApplication
 
 from src.core.base_mixin.map_mixin import MapLocalizationError
-from src.core.config_migration import migrate_config_file_keys
 from src.core.game_window import ManualCaptureError
 from src.data.game_map import map_catalog
-from src.route.store import RoutePoint, RoutePose, RouteStore
 from src.data.lang import LangAccessor
 from src.gui.route_tab import RouteTab, _NewRouteDialog
 from src.image.kibo_hunt import (
@@ -43,6 +41,7 @@ from src.image.route_navigation import (
     minimap_heading,
     scene_image,
 )
+from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.navigation import (
     FlightControl,
     RecordedLine,
@@ -53,10 +52,9 @@ from src.route.navigation import (
     RouteSteering,
     _flight_hovers,
 )
-from src.route.base_scheduler import BaseScheduler, RoutePause
-from src.route.default_scheduler import DefaultScheduler
 from src.route.registry import route_labels
 from src.route.shiny_scheduler import ShinyRouteCombat, ShinyScheduler
+from src.route.store import RoutePoint, RoutePose, RouteStore
 from src.route.task import BaseRouteTask, RecordingControl
 from src.tasks.onetime.run_route_task import RunRouteTask
 
@@ -127,28 +125,22 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
             self.assertNotIn(name, sys.modules)
             self.assertNotIn(name + ".helper", sys.modules)
 
-    def test_shared_config_migrates_once_and_preserves_private_files(self):
+    def test_only_local_meta_is_used_and_missing_v3_meta_gets_the_default(self):
         folder = self.store.directory
-        other = self.store.create("独立", self.area, self.waypoint, self.start, type_id="shiny")
-        other.meta_file.write_text(TWO_TYPES, encoding="utf-8")
-        self.route.meta_file.unlink()
         shared = folder / "meta.py"
-        shared.write_text("from .helper import Walk\nMETA = {'scheduler': Walk}\n", encoding="utf-8")
-        (folder / "helper.py").write_text("from src.route import DefaultScheduler as Walk", encoding="utf-8")
-        original = shared.read_bytes()
-        fresh = self.store.create("新建", self.area, self.waypoint, self.start, type_id="shiny")
-        self.assertFalse(shared.exists())
-        self.assertEqual((folder / "meta.py.bak").read_bytes(), original)
-        self.assertEqual(self.route.meta_file.read_bytes(), original)
-        self.assertEqual(other.meta_file.read_text(encoding="utf-8"), TWO_TYPES)
-        self.assertFalse((other.directory / "helper.py").exists())
-        self.assertEqual(route_labels(fresh), {"shiny": "刷闪"})
-        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
-        with task.watching("shiny", self.route) as instance:
-            self.assertIs(type(instance), DefaultScheduler)
+        shared.write_text(TWO_TYPES, encoding="utf-8")
+        (folder / "helper.py").touch()
+        self.route.meta_file.unlink()
+        route = self.store.load(self.route.directory.name)
+        self.assertEqual(route_labels(route), {"shiny": "刷闪"})
+        self.assertFalse((route.directory / "helper.py").exists())
+        route.meta_file.write_text(TWO_TYPES, encoding="utf-8")
+        self.assertEqual(route_labels(self.store.load(route.directory.name))["walk"], "Walk")
+        self.assertEqual(shared.read_text(encoding="utf-8"), TWO_TYPES)
+        self.assertFalse((folder / "meta.py.bak").exists())
 
     def test_invalid_meta_only_blocks_its_own_route_and_folder_stays_accessible(self):
-        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        _app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         tab = self.manager()
         route = self.store.save_segment(self.route, 0, self.segment)
         other = self.store.create("正常", self.area, self.waypoint, self.start, type_id="shiny")
@@ -188,22 +180,16 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         self.assertEqual((manifest["version"], manifest["type"]), (3, "shiny"))
         self.assertEqual(route.points, (RoutePoint(self.site),))
 
-    def test_renamed_task_inherits_old_selection_once_and_respects_new_selection(self):
+    def test_task_ignores_previous_task_and_selection_key(self):
         old = self.root / "ShinyRouteTask.json"
         old.write_text(json.dumps({"刷闪路线": self.route.directory.name}), encoding="utf-8")
-        original = old.read_bytes()
         with patch.object(Config, "config_folder", str(self.root)):
             task = RunRouteTask(Mock(), Mock())
             task.load_config()
-            self.assertEqual(task.config["路线"], self.route.directory.name)
-            task.config["路线"] = ""
+            self.assertEqual(task.config["路线"], "")
+            (self.root / "RunRouteTask.json").write_bytes(old.read_bytes())
             task.load_config()
             self.assertEqual(task.config["路线"], "")
-            self.assertEqual(old.read_bytes(), original)
-            target = self.root / "RunRouteTask.json"
-            target.write_bytes(original)
-            migrate_config_file_keys("RunRouteTask", task.config_key_migrations)
-            self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["路线"], self.route.directory.name)
 
     def test_one_off_scheduler_owns_the_whole_run_and_does_not_replace_the_registered_type(self):
         route = self.store.save_segment(self.route, 0, self.segment)
@@ -294,39 +280,36 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
         self.assertEqual(segment.read_bytes(), original)
         self.assertEqual(self.store.set_type(changed, "shiny"), route)
 
-    def test_default_library_migrates_v2_before_direct_task_load_without_rewriting_files(self):
+    def test_rejects_other_versions_without_modifying_files_or_offering_the_route(self):
         route = self.store.save_segment(self.route, 0, self.segment)
-        key = route.directory.name
         manifest = route.directory / "route.json"
-        manifest.write_text(json.dumps(dict(version=2, name="北线", area=route.area_id,
-                                            waypoint=route.waypoint_id, origin=route.origin)), encoding="utf-8")
-        original = {p.name: p.read_bytes() for p in route.directory.iterdir()}
+        data = json.loads(manifest.read_bytes())
         route.meta_file.unlink()
-        legacy, new = self.root / "kibo_route", self.root / "route"
-        self.store.directory.rename(legacy)
-        with patch("src.route.store.ROUTE_DIR", new), patch("src.route.store.LEGACY_ROUTE_DIR", legacy):
-            store = RouteStore(new)
-            moved = store.load(key)
-            self.assertEqual(moved.type_id, "shiny")
-            self.assertEqual(moved.segment(0), self.segment)
-            self.assertEqual({p.name: p.read_bytes() for p in moved.directory.iterdir()}, original)
-            self.assertEqual(store.folders(), [key])
-            self.assertFalse((legacy / key).exists())
+        task = RunRouteTask(Mock(), Mock())
+        for version in (1, 2, 3.0, 4, None):
+            with self.subTest(version=version), patch("src.tasks.onetime.run_route_task.route_store", self.store):
+                manifest.write_text(json.dumps(dict(data, version=version)), encoding="utf-8")
+                original = {p.name: p.read_bytes() for p in route.directory.iterdir()}
+                with self.assertRaisesRegex(ValueError, "Unsupported route version"):
+                    self.store.load(route.directory.name)
+                with self.assertRaises(ValueError):
+                    self.store.set_type(route, "walk")
+                self.assertEqual(task.route_choices(), {})
+                self.assertEqual({p.name: p.read_bytes() for p in route.directory.iterdir()}, original)
 
-    def test_migration_preserves_both_folders_on_collision_and_leaves_unrelated_files(self):
-        legacy, new = self.store.directory, self.root / "route"
-        key = self.route.directory.name
-        self.store.save_segment(self.route, 0, self.segment)
-        (legacy / "notes").write_text("keep")
-        shutil.copytree(legacy / key, new / key)
-        (new / key / "0001.jsonl").unlink()
-        with patch("src.route.store.ROUTE_DIR", new), patch("src.route.store.LEGACY_ROUTE_DIR", legacy):
-            store = RouteStore(new)
-            self.assertEqual(len(store.folders()), 2)
-            self.assertFalse(store.load(key).points)
-            copied, = set(store.folders()) - {key}
-            self.assertEqual(store.load(copied).segment(0), self.segment)
-            self.assertEqual((legacy / "notes").read_text(), "keep")
+    def test_v3_requires_the_current_manifest_fields(self):
+        manifest = self.route.directory / "route.json"
+        data = json.loads(manifest.read_bytes())
+        for key in data:
+            with self.subTest(missing=key):
+                incomplete = data.copy()
+                del incomplete[key]
+                manifest.write_text(json.dumps(incomplete), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.store.load(self.route.directory.name)
+        manifest.write_text(json.dumps(dict(data, kibo="portrait")), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.store.load(self.route.directory.name)
 
     def test_navigation_only_type_runs_once_and_rejects_mismatched_tasks_before_movement(self):
         route = self.store.create("walk", self.area, self.waypoint, self.start, type_id="walk")
@@ -385,38 +368,51 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual(task.teleport_to.call_count, 2)
         task.rejoin_segment.assert_called_once_with(route, 1, self.segment[::-1])
 
-    def test_legacy_route_uses_player_fixes_without_portrait_and_accepts_new_segments(self):
-        manifest = self.route.directory / "route.json"
-        manifest.write_text(json.dumps({"version": 1, "name": "北线", "area": self.area.id,
-                                        "waypoint": self.waypoint.id, "kibo": "missing"}), encoding="utf-8")
-        first = self.start[0] + 1, self.start[1]
-        rows = [{"site": [0, 0]}, [first, False, False, 23, "", None],
-                [self.site, True, False, 5, "YWJj", [480, 270], 1]]
-        file = self.route.directory / "0001.jsonl"
-        file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
-        original = file.read_bytes()
-        route = self.store.load(self.route.directory.name)
-        self.assertEqual(route.type_id, "shiny")
-        self.assertEqual(route.start(0), first)
-        self.assertEqual(route.start(1), self.site)
-        self.assertEqual(route.segment(0)[-1], RoutePose(self.site, True, scene=b"abc", lift=1))
-        following = (RoutePose(self.site, False), RoutePose(self.start, False))
-        self.store.save_segment(route, 1, following)
-        copied = self.store.load(route.directory.name)
-        self.assertEqual(copied.segment(1), following)
-        self.assertEqual(file.read_bytes(), original)
-        self.store.set_type(copied, "walk")
-        converted = self.store.load(copied.directory.name)
-        self.assertEqual(converted.type_id, "walk")
-        self.assertEqual(converted.segment(0), copied.segment(0))
-        self.assertEqual(file.read_bytes(), original)
+    def test_v3_flight_recording_round_trips_exact_format_and_actual_start(self):
+        first = (self.start[0] + 1, self.start[1])
+        path = (RoutePose(first, False, jump=True), RoutePose(self.site, True, scene=b"abc", lift=-1))
+        route = self.store.save_segment(self.route, 0, path, options={"visit": True})
+        rows = (route.directory / "0001.jsonl").read_bytes().splitlines()
+        self.assertEqual(list(map(json.loads, rows)), [
+            {"start": list(first), "end": list(self.site), "options": {"visit": True}},
+            [list(first), False, True, "", 0],
+            [list(self.site), True, False, "YWJj", -1],
+        ])
+        loaded = self.store.load(route.directory.name)
+        self.assertEqual(loaded.origin, first)
+        self.assertEqual(loaded.segment(0), path)
 
-    def test_gap_between_old_player_fixes_can_be_repaired_before_playback(self):
+    def test_v3_rejects_mixed_or_incomplete_segment_headers(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        file = route.directory / "0002.jsonl"
+        for header in ({"site": self.start}, {"start": self.site, "end": self.start},
+                       {"start": self.site, "end": self.start, "options": {}, "site": self.start}):
+            with self.subTest(header=header):
+                rows = [header, self.segment[1].dump(), self.segment[0].dump()]
+                file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "0002.jsonl"):
+                    self.store.load(route.directory.name)
+
+    def test_v3_rejects_old_observations_before_movement(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        file = route.directory / "0001.jsonl"
+        header, first, _ = file.read_text(encoding="utf-8").splitlines()
+        task = RunRouteTask(Mock(), Mock())
+        task.teleport_to = Mock()
+        for tail in ([], [1]):
+            with self.subTest(tail=tail):
+                row = [self.site, True, False, 5, "YWJj", [480, 270], *tail]
+                file.write_text("\n".join([header, first, json.dumps(row)]), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "five fields"):
+                    task.run_route(route)
+                task.teleport_to.assert_not_called()
+
+    def test_gap_between_segments_can_be_repaired_before_playback(self):
         route = self.store.save_segment(self.route, 0, self.segment)
         x, z = self.site
-        # Two recordings can start and stop on opposite sides of the same old marker.
-        rows = [{"site": self.start}, [(x + 20, z), False, False, None, "", None],
-                [self.start, False, False, None, "", None]]
+        start = (x + 20, z)
+        rows = [{"start": start, "end": self.start, "options": {}},
+                RoutePose(start, False).dump(), self.segment[0].dump()]
         (route.directory / "0002.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
         route = self.store.load(route.directory.name)
         task = RunRouteTask(Mock(), Mock())
@@ -426,6 +422,15 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         task.teleport_to.assert_not_called()
         repaired = self.store.save_segment(route, 1, self.segment[::-1])
         self.assertEqual(repaired.segment(1)[0].xz, repaired.start(1))
+
+    def test_invalid_observation_cannot_replace_a_saved_segment(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        for pose in (RoutePose(self.site, True), RoutePose(self.site, False, lift=2),
+                     RoutePose(self.site, False, jump=1)):
+            with self.subTest(pose=pose):
+                with self.assertRaises(ValueError):
+                    self.store.save_segment(route, 0, (self.segment[0], pose))
+                self.assertEqual(route.segment(0), self.segment)
 
     def test_task_menu_lists_only_recorded_routes_and_uses_route_combat(self):
         task = RunRouteTask(Mock(), Mock())
@@ -611,7 +616,7 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
             stop.assert_called_once_with(walk)
 
     def test_stop_tracks_running_route_when_next_task_selection_changes(self):
-        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        _app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         tab = self.manager()
         task = tab.executor.onetime_tasks[0]
         route = self.store.save_segment(self.route, 0, self.segment)
@@ -639,7 +644,7 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertIsNone(task.running_route_key)
 
     def test_unknown_type_remains_visible_without_running_shiny_actions(self):
-        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        _app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         tab = self.manager()
         route = self.store.create("future", self.area, self.waypoint, self.start, type_id="future")
         self.store.save_segment(route, 0, self.segment)

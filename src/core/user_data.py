@@ -6,7 +6,6 @@ USER_DATA = Path("user_data")
 CHAR_DIR = USER_DATA / "char"
 ROUTE_DIR = USER_DATA / "route"
 ROUTE_META_NAME = "meta.py"
-LEGACY_ROUTE_DIR = USER_DATA / "kibo_route"
 LEGACY_CHAR_DIR = USER_DATA / "chara"
 ACCOUNT_OVERRIDES_FILE = USER_DATA / "configs" / "account_scoped_overrides.json"
 REPORTS_DIR = USER_DATA / "reports"

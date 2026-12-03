@@ -21,8 +21,8 @@
   账号覆盖保存在 `user_data/configs/account_scoped_overrides.json`，用户生成的日常汇总保存在 `user_data/reports/`。
 - 角色模板使用 `user_data/char/<uuid>.png`，同目录 `bindings.json` 将 UUID 映射到稳定 Char 名。
   各语言的角色显示名走 gettext。实机三槽位由 `TeamManager` 直接匹配用户头像，不经过 `FeatureList`。
-- 路线保存在 `user_data/route/<路线目录>/`，每条路线独立保存 `meta.py`、类型、起始传送点和分段录制。首次访问自动迁移旧的 `user_data/kibo_route/`，第一、二版路线默认按刷闪处理。旧版共享配置迁入缺少配置的已有路线并备份。新建或缺少配置时从 `src/route/default_meta.py` 初始化，禁止覆盖已有用户文件。整目录复制即可迁移。
-- 通用存储、导航和调度器在 `src/route/`，所有类型共用一次性任务 `RunRouteTask`（运行路线）。浏览列表只静态读取类型名称，录制、回放和运行时重新加载所选路线的 `meta.py`，按 `META` 创建独立调度器。仅使用可信代码，测试使用临时路线。继承 `BaseScheduler` 可接管整个流程，继承 `DefaultScheduler` 可复用顺序导航。玩家从上一点直接录制，保存时的实际 X/Z 是本段终点。录制与回放无需地图追踪或奇波头像。旧版路段从轨迹首尾读取坐标。
+- 路线只支持 V3，保存在 `user_data/route/<路线目录>/`。每条路线独立保存 `route.json`、`meta.py` 和连续编号的分段录制。字段见[路线存储格式](docs/dev/development.md#路线存储格式-v3)。不扫描旧目录、不继承共享配置或旧任务选择、不混读旧路段。新建或有效 V3 路线缺少配置时从 `src/route/default_meta.py` 初始化，禁止覆盖已有用户文件。整目录复制即可迁移。
+- 通用存储、导航和调度器在 `src/route/`，所有类型共用一次性任务 `RunRouteTask`（运行路线）。浏览列表只静态读取类型名称，录制、回放和运行时重新加载所选路线的 `meta.py`，按 `META` 创建独立调度器。仅使用可信代码，测试使用临时路线。继承 `BaseScheduler` 可接管整个流程，继承 `DefaultScheduler` 可复用顺序导航。玩家从上一点直接录制，保存时的实际 X/Z 是本段终点。录制与回放无需地图追踪或奇波头像。
 - 角色管理只列出 `src/char/` 中定义的专属 `BaseChar` 子类以及「默认」。类名是跨语言的稳定标识，例如 `Starborn`。
   未识别的头像和手动选择的「默认」都绑定到 `BaseChar`，战斗时使用基类实例，角色识别置信度为 0。
 - ok-script 自带的数据使用框架原有路径。任务参数和界面设置由框架写入根目录的 `configs/`，日志、诊断截图、脚本和插件分别使用
