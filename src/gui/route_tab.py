@@ -1,18 +1,24 @@
 from concurrent.futures import CancelledError
 
 from ok import Icon, TaskDisabledException
+from ok.core.events import communicate
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
+from ok.ui.qt.tasks.tasks_page import start_pending, start_task, stop_task
 from ok.ui.qt.widget.CustomTab import CustomTab
-from PySide6.QtCore import QObject, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, Qt, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLineEdit, QListWidget
 
 from src.data.game_map import map_catalog
-from src.data.kibo_routes import DisconnectedSegment, route_store
 from src.interaction.mouse import active_and_send_mouse_delta
-from src.tasks.onetime.shiny_route_task import RecordingControl, ShinyRouteTask, SpecialKiboFound
+from src.route.store import DisconnectedSegment, route_store
+from src.route.base_scheduler import RoutePause
+from src.route.registry import route_labels
+from src.route.task import RecordingControl
+from src.tasks.onetime.run_route_task import RunRouteTask
 
 
 class _RouteSignals(QObject):
@@ -28,16 +34,22 @@ class _NewRouteDialog(Dialog):
         self.name_edit.setAccessibleName(page.tr("路线名称"))
         self.body.addWidget(Label(page.tr("路线名称")))
         self.body.addWidget(self.name_edit)
+        self.route_type = ComboBox()
+        self.route_type.setAccessibleName(page.tr("路线类型"))
+        for key, spec in page.route_task.new_route_types.items():
+            self.route_type.addItem(page.tr(spec["name"]), key)
+        self.body.addWidget(Label(page.tr("路线类型")))
+        self.body.addWidget(self.route_type)
         self.ok_button.setEnabled(False)
-        self.name_edit.textChanged.connect(lambda text: self.ok_button.setEnabled(bool(text.strip())))
+        self.name_edit.textChanged.connect(lambda: self.ok_button.setEnabled(self.validate()))
         self.name_edit.returnPressed.connect(self.accept)
 
     def validate(self):
-        return bool(self.name_edit.text().strip())
+        return bool(self.name_edit.text().strip() and self.route_type.currentData())
 
 
-class KiboRouteTab(CustomTab):
-    name = "刷闪路径管理"
+class RouteTab(CustomTab):
+    name = "路径管理"
     icon = Icon.GAME
     add_after_default_tabs = False
 
@@ -45,42 +57,62 @@ class KiboRouteTab(CustomTab):
         super().__init__()
         self.store = store
         self.route = self.job = self.control = None
+        self.type_labels = {}
         self.phase = "idle"
         self.signals = _RouteSignals()
         self.signals.progress.connect(self._progress)
         self.signals.finished.connect(self._finished)
         row = QHBoxLayout()
-        row.addWidget(Label(self.tr("刷闪路线"), "subtitle"))
+        row.addWidget(Label(self.tr("路线"), "subtitle"))
         self.routes = ComboBox()
-        self.routes.setAccessibleName(self.tr("刷闪路线"))
+        self.routes.setAccessibleName(self.tr("路线"))
         self.routes.currentIndexChanged.connect(self._select)
         row.addWidget(self.routes, 1)
-        self.new = Button(self.tr("新建路线"), variant="primary")
+        self.new = Button(self.tr("新建路线"))
         self.new.clicked.connect(self._new)
         row.addWidget(self.new)
-        self.delete = Button(self.tr("删除路线"))
-        self.delete.clicked.connect(self._delete_route)
-        row.addWidget(self.delete)
+        self.run_button = Button(self.tr("运行路线"), variant="primary")
+        self.run_button.clicked.connect(self._run_route)
+        row.addWidget(self.run_button)
         self.addLayout(row)
+        details = QHBoxLayout()
+        self.route_type = ComboBox()
+        self.route_type.setAccessibleName(self.tr("路线类型"))
+        self.route_type.activated.connect(self._change_type)
+        details.addWidget(self.route_type)
         self.origin = Label("", "secondary", word_wrap=True)
-        self.add_widget(self.origin)
+        self.origin.setTextFormat(Qt.PlainText)
+        details.addWidget(self.origin, 1)
+        self.addLayout(details)
+        self.config_error = Label("", "secondary", word_wrap=True)
+        self.config_error.setTextFormat(Qt.PlainText)
+        self.config_error.hide()
+        self.add_widget(self.config_error)
         self.add_widget(Label(self.tr("站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"),
                               "secondary", word_wrap=True))
         self.segments = QListWidget()
-        self.segments.setAccessibleName(self.tr("刷新点"))
+        self.segments.setAccessibleName(self.tr("路径点"))
         self.segments.currentRowChanged.connect(self._buttons)
         self.add_widget(self.segments)
         line = QHBoxLayout()
         self.append = Button(self.tr("录制下一段"))
         self.redo = Button(self.tr("重录所选段"))
         self.preview = Button(self.tr("回放所选段"))
-        self.append.clicked.connect(lambda: self._record(len(self.route.sites)))
+        self.append.clicked.connect(lambda: self._record(len(self.route.points)))
         self.redo.clicked.connect(lambda: self._record(self.segments.currentRow()))
         self.preview.clicked.connect(self._preview)
         for button in (self.append, self.redo, self.preview):
             line.addWidget(button)
         line.addStretch()
+        self.open_folder = Button(self.tr("打开路线目录"))
+        self.open_folder.clicked.connect(self._open_folder)
+        line.addWidget(self.open_folder)
+        self.delete = Button(self.tr("删除路线"))
+        self.delete.clicked.connect(self._delete_route)
+        line.addWidget(self.delete)
         self.addLayout(line)
+        self.add_widget(Label(self.tr("录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"),
+                              "secondary", word_wrap=True))
         controls = QHBoxLayout()
         self.save = Button(self.tr("结束并保存"), variant="primary")
         self.cancel = Button(self.tr("取消"))
@@ -95,6 +127,19 @@ class KiboRouteTab(CustomTab):
         self.add_widget(self.message)
         self.vBoxLayout.addStretch()
         self._buttons()
+
+    @property
+    def route_task(self):
+        return self.get_task(RunRouteTask) if self.executor else None
+
+    def _busy(self, task):
+        return task is not None and (task.enabled or self.executor.current_task is task or start_pending(task))
+
+    def _running_selection(self, task):
+        if not self.route or not self._busy(task):
+            return False
+        key = task.running_route_key or task.config.get(task.route_config_key)
+        return key == self.route.directory.name
 
     def _refresh(self, selected=None, index=None):
         selected = selected or self.routes.currentData()
@@ -117,42 +162,130 @@ class KiboRouteTab(CustomTab):
 
     def showEvent(self, event):
         super().showEvent(event)
+        communicate.task.connect(self._buttons)
         if self.job is None:
             self._refresh()
+
+    def hideEvent(self, event):
+        communicate.task.disconnect(self._buttons)
+        super().hideEvent(event)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        # Returning from an external editor should pick up new types and syntax fixes.
+        if (event.type() == QEvent.ActivationChange and self.isVisible() and self.isActiveWindow()
+                and self.route and self.phase == "idle"):
+            self._show_types()
+            self._buttons()
+
+    def _show_types(self):
+        self.type_labels = {}
+        self.config_error.hide()
+        self.origin.clear()
+        self.route_type.clear()
+        self.route_type.hide()
+        route = self.route
+        if not route:
+            return
+        try:
+            self.type_labels = route_labels(route)
+        except (OSError, ValueError, SyntaxError) as exc:
+            self.config_error.setText(self.tr("无法加载 {path}。请检查路线配置。{error}").format(
+                path=route.meta_file, error=exc))
+            self.config_error.show()
+
+        waypoint = map_catalog()[route.area_id].waypoint(route.waypoint_id)
+        x, z = route.origin
+        label = self.tr("初始传送点 · {name}").format(name=self.tr(waypoint.name))
+        name = self.type_labels.get(route.type_id)
+        if name and len(self.type_labels) == 1:
+            label = f"{self.tr(name)} · {label}"
+        elif self.type_labels:
+            for type_id, entry in self.type_labels.items():
+                self.route_type.addItem(self.tr(entry), type_id)
+            self.route_type.setCurrentIndex(self.route_type.findData(route.type_id))
+            self.route_type.show()
+            if not name:
+                kind = self.tr("暂不支持此路线类型（{type}）").format(type=route.type_id)
+                label = f"{kind} · {label}"
+        self.origin.setText(f"{label} ({x:.1f}, {z:.1f})")
 
     def _select(self):
         self.route = None
         self.segments.clear()
-        self.origin.clear()
         key = self.routes.currentData()
         if key:
             try:
                 self.route = route = self.store.load(key)
-                waypoint = map_catalog()[route.area_id].waypoint(route.waypoint_id)
-                x, z = route.origin
-                label = self.tr("初始传送点 · {name}").format(name=self.tr(waypoint.name))
-                self.origin.setText(f"{label} ({x:.1f}, {z:.1f})")
-                for number, (x, z) in enumerate(route.sites, 1):
-                    self.segments.addItem(self.tr("刷新点 {number}（{x:.1f}, {z:.1f}）")
+                for number, point in enumerate(route.points, 1):
+                    x, z = point.xz
+                    self.segments.addItem(self.tr("路径点 {number}（{x:.1f}, {z:.1f}）")
                                           .format(number=number, x=x, z=z))
             except (OSError, ValueError, KeyError) as exc:
                 self.message.setText(str(exc))
+        self._show_types()
         if self.segments.count():
             self.segments.setCurrentRow(self.segments.count()-1)
         self._buttons()
 
-    def _buttons(self):
+    def _change_type(self, index):
+        type_id = self.route_type.itemData(index)
+        if not self.route or type_id == self.route.type_id:
+            return
+        if self.phase != "idle" or self._busy(self.route_task) or type_id not in self.type_labels:
+            self.route_type.setCurrentIndex(self.route_type.findData(self.route.type_id))
+            return
+        try:
+            self.route = self.store.set_type(self.route, type_id)
+            self.message.setText(self.tr("已保存路线。"))
+            self._show_types()
+            self._buttons()
+        except (OSError, ValueError, KeyError) as exc:
+            self.message.setText(str(exc))
+            self._refresh(index=self.segments.currentRow())
+
+    def _buttons(self, *_):
         idle = self.phase == "idle"
+        task = self.route_task
+        busy = self._busy(task)
+        running = self._running_selection(task)
+        available = idle and not busy and task is not None
+        editable = available and self.route is not None and self.route.type_id in self.type_labels
         selected = self.segments.currentRow() >= 0
-        self.new.setEnabled(idle)
-        self.delete.setEnabled(idle and self.route is not None)
+        self.new.setEnabled(available and bool(task.new_route_types))
+        self.route_type.setEnabled(available and bool(self.type_labels))
+        self.open_folder.setEnabled(self.route is not None)
+        self.run_button.setText(self.tr("停止路线") if running else self.tr("运行路线"))
+        self.run_button.setEnabled((idle and running) or (editable and bool(self.route.points)))
+        self.delete.setEnabled(idle and not busy and self.route is not None)
         self.routes.setEnabled(idle)
         self.segments.setEnabled(idle)
-        self.append.setEnabled(idle and self.route is not None)
-        self.redo.setEnabled(idle and selected)
-        self.preview.setEnabled(idle and selected)
+        self.append.setEnabled(editable)
+        self.redo.setEnabled(editable and selected)
+        self.preview.setEnabled(editable and selected)
         self.save.setVisible(self.phase == "recording")
         self.cancel.setVisible(not idle)
+
+    def _run_route(self):
+        task = self.route_task
+        if not task or not self.route or not self.route.points or self.job is not None:
+            return
+        key = self.route.directory.name
+        # The scheduler finishes any in-progress trigger check before starting the route.
+        if self._running_selection(task):
+            stop_task(task)
+        elif (self._busy(task) or self.executor.current_job or self.executor.exclusive_owner
+              or self.executor.current_task in self.executor.onetime_tasks):
+            self.message.setText(self.tr("请先停止正在运行的任务。"))
+        elif self.route.type_id in self.type_labels:
+            self.message.clear()
+            task.config[task.route_config_key] = key
+            start_task(task, self)
+        self._buttons()
+
+    def _open_folder(self):
+        if self.route:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.route.directory.resolve())))
 
     def _delete_route(self):
         route = self.route
@@ -166,14 +299,14 @@ class KiboRouteTab(CustomTab):
                 return
         finally:
             dialog.deleteLater()
-        task = self.get_task(ShinyRouteTask) if self.executor else None
-        if task and self.executor.current_task is task and task.config.get("刷闪路线") == key:
+        task = self.route_task
+        if self._busy(task):
             self.message.setText(self.tr("请先停止正在运行的任务。"))
             return
         try:
             self.store.delete(key)
-            if task and task.config.get("刷闪路线") == key:
-                task.config["刷闪路线"] = ""
+            if task and task.config.get(task.route_config_key) == key:
+                task.config[task.route_config_key] = ""
         except (OSError, ValueError) as exc:
             self.message.setText(self.tr("删除路线失败。{error}").format(error=exc))
             return
@@ -201,22 +334,23 @@ class KiboRouteTab(CustomTab):
         if self.executor is None or self.executor.device_manager.capture_method is None:
             self.message.setText(self.tr("请先连接游戏窗口，再截图。"))
             return
-        if self.executor.current_task or self.executor.current_job or self.executor.exclusive_owner:
+        task = self.route_task
+        if task is None:
+            return
+        if self._busy(task) or self.executor.current_task or self.executor.current_job or self.executor.exclusive_owner:
             self.message.setText(self.tr("请先停止正在运行的任务。"))
             return
-        task = self.get_task(ShinyRouteTask)
         control = self.control = RecordingControl()
         signals = self.signals
         self.destroyed.connect(control.cancel.set)
 
         def work():
-            with task.watching(control):
-                return action(task, control)
+            return action(task, control)
 
         try:
             self._progress("working", text)
-            self.job = self.executor.submit(work, name="Kibo route")
-            self.job.future.add_done_callback(lambda f: KiboRouteTab._done(f, signals))
+            self.job = self.executor.submit(work, name="Route editor")
+            self.job.future.add_done_callback(lambda f: RouteTab._done(f, signals))
         except Exception as exc:
             self._finished(None, exc)
 
@@ -234,15 +368,15 @@ class KiboRouteTab(CustomTab):
         if self.control:
             self.destroyed.disconnect(self.control.cancel.set)
         self.job = self.control = None
-        if isinstance(error, SpecialKiboFound):
-            text = self.tr("发现闪光奇波！已停止操作，请前往捕捉。")
+        if isinstance(error, RoutePause):
+            text = str(error)
         elif isinstance(error, (TaskDisabledException, CancelledError)):
             text = self.tr("已取消。")
         elif isinstance(error, DisconnectedSegment):
             text = self.tr("新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。")
         elif error:
             text = str(error)
-        elif result and not result.sites:
+        elif result and not result.points:
             text = self.tr("路线已创建，可点击「录制下一段」。")
         elif result:
             text = self.tr("已保存路线。")
@@ -250,10 +384,10 @@ class KiboRouteTab(CustomTab):
             text = self.tr("已到达本段终点。")
         self._progress("idle", text)
         index = self.segments.currentRow()
-        if result and self.route and len(result.sites) > len(self.route.sites):
-            index = len(result.sites)-1
+        if result and self.route and len(result.points) > len(self.route.points):
+            index = len(result.points)-1
         self._refresh(result.directory.name if result else None, index)
-        if not isinstance(error, SpecialKiboFound):
+        if not isinstance(error, RoutePause):
             self._return_to_editor()
 
     def _new(self):
@@ -262,9 +396,11 @@ class KiboRouteTab(CustomTab):
             if not dialog.exec():
                 return
             name = dialog.name_edit.text().strip()
+            type_id = dialog.route_type.currentData()
         finally:
             dialog.deleteLater()
-        self._launch(lambda task, _: task.create_route(name, self.store), self.tr("正在读取初始传送点…"))
+        self._launch(lambda task, control: task.create_route(name, type_id, self.store, control=control),
+                     self.tr("正在读取初始传送点…"))
 
     def _record(self, index):
         route = self.route
@@ -273,7 +409,7 @@ class KiboRouteTab(CustomTab):
 
     def _preview(self):
         index, route = self.segments.currentRow(), self.route
-        self._launch(lambda task, _: task.preview_segment(route, index),
+        self._launch(lambda task, control: task.preview_segment(route, index, control=control),
                      self.tr("正在确认起点并回放…"))
 
     def _save_recording(self):

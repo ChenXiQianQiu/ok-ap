@@ -29,6 +29,20 @@ from ok.util.file import get_relative_path, read_json_file, write_json_file
 _NO_MIGRATION = object()
 
 
+def inherit_task_config(task_name: str, previous_name: str) -> None:
+    """Seed a renamed task before key migration. Keep the original file for rollback."""
+    target = Path(get_relative_path(Config.config_folder, f"{task_name}.json"))
+    if target.exists():
+        return
+    previous = read_json_file(target.with_name(f"{previous_name}.json"))
+    if isinstance(previous, dict):
+        with TemporaryDirectory(dir=target.parent) as folder:
+            staged = Path(folder, target.name)
+            write_json_file(staged, previous)
+            if not target.exists():
+                staged.rename(target)
+
+
 def migrate_trigger_task_config(task_name: str, previous_trigger_name: str) -> None:
     """旧触发开关的设置优先。目标已有 _enabled 时，框架已将其作为触发配置加载过。"""
     target = Path(get_relative_path(Config.config_folder, f"{task_name}.json"))

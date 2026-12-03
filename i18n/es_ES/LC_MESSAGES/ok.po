@@ -483,20 +483,41 @@ msgstr "No se ha podido confirmar la llegada a {point}."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Has llegado a {point} en {area}. X={x:.2f}, Z={z:.2f}, orientación {heading:.0f}°."
 
-msgid "自动刷闪"
-msgstr "Buscar Kibo variocolor"
-
-msgid "从固定传送点循环执行已录制的刷闪路线。"
-msgstr "Repite la ruta grabada desde su punto de teletransporte."
-
-msgid "刷闪路线"
-msgstr "Ruta variocolor"
+msgid "选择已录制的路线，按路线类型执行导航和路径点动作。"
+msgstr "Selecciona una ruta grabada. Su tipo determina cómo recorrerla y qué hacer en cada punto."
 
 msgid "选择路线"
 msgstr "Seleccionar ruta"
 
-msgid "刷闪路径管理"
-msgstr "Gestor de rutas variocolor"
+msgid "路径管理"
+msgstr "Gestor de rutas"
+
+msgid "路线"
+msgstr "Ruta"
+
+msgid "路线类型"
+msgstr "Tipo de ruta"
+
+msgid "刷闪"
+msgstr "Búsqueda de variocolor"
+
+msgid "运行路线"
+msgstr "Iniciar ruta"
+
+msgid "停止路线"
+msgstr "Detener ruta"
+
+msgid "无法加载 {path}。请检查路线配置。{error}"
+msgstr "No se pudo cargar {path}. Revisa la configuración de la ruta. {error}"
+
+msgid "打开路线目录"
+msgstr "Abrir carpeta de la ruta"
+
+msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+msgstr "Al grabar, reproducir o ejecutar una ruta, se ejecuta el archivo meta.py de su carpeta. Usa solo rutas de confianza."
+
+msgid "暂不支持此路线类型（{type}）"
+msgstr "Tipo de ruta no compatible ({type})"
 
 msgid "新建路线"
 msgstr "Nueva ruta"
@@ -507,10 +528,10 @@ msgstr "Nombre de la ruta"
 msgid "初始传送点 · {name}"
 msgstr "Teletransporte inicial · {name}"
 
-msgid "刷新点"
-msgstr "Punto de aparición"
+msgid "路径点"
+msgstr "Punto de ruta"
 
-msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
+msgid "路径点 {number}（{x:.1f}, {z:.1f}）"
 msgstr "Punto {number} ({x:.1f}, {z:.1f})"
 
 msgid "录制下一段"
@@ -552,14 +573,14 @@ msgstr "Acércate a un punto de teletransporte desbloqueado antes de crear la ru
 msgid "未能确认骑乘状态。"
 msgstr "No se pudo confirmar el estado de la montura."
 
-msgid "无法确认本刷新点已清空，已停止刷闪。"
-msgstr "No se pudo confirmar que el punto esté despejado. Se detuvo la búsqueda."
+msgid "无法确认本路径点已清空，已停止刷闪。"
+msgstr "No se pudo confirmar que este punto estuviera despejado. Se ha detenido la búsqueda."
 
-msgid "请先录制一条刷闪路线。"
-msgstr "Graba primero una ruta variocolor."
+msgid "请先录制至少一个路径点。"
+msgstr "Primero graba al menos un punto de ruta."
 
-msgid "请先在刷闪路径管理中录制并选择路线。"
-msgstr "Graba una ruta en el gestor de rutas variocolor y selecciónala."
+msgid "请先在路径管理中录制路线，再选择路线。"
+msgstr "Graba una ruta en el gestor de rutas y selecciónala."
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"
 msgstr "Ve al inicio del tramo y asegúrate de que se vea el terreno del minimapa."

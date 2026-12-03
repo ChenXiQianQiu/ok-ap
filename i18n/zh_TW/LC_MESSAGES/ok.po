@@ -470,20 +470,41 @@ msgstr "未能確認傳送到「{point}」。"
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "已傳送至「{point}」。目前地圖為{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 
-msgid "自动刷闪"
-msgstr "自動刷閃"
-
-msgid "从固定传送点循环执行已录制的刷闪路线。"
-msgstr "從固定傳送點循環執行已錄製的刷閃路線。"
-
-msgid "刷闪路线"
-msgstr "刷閃路線"
+msgid "选择已录制的路线，按路线类型执行导航和路径点动作。"
+msgstr "選擇已錄製的路線，依路線類型執行導航和路徑點動作。"
 
 msgid "选择路线"
 msgstr "選擇路線"
 
-msgid "刷闪路径管理"
-msgstr "刷閃路徑管理"
+msgid "路径管理"
+msgstr "路徑管理"
+
+msgid "路线"
+msgstr "路線"
+
+msgid "路线类型"
+msgstr "路線類型"
+
+msgid "刷闪"
+msgstr "刷閃"
+
+msgid "运行路线"
+msgstr "執行路線"
+
+msgid "停止路线"
+msgstr "停止路線"
+
+msgid "无法加载 {path}。请检查路线配置。{error}"
+msgstr "無法載入 {path}。請檢查路線設定。{error}"
+
+msgid "打开路线目录"
+msgstr "開啟路線資料夾"
+
+msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+msgstr "錄製、回放和執行時會執行路線資料夾中的 meta.py，請只使用可信的路線。"
+
+msgid "暂不支持此路线类型（{type}）"
+msgstr "暫不支援此路線類型（{type}）"
 
 msgid "新建路线"
 msgstr "新增路線"
@@ -494,11 +515,11 @@ msgstr "路線名稱"
 msgid "初始传送点 · {name}"
 msgstr "初始傳送點 · {name}"
 
-msgid "刷新点"
-msgstr "刷新點"
+msgid "路径点"
+msgstr "路徑點"
 
-msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
-msgstr "刷新點 {number}（{x:.1f}, {z:.1f}）"
+msgid "路径点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "路徑點 {number}（{x:.1f}, {z:.1f}）"
 
 msgid "录制下一段"
 msgstr "錄製下一段"
@@ -539,14 +560,14 @@ msgstr "請站到一個已解鎖的傳送點旁，再新增路線。"
 msgid "未能确认骑乘状态。"
 msgstr "未能確認騎乘狀態。"
 
-msgid "无法确认本刷新点已清空，已停止刷闪。"
-msgstr "無法確認本刷新點已清空，已停止刷閃。"
+msgid "无法确认本路径点已清空，已停止刷闪。"
+msgstr "無法確認本路徑點已清空，已停止刷閃。"
 
-msgid "请先录制一条刷闪路线。"
-msgstr "請先錄製一條刷閃路線。"
+msgid "请先录制至少一个路径点。"
+msgstr "請先錄製至少一個路徑點。"
 
-msgid "请先在刷闪路径管理中录制并选择路线。"
-msgstr "請先在刷閃路徑管理中錄製並選擇路線。"
+msgid "请先在路径管理中录制路线，再选择路线。"
+msgstr "請先在路徑管理中錄製路線，再選擇路線。"
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"
 msgstr "請前往所選路段的起點，並確認小地圖地形可見。"

@@ -471,20 +471,41 @@ msgstr "‘{point}’ 지점 도착을 확인할 수 없습니다."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "‘{point}’에 도착했습니다. 현재 지도는 {area}이며 X={x:.2f}, Z={z:.2f}, 방향은 {heading:.0f}°입니다."
 
-msgid "自动刷闪"
-msgstr "이색 키보 반복 사냥"
-
-msgid "从固定传送点循环执行已录制的刷闪路线。"
-msgstr "고정 워프 지점에서 기록한 이색 사냥 경로를 반복합니다."
-
-msgid "刷闪路线"
-msgstr "이색 사냥 경로"
+msgid "选择已录制的路线，按路线类型执行导航和路径点动作。"
+msgstr "기록한 경로를 선택하세요. 경로 유형에 따라 이동하고 각 경유지에서 동작을 수행합니다."
 
 msgid "选择路线"
 msgstr "경로 선택"
 
-msgid "刷闪路径管理"
-msgstr "이색 사냥 경로 관리"
+msgid "路径管理"
+msgstr "경로 관리"
+
+msgid "路线"
+msgstr "경로"
+
+msgid "路线类型"
+msgstr "경로 유형"
+
+msgid "刷闪"
+msgstr "이색 사냥"
+
+msgid "运行路线"
+msgstr "경로 실행"
+
+msgid "停止路线"
+msgstr "경로 중지"
+
+msgid "无法加载 {path}。请检查路线配置。{error}"
+msgstr "{path} 파일을 불러올 수 없습니다. 경로 설정을 확인하세요. {error}"
+
+msgid "打开路线目录"
+msgstr "경로 폴더 열기"
+
+msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+msgstr "경로를 녹화하거나 재생 또는 실행하면 해당 폴더의 meta.py가 실행됩니다. 신뢰할 수 있는 경로만 사용하세요."
+
+msgid "暂不支持此路线类型（{type}）"
+msgstr "지원하지 않는 경로 유형({type})"
 
 msgid "新建路线"
 msgstr "새 경로"
@@ -495,11 +516,11 @@ msgstr "경로 이름"
 msgid "初始传送点 · {name}"
 msgstr "시작 워프 지점 · {name}"
 
-msgid "刷新点"
-msgstr "출현 지점"
+msgid "路径点"
+msgstr "경유지"
 
-msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
-msgstr "출현 지점 {number} ({x:.1f}, {z:.1f})"
+msgid "路径点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "경유지 {number} ({x:.1f}, {z:.1f})"
 
 msgid "录制下一段"
 msgstr "다음 구간 기록"
@@ -540,14 +561,14 @@ msgstr "해금된 워프 지점 옆에서 경로를 만드세요."
 msgid "未能确认骑乘状态。"
 msgstr "탑승 상태를 확인할 수 없습니다."
 
-msgid "无法确认本刷新点已清空，已停止刷闪。"
-msgstr "해당 지점의 처치를 확인할 수 없어 사냥을 중지했습니다."
+msgid "无法确认本路径点已清空，已停止刷闪。"
+msgstr "이 경유지의 적을 모두 처치했는지 확인할 수 없어 이색 사냥을 중지했습니다."
 
-msgid "请先录制一条刷闪路线。"
-msgstr "먼저 이색 사냥 경로를 기록하세요."
+msgid "请先录制至少一个路径点。"
+msgstr "먼저 경유지를 하나 이상 기록하세요."
 
-msgid "请先在刷闪路径管理中录制并选择路线。"
-msgstr "먼저 이색 사냥 경로 관리에서 경로를 기록한 뒤 선택하세요."
+msgid "请先在路径管理中录制路线，再选择路线。"
+msgstr "경로 관리에서 경로를 기록한 후 선택하세요."
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"
 msgstr "선택한 구간의 시작점으로 이동하고 미니맵의 지형이 보이는지 확인하세요."

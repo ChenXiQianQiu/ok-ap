@@ -17,9 +17,9 @@ from ok.task.exceptions import CaptureBusyException
 
 from src.core.game_window import capture_manual_frame
 from src.data.game_map import map_catalog
-from src.data.kibo_routes import SITE_RADIUS, RoutePose
-from src.image.kibo_hunt import has_kibo_target_lock
 from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, minimap_heading, scene_image
+from src.image.team_portraits import read_team_hud
+from src.route.store import POINT_RADIUS, RoutePose
 
 
 class RouteNavigationError(RuntimeError):
@@ -28,6 +28,10 @@ class RouteNavigationError(RuntimeError):
 
 class RoutePathBlocked(RouteNavigationError):
     """The minimap is readable, but movement cannot advance along the route."""
+
+
+def party_and_minimap_visible(frame):
+    return any(read_team_hud(frame)) and minimap_heading(frame) is not None
 
 
 def _turn(x, z):
@@ -311,11 +315,35 @@ class FlightControl:
 
 
 class RouteNavigationMixin:
+    def _riding(self, frame):
+        words = self.ocr(0.79, 0.525, 0.992, 0.79, frame=frame)
+        # Altitude hints can remain after dismounting. The explicit Mount action
+        # on the same frame takes precedence over those lingering controls.
+        for key, state in (("mount", False), ("flying", True)):
+            patterns = self.lang.map_ui.matchers_for_all_locales(key)
+            if any(pattern.search(word.name) for word in words for pattern in patterns):
+                return state
+        return None
+
+    def _set_mounted(self, mounted):
+        next_press = 0
+        for frame in self.loop(time_out=8, raise_if_time_out=False):
+            riding = self._riding(frame)
+            if riding is None:
+                self.sleep(0.18)
+                continue
+            if riding == mounted:
+                return True
+            if self.active_time() >= next_press:
+                self.send_key("t", down_time=0.09, after_sleep=0.55)
+                next_press = self.active_time() + 2
+        return False
+
     def _position_at(self, route, origin):
         locator = MinimapLocator(map_catalog()[route.area_id], origin)
         for frame in self.loop(time_out=4, raise_if_time_out=False):
             position = locator.locate(frame, radius=42)
-            if position and math.dist(position, origin) <= SITE_RADIUS:
+            if position and math.dist(position, origin) <= POINT_RADIUS:
                 return locator
             self.sleep(0.10)
         raise RouteNavigationError(self.tr("请前往所选路段的起点，并确认小地图地形可见。"))
@@ -634,9 +662,9 @@ class RouteNavigationMixin:
             # A target behind scenery can become visible after leaving the spawn.
             # While locked, forward movement follows it and mouse turns have no effect.
             if (not flight and not released_lock and now - last_motion > 0.7 and heading is not None
-                    and abs(_angle(bearing - heading)) > 25 and has_kibo_target_lock(frame)):
+                    and abs(_angle(bearing - heading)) > 25 and self.has_target_lock(frame)):
                 keys.set()
-                if self._can_drive() and has_kibo_target_lock(self.next_frame()) and self._can_drive():
+                if self._can_drive() and self.has_target_lock(self.next_frame()) and self._can_drive():
                     self.middle_click(name="release target lock", down_time=0.05, after_sleep=0.20)
                     released_lock = True
                     self._face_departure(locator, direction=bearing)
@@ -904,3 +932,74 @@ class RouteNavigationMixin:
         raise RouteNavigationError(self.tr(
             "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
         ).format(x=here[0], z=here[1], tx=destination.xz[0], tz=destination.xz[1]))
+
+    def rejoin_segment(self, route, index, path):
+        # A point action can end far from the recorded departure, even below its ledge.
+        locator = MinimapLocator(map_catalog()[route.area_id], route.start(index))
+        for frame in self.loop(time_out=3, raise_if_time_out=False):
+            here = locator.locate(frame, radius=100)
+            if here is not None:
+                break
+        else:
+            raise RouteNavigationError(self.tr("请前往所选路段的起点，并确认小地图地形可见。"))
+        take_off = None
+        if not path[0].flying and math.dist(here, path[0].xz) > 2:
+            airborne = next((i for i, pose in enumerate(path) if pose.flying), None)
+            # Short takeoff runs can span two ground fixes. Walking back to their
+            # first fix after leaving a ledge can lead into the cliff.
+            if airborne and all(not p.jump and math.dist(p.xz, path[airborne].xz) <= 4 for p in path[:airborne]):
+                approach = (RoutePose(here, False), RoutePose(here, True))
+                take_off = (self._take_off_beyond_point if math.dist(here, path[airborne].xz) > POINT_RADIUS
+                            else self._take_off_near_point)
+                path = (*approach, *path[airborne:])
+            else:
+                self._join_ground_path(locator, path[0].xz)
+        self.replay_segment(route, index, path, locator=locator, take_off=take_off)
+
+    def _join_ground_path(self, locator, target):
+        # A tree can obstruct the straight approach from where the action ended.
+        for sideways in (0, 6, -6):
+            here = locator.position
+            dx, dz = target[0] - here[0], target[1] - here[1]
+            distance = math.hypot(dx, dz)
+            if distance <= 2:
+                return
+            points = [here, target]
+            if sideways:
+                ox, oz = sideways * dz / distance, -sideways * dx / distance
+                points[1:1] = [(here[0] + ox, here[1] + oz), (target[0] + ox, target[1] + oz)]
+            bearing = math.degrees(math.atan2(points[1][0] - here[0], points[1][1] - here[1]))
+            self._face_departure(locator, direction=bearing)
+            try:
+                with RouteKeys(self.executor.interaction, self._can_drive) as keys:
+                    self._follow_line(locator, [RoutePose(p, False) for p in points], keys)
+                return
+            except RouteNavigationError:
+                if sideways == -6 or not self._can_drive() or locator.locate(self.next_frame()) is None:
+                    raise
+
+    def _take_off_near_point(self):
+        # A large mount needs more clearance than the on-foot character beside a cliff.
+        for step in (None, "d", "w", "a"):
+            frame = self.next_frame()
+            riding = self._riding(frame)
+            if riding is True:
+                return True
+            if not self._map_hud(frame) and not (riding is False and party_and_minimap_visible(frame)):
+                return False
+            if step:
+                self._pulse((step,), 0.70)
+            self.send_key("t", down_time=0.09, after_sleep=0.55)
+            for frame in self.loop(time_out=0.8, raise_if_time_out=False):
+                if self._riding(frame) is True:
+                    return True
+        return False
+
+    def _take_off_beyond_point(self):
+        if not self._take_off_near_point():
+            return False
+        # Starting below the recorded launch can leave the rider facing a rock wall.
+        # Back out from under its lip and gain height before steering back to the route.
+        self._pulse(("s", "space"), 0.8)
+        self._pulse(("space",), 4.5)
+        return True

@@ -1,9 +1,11 @@
 import json
 import math
 import shutil
+import sys
 import unittest
 from collections import deque
 from concurrent.futures import Future
+from contextlib import nullcontext
 from itertools import groupby
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,17 +16,19 @@ from unittest.mock import Mock, call, patch
 import cv2
 import numpy as np
 from ok import TaskDisabledException
+from ok.util.config import Config
 from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
 from ok.ui.qt.kit.dialogs import Dialog
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QApplication
 
 from src.core.base_mixin.map_mixin import MapLocalizationError
+from src.core.config_migration import migrate_config_file_keys
 from src.core.game_window import ManualCaptureError
 from src.data.game_map import map_catalog
-from src.data.kibo_routes import KiboRouteStore, RoutePose
+from src.route.store import RoutePoint, RoutePose, RouteStore
 from src.data.lang import LangAccessor
-from src.gui.kibo_route_tab import KiboRouteTab, _NewRouteDialog
+from src.gui.route_tab import RouteTab, _NewRouteDialog
 from src.image.kibo_hunt import (
     has_kibo_target_lock,
     hunt_view,
@@ -39,7 +43,7 @@ from src.image.route_navigation import (
     minimap_heading,
     scene_image,
 )
-from src.tasks.kibo_routes.navigation import (
+from src.route.navigation import (
     FlightControl,
     RecordedLine,
     RouteKeys,
@@ -49,9 +53,22 @@ from src.tasks.kibo_routes.navigation import (
     RouteSteering,
     _flight_hovers,
 )
-from src.tasks.onetime.shiny_route_task import RecordingControl, ShinyRouteCombat, ShinyRouteTask, SpecialKiboFound
+from src.route.base_scheduler import BaseScheduler, RoutePause
+from src.route.default_scheduler import DefaultScheduler
+from src.route.registry import route_labels
+from src.route.shiny_scheduler import ShinyRouteCombat, ShinyScheduler
+from src.route.task import BaseRouteTask, RecordingControl
+from src.tasks.onetime.run_route_task import RunRouteTask
 
 FIXTURES = Path(__file__).parent / "fixtures"
+TWO_TYPES = """from src.route import DefaultScheduler
+from src.route.shiny_scheduler import ShinyScheduler
+
+META = {
+    "shiny": {"name": "刷闪", "scheduler": ShinyScheduler},
+    "walk": {"name": "Walk", "scheduler": DefaultScheduler},
+}
+"""
 
 
 class TestRouteTransfer(unittest.TestCase):
@@ -59,26 +76,314 @@ class TestRouteTransfer(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.store = KiboRouteStore(self.root / "source" / "kibo_route")
+        self.store = RouteStore(self.root / "source" / "route")
         self.area = map_catalog()[100000]
         self.waypoint = self.area.waypoint(1000003)
-        self.route = self.store.create("北线", self.area, self.waypoint, self.waypoint.spawn_xz)
+        self.route = self.store.create("北线", self.area, self.waypoint, self.waypoint.spawn_xz, type_id="shiny")
         self.start = self.route.start(0)
         self.site = (self.start[0]+23, self.start[1])
         self.segment = (RoutePose(self.start, False), RoutePose(self.site, False))
 
-    def test_copied_folder_needs_only_manifest_and_recordings(self):
+    def manager(self):
+        tab = RouteTab(self.store)
+        task = RunRouteTask(Mock(), Mock())
+        task.config = {"路线": ""}
+        tab.executor = SimpleNamespace(device_manager=SimpleNamespace(capture_method=object()),
+                                       current_task=None, current_job=None, exclusive_owner=None, onetime_tasks=[task],
+                                       get_task_by_class=lambda cls: task if isinstance(task, cls) else None)
+        self.addCleanup(tab.close)
+        return tab
+
+    def test_same_type_uses_each_folders_code_and_reloads_on_next_run(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        shutil.copytree(route.directory, self.store.directory / "重命名-副本")
+        other = self.store.load("重命名-副本")
+        source = """from pathlib import Path
+from src.route import BaseScheduler
+Path(__file__).with_suffix(".started").touch()
+
+class Local(BaseScheduler):
+    def run(self):
+        from .helper import value
+        self.task.events.append((__name__, value + 1))
+
+META = {"shiny": {"name": "自定义", "scheduler": Local}}
+"""
+        for i, item in enumerate((route, other)):
+            item.meta_file.write_text(source, encoding="utf-8")
+            (item.directory / "helper.py").write_text(f"value = {i}", encoding="utf-8")
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        task.events = []
+        with patch("src.tasks.onetime.run_route_task.route_store", self.store):
+            self.assertEqual(set(task.route_choices()), set(self.store.folders()))
+            self.assertEqual(route_labels(route), {"shiny": "自定义"})
+            self.assertFalse(list(self.store.directory.glob("*/meta.started")))
+            for item in (route, other, route):
+                task.config = {"路线": item.directory.name}
+                task.run()
+                route.meta_file.write_text(source.replace("value + 1", "value + 9"), encoding="utf-8")
+        self.assertEqual([value for _, value in task.events], [1, 2, 9])
+        for name, _ in task.events:
+            self.assertNotIn(name, sys.modules)
+            self.assertNotIn(name + ".helper", sys.modules)
+
+    def test_shared_config_migrates_once_and_preserves_private_files(self):
+        folder = self.store.directory
+        other = self.store.create("独立", self.area, self.waypoint, self.start, type_id="shiny")
+        other.meta_file.write_text(TWO_TYPES, encoding="utf-8")
+        self.route.meta_file.unlink()
+        shared = folder / "meta.py"
+        shared.write_text("from .helper import Walk\nMETA = {'scheduler': Walk}\n", encoding="utf-8")
+        (folder / "helper.py").write_text("from src.route import DefaultScheduler as Walk", encoding="utf-8")
+        original = shared.read_bytes()
+        fresh = self.store.create("新建", self.area, self.waypoint, self.start, type_id="shiny")
+        self.assertFalse(shared.exists())
+        self.assertEqual((folder / "meta.py.bak").read_bytes(), original)
+        self.assertEqual(self.route.meta_file.read_bytes(), original)
+        self.assertEqual(other.meta_file.read_text(encoding="utf-8"), TWO_TYPES)
+        self.assertFalse((other.directory / "helper.py").exists())
+        self.assertEqual(route_labels(fresh), {"shiny": "刷闪"})
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        with task.watching("shiny", self.route) as instance:
+            self.assertIs(type(instance), DefaultScheduler)
+
+    def test_invalid_meta_only_blocks_its_own_route_and_folder_stays_accessible(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        tab = self.manager()
+        route = self.store.save_segment(self.route, 0, self.segment)
+        other = self.store.create("正常", self.area, self.waypoint, self.start, type_id="shiny")
+        self.store.save_segment(other, 0, self.segment)
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        for source in ("META = []", "META = {'scheduler': str}", "META = {'scheduler': lambda *_: None}",
+                       "raise RuntimeError('broken')", "META = {"):
+            route.meta_file.write_text(source, encoding="utf-8")
+            with self.assertRaises(RouteNavigationError) as error:
+                task.run_route(route)
+            self.assertIn(str(route.meta_file), str(error.exception))
+            self.assertEqual(route.meta_file.read_text(encoding="utf-8"), source)
+        tab._refresh(route.directory.name)
+        self.assertIn(str(route.meta_file), tab.config_error.text())
+        self.assertFalse(tab.run_button.isEnabled())
+        self.assertTrue(tab.new.isEnabled())
+        with patch("src.gui.route_tab.QDesktopServices.openUrl") as open_url:
+            tab.open_folder.click()
+            self.assertEqual(Path(open_url.call_args.args[0].toLocalFile()), route.directory.resolve())
+        tab.routes.setCurrentIndex(tab.routes.findData(other.directory.name))
+        self.assertTrue(tab.config_error.isHidden())
+        self.assertTrue(tab.run_button.isEnabled())
+        with task.watching("shiny", other) as instance:
+            self.assertIsInstance(instance, ShinyScheduler)
+
+    def test_copied_folder_includes_its_own_configuration(self):
         self.store.save_segment(self.route, 0, self.segment)
-        fresh = KiboRouteStore(self.root / "fresh" / "kibo_route")
+        fresh = RouteStore(self.root / "fresh" / "route")
         shutil.copytree(self.route.directory, fresh.directory / "renamed-on-copy")
         shutil.rmtree(self.store.directory)
         route = fresh.load(fresh.folders()[0])
         self.assertEqual(route.waypoint_id, self.waypoint.id)
         self.assertEqual(route.segment(0), self.segment)
-        self.assertEqual({p.name for p in route.directory.iterdir()}, {"route.json", "0001.jsonl"})
+        self.assertEqual({p.name for p in route.directory.iterdir()}, {"route.json", "0001.jsonl", "meta.py"})
         manifest = json.loads((route.directory / "route.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(manifest), {"name", "area", "waypoint", "origin", "version"})
-        self.assertEqual(route.sites, (self.site,))
+        self.assertEqual(set(manifest), {"name", "area", "waypoint", "origin", "version", "type", "options"})
+        self.assertEqual((manifest["version"], manifest["type"]), (3, "shiny"))
+        self.assertEqual(route.points, (RoutePoint(self.site),))
+
+    def test_renamed_task_inherits_old_selection_once_and_respects_new_selection(self):
+        old = self.root / "ShinyRouteTask.json"
+        old.write_text(json.dumps({"刷闪路线": self.route.directory.name}), encoding="utf-8")
+        original = old.read_bytes()
+        with patch.object(Config, "config_folder", str(self.root)):
+            task = RunRouteTask(Mock(), Mock())
+            task.load_config()
+            self.assertEqual(task.config["路线"], self.route.directory.name)
+            task.config["路线"] = ""
+            task.load_config()
+            self.assertEqual(task.config["路线"], "")
+            self.assertEqual(old.read_bytes(), original)
+            target = self.root / "RunRouteTask.json"
+            target.write_bytes(original)
+            migrate_config_file_keys("RunRouteTask", task.config_key_migrations)
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["路线"], self.route.directory.name)
+
+    def test_one_off_scheduler_owns_the_whole_run_and_does_not_replace_the_registered_type(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        route = self.store.save_segment(route, 1, self.segment[::-1])
+        task = RunRouteTask(Mock(), Mock())
+        task.info_set = Mock()
+        task.teleport_to = Mock()
+        task.replay_segment = Mock()
+        task.rejoin_segment = Mock()
+        task.loop = Mock(side_effect=AssertionError("Custom scheduler must own the loop"))
+        instances = []
+
+        class CustomScheduler(BaseScheduler):
+            def run(self):
+                instances.append(self)
+                self.go_to_point(1, rejoin=True)
+                self.go_to_start()
+                self.go_to_point(0)
+
+        for _ in range(2):
+            task.run_route(route, scheduler=CustomScheduler)
+            self.assertIsNone(task.scheduler)
+        self.assertIsNot(instances[0], instances[1])
+        self.assertEqual(task.teleport_to.call_count, 2)
+        self.assertEqual(task.rejoin_segment.call_args_list, [call(route, 1, self.segment[::-1])] * 2)
+        self.assertEqual(task.replay_segment.call_args_list, [call(route, 0, self.segment)] * 2)
+        with task.watching("shiny", route) as scheduler:
+            self.assertIsInstance(scheduler, ShinyScheduler)
+        with self.assertRaises(ValueError):
+            task.run_route(route, scheduler=lambda *_: instances[0])
+        with self.assertRaises(TypeError):
+            task.run_route(route, scheduler=lambda *_: object())
+
+    def test_registry_replacement_controls_preview_frames_inputs_and_execution(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        task = RunRouteTask(Mock(), Mock())
+        task.events = events = []
+        route.meta_file.write_text("""from src.route import BaseScheduler
+
+class Observer(BaseScheduler):
+    def on_frame(self, frame):
+        self.task.events.append(("frame", frame))
+
+    def before_input(self):
+        self.task.events.append("input")
+
+    def run(self):
+        self.task.events.append("custom run")
+
+META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)}
+""", encoding="utf-8")
+        self.assertEqual(route_labels(route), {"shiny": "观察"})
+        def record(*_):
+            task.scheduler.on_frame("record")
+            return self.segment
+
+        with patch.object(task, "_record_motion", side_effect=record):
+            task.edit_segment(route, 0, RecordingControl(), Mock(), self.store)
+        task.replay_segment = Mock()
+        with patch("src.route.navigation.capture_manual_frame", return_value="preview"):
+            task.preview_segment(route, 0)
+        self.assertEqual(events, [("frame", "record"), ("frame", "preview")])
+        self.assertIsNone(task.scheduler)
+        with task.watching("shiny", route), patch("src.core.base_game_task.BaseGameTask.send_key"):
+            task.send_key("t")
+        task.run_route(route)
+        self.assertEqual(events, [("frame", "record"), ("frame", "preview"), "input", "custom run"])
+
+    def test_existing_route_switches_type_without_changing_its_points_or_options(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        route = self.store.save_segment(self.route, 0, self.segment, options={"actions": ["visit"]})
+        segment = route.directory / "0001.jsonl"
+        original = segment.read_bytes()
+        tab = self.manager()
+        tab.show()
+        app.processEvents()
+        self.assertFalse(tab.route_type.isVisible())
+        with route.meta_file.open("a", encoding="utf-8") as stream:
+            stream.write('\nMETA["walk"] = {"name": "Walk", "scheduler": DefaultScheduler}\n')
+        with patch.object(tab, "isActiveWindow", return_value=True):
+            tab.changeEvent(QEvent(QEvent.ActivationChange))
+        self.assertTrue(tab.route_type.isVisible())
+        tab.route_type.setCurrentIndex(tab.route_type.findData("walk"))
+        tab.route_type.activated.emit(tab.route_type.currentIndex())
+        changed = self.store.load(route.directory.name)
+        self.assertEqual(changed.type_id, "walk")
+        self.assertEqual(changed.points, route.points)
+        self.assertEqual(segment.read_bytes(), original)
+        self.assertEqual(self.store.set_type(changed, "shiny"), route)
+
+    def test_default_library_migrates_v2_before_direct_task_load_without_rewriting_files(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        key = route.directory.name
+        manifest = route.directory / "route.json"
+        manifest.write_text(json.dumps(dict(version=2, name="北线", area=route.area_id,
+                                            waypoint=route.waypoint_id, origin=route.origin)), encoding="utf-8")
+        original = {p.name: p.read_bytes() for p in route.directory.iterdir()}
+        route.meta_file.unlink()
+        legacy, new = self.root / "kibo_route", self.root / "route"
+        self.store.directory.rename(legacy)
+        with patch("src.route.store.ROUTE_DIR", new), patch("src.route.store.LEGACY_ROUTE_DIR", legacy):
+            store = RouteStore(new)
+            moved = store.load(key)
+            self.assertEqual(moved.type_id, "shiny")
+            self.assertEqual(moved.segment(0), self.segment)
+            self.assertEqual({p.name: p.read_bytes() for p in moved.directory.iterdir()}, original)
+            self.assertEqual(store.folders(), [key])
+            self.assertFalse((legacy / key).exists())
+
+    def test_migration_preserves_both_folders_on_collision_and_leaves_unrelated_files(self):
+        legacy, new = self.store.directory, self.root / "route"
+        key = self.route.directory.name
+        self.store.save_segment(self.route, 0, self.segment)
+        (legacy / "notes").write_text("keep")
+        shutil.copytree(legacy / key, new / key)
+        (new / key / "0001.jsonl").unlink()
+        with patch("src.route.store.ROUTE_DIR", new), patch("src.route.store.LEGACY_ROUTE_DIR", legacy):
+            store = RouteStore(new)
+            self.assertEqual(len(store.folders()), 2)
+            self.assertFalse(store.load(key).points)
+            copied, = set(store.folders()) - {key}
+            self.assertEqual(store.load(copied).segment(0), self.segment)
+            self.assertEqual((legacy / "notes").read_text(), "keep")
+
+    def test_navigation_only_type_runs_once_and_rejects_mismatched_tasks_before_movement(self):
+        route = self.store.create("walk", self.area, self.waypoint, self.start, type_id="walk")
+        route = self.store.save_segment(route, 0, self.segment)
+        walk = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        walk.teleport_to = Mock()
+        walk.replay_segment = Mock()
+        walk.info_set = Mock()
+        walk.loop = lambda **_: range(3)
+        walk.config = {"路线": route.directory.name}
+        with patch("src.tasks.onetime.run_route_task.route_store", self.store):
+            self.assertEqual(walk.route_choices(), {})
+            with self.assertRaises(RouteNavigationError):
+                walk.run()
+            walk.teleport_to.assert_not_called()
+            route.meta_file.write_text(TWO_TYPES, encoding="utf-8")
+            self.assertEqual(walk.route_choices(), {route.directory.name: "walk"})
+            with patch("src.route.shiny_scheduler.ShinyRouteCombat") as combat:
+                walk.run()
+                combat.assert_not_called()
+        walk.teleport_to.assert_called_once_with(route.area_id, route.waypoint_id)
+        walk.replay_segment.assert_called_once_with(route, 0, self.segment)
+        self.assertIsNone(walk.scheduler)
+        self.assertIsNone(walk.running_route_key)
+
+    def test_custom_actions_survive_rerecord_and_can_rejoin_repeat_and_stop_early(self):
+        route = self.store.create("walk", self.area, self.waypoint, self.start, type_id="walk",
+                                  options={"laps": 3})
+        route = self.store.save_segment(route, 0, self.segment, options={"actions": ["visit", "return"]})
+        route = self.store.save_segment(route, 1, self.segment[::-1])
+        self.store.save_segment(route, 0, self.segment)
+        route = self.store.load(route.directory.name)
+        route.meta_file.write_text("""from src.route import DefaultScheduler, PointResult
+
+class CustomScheduler(DefaultScheduler):
+    def on_point(self, index, lap):
+        self.task.events.append((lap, index, self.route.points[index].options.get("actions")))
+        if lap == 2:
+            return PointResult.STOP
+        return PointResult.REJOIN
+
+    def should_repeat(self, lap):
+        return lap < self.route.options["laps"]
+
+META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
+""", encoding="utf-8")
+        task = RunRouteTask(Mock(), Mock())
+        task.events = events = []
+        task.teleport_to = Mock()
+        task.replay_segment = Mock()
+        task.rejoin_segment = Mock()
+        task.info_set = Mock()
+        task.loop = lambda **_: range(4)
+        task.run_route(route)
+        self.assertEqual(events, [(1, 0, ["visit", "return"]), (1, 1, None), (2, 0, ["visit", "return"])])
+        self.assertEqual(task.teleport_to.call_count, 2)
+        task.rejoin_segment.assert_called_once_with(route, 1, self.segment[::-1])
 
     def test_legacy_route_uses_player_fixes_without_portrait_and_accepts_new_segments(self):
         manifest = self.route.directory / "route.json"
@@ -91,6 +396,7 @@ class TestRouteTransfer(unittest.TestCase):
         file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
         original = file.read_bytes()
         route = self.store.load(self.route.directory.name)
+        self.assertEqual(route.type_id, "shiny")
         self.assertEqual(route.start(0), first)
         self.assertEqual(route.start(1), self.site)
         self.assertEqual(route.segment(0)[-1], RoutePose(self.site, True, scene=b"abc", lift=1))
@@ -98,6 +404,11 @@ class TestRouteTransfer(unittest.TestCase):
         self.store.save_segment(route, 1, following)
         copied = self.store.load(route.directory.name)
         self.assertEqual(copied.segment(1), following)
+        self.assertEqual(file.read_bytes(), original)
+        self.store.set_type(copied, "walk")
+        converted = self.store.load(copied.directory.name)
+        self.assertEqual(converted.type_id, "walk")
+        self.assertEqual(converted.segment(0), copied.segment(0))
         self.assertEqual(file.read_bytes(), original)
 
     def test_gap_between_old_player_fixes_can_be_repaired_before_playback(self):
@@ -108,18 +419,20 @@ class TestRouteTransfer(unittest.TestCase):
                 [self.start, False, False, None, "", None]]
         (route.directory / "0002.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
         route = self.store.load(route.directory.name)
-        task = Mock(tr=str)
+        task = RunRouteTask(Mock(), Mock())
+        task.teleport_to = Mock()
         with self.assertRaisesRegex(ValueError, "segment 2"):
-            ShinyRouteTask.run_route(task, route)
+            task.run_route(route)
         task.teleport_to.assert_not_called()
         repaired = self.store.save_segment(route, 1, self.segment[::-1])
         self.assertEqual(repaired.segment(1)[0].xz, repaired.start(1))
 
     def test_task_menu_lists_only_recorded_routes_and_uses_route_combat(self):
-        task = ShinyRouteTask(Mock(), Mock())
-        self.assertIsInstance(task.combat, ShinyRouteCombat)
-        choices = task.config_type["刷闪路线"]["options_provider"]
-        with patch("src.tasks.onetime.shiny_route_task.route_store", self.store):
+        task = RunRouteTask(Mock(), Mock())
+        with task.watching("shiny", self.route) as scheduler:
+            self.assertIsInstance(scheduler.combat, ShinyRouteCombat)
+        choices = task.config_type["路线"]["options_provider"]
+        with patch("src.tasks.onetime.run_route_task.route_store", self.store):
             self.assertEqual(choices(), {})
             self.store.save_segment(self.route, 0, self.segment)
             self.assertEqual(choices(), {self.route.directory.name: self.route.name})
@@ -140,23 +453,24 @@ class TestRouteTransfer(unittest.TestCase):
         self.assertEqual(new.start(1), moved)
         self.assertEqual(self.store.load(new.directory.name).segment(0), updated)
         self.assertEqual(new.segment(1), next_segment)
-        with self.assertRaises(OSError), patch("src.data.kibo_routes.os.replace", side_effect=OSError):
+        with self.assertRaises(OSError), patch("src.route.store.os.replace", side_effect=OSError):
             self.store.save_segment(new, 0, self.segment)
         self.assertEqual(new.segment(0), updated)
 
     def recording(self, positions):
         control = RecordingControl()
         task = Mock(tr=str)
-        task._record_motion = ShinyRouteTask._record_motion.__get__(task)
-        task._manual_frame = ShinyRouteTask._manual_frame.__get__(task)
+        task.watching.return_value = nullcontext()
+        task._record_motion = BaseRouteTask._record_motion.__get__(task)
+        task._manual_frame = BaseRouteTask._manual_frame.__get__(task)
         task._riding.return_value = False
         task.active_time.return_value = 1
         task._recording_frame.return_value = "moving"
-        frames = self.enterContext(patch("src.tasks.kibo_routes.navigation.capture_manual_frame"))
+        frames = self.enterContext(patch("src.route.navigation.capture_manual_frame"))
         frames.side_effect = ["start", "save"]
-        locator = self.enterContext(patch("src.tasks.kibo_routes.navigation.MinimapLocator"))
+        locator = self.enterContext(patch("src.route.navigation.MinimapLocator"))
         locator.return_value.locate.side_effect = positions
-        self.enterContext(patch("src.tasks.kibo_routes.navigation.win32api.GetAsyncKeyState", return_value=0))
+        self.enterContext(patch("src.route.navigation.win32api.GetAsyncKeyState", return_value=0))
 
         def loop(**kwargs):
             yield None
@@ -173,7 +487,7 @@ class TestRouteTransfer(unittest.TestCase):
         end = round(start[0]+32.21, 2), start[1]
         task, control, frames = self.recording([start, (end[0]-0.12, end[1]), end])
         report = Mock()
-        saved = ShinyRouteTask.edit_segment(task, route, 1, control, report, self.store)
+        saved = BaseRouteTask.edit_segment(task, route, 1, control, report, self.store)
         self.assertEqual(report.call_args.args[0], "recording")
         self.assertEqual(frames.call_count, 2)
         self.assertEqual([c.args[0] for c in task._riding.call_args_list], ["start", "moving", "save"])
@@ -201,9 +515,9 @@ class TestRouteTransfer(unittest.TestCase):
                 yield None
 
         task.loop = loop
-        saved = ShinyRouteTask.edit_segment(task, self.route, 0, control, Mock(), self.store)
+        saved = BaseRouteTask.edit_segment(task, self.route, 0, control, Mock(), self.store)
         path = saved.segment(0)
-        self.assertEqual(saved.sites, (end,))
+        self.assertEqual(saved.points, (RoutePoint(end),))
         self.assertTrue(path[1].flying)
         self.assertEqual(path[1].scene, encode_scene(scene_image(frame)))
         self.assertEqual(path[-1], RoutePose(end, False))
@@ -212,7 +526,7 @@ class TestRouteTransfer(unittest.TestCase):
         task, control, _ = self.recording([self.site])
         report = Mock()
         with self.assertRaises(RouteNavigationError):
-            ShinyRouteTask.edit_segment(task, self.route, 0, control, report, self.store)
+            BaseRouteTask.edit_segment(task, self.route, 0, control, report, self.store)
         report.assert_not_called()
         task._recording_frame.assert_not_called()
         self.assertFalse((self.route.directory / "0001.jsonl").exists())
@@ -222,7 +536,7 @@ class TestRouteTransfer(unittest.TestCase):
         task, control, frames = self.recording([self.start, self.site])
         frames.side_effect = ["start", ManualCaptureError("focus lost")]
         with self.assertRaises(ManualCaptureError):
-            ShinyRouteTask.edit_segment(task, route, 0, control, Mock(), self.store)
+            BaseRouteTask.edit_segment(task, route, 0, control, Mock(), self.store)
         self.assertEqual(route.segment(0), self.segment)
 
     def test_saving_in_place_keeps_recording_until_the_player_moves(self):
@@ -240,49 +554,122 @@ class TestRouteTransfer(unittest.TestCase):
             yield None
 
         task.loop = loop
-        saved = ShinyRouteTask.edit_segment(task, self.route, 0, control, Mock(), self.store)
-        self.assertEqual(saved.sites, (end,))
+        saved = BaseRouteTask.edit_segment(task, self.route, 0, control, Mock(), self.store)
+        self.assertEqual(saved.points, (RoutePoint(end),))
 
     def test_manager_lists_transferred_segments_and_recording_controls(self):
         self.store.save_segment(self.route, 0, self.segment)
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
-        tab = KiboRouteTab(self.store)
+        tab = self.manager()
         tab.show()
         app.processEvents()
         self.assertEqual(tab.segments.count(), 1)
+        self.assertIn("路径点 1", tab.segments.item(0).text())
+        self.assertEqual(tab.run_button.text(), "运行路线")
+        self.assertLess(tab.run_button.y(), tab.delete.y())
         self.assertTrue(tab.preview.isEnabled())
         self.assertTrue(tab.delete.isEnabled())
         task = Mock()
         with patch.object(tab, "_launch", side_effect=lambda action, _: action(task, RecordingControl())):
             tab.preview.click()
-        task.preview_segment.assert_called_once_with(tab.route, 0)
+        self.assertEqual(task.preview_segment.call_args.args, (tab.route, 0))
+        self.assertIsInstance(task.preview_segment.call_args.kwargs["control"], RecordingControl)
         tab.control = RecordingControl()
         with patch.object(tab, "_launch", side_effect=lambda action, _: action(task, tab.control)):
             tab.append.click()
         self.assertEqual(task.edit_segment.call_args.args[:3], (tab.route, 1, tab.control))
         tab._progress("recording", "")
         self.assertFalse(tab.preview.isEnabled())
+        self.assertFalse(tab.run_button.isEnabled())
         tab.save.click()
         self.assertTrue(tab.control.save.is_set())
         tab.close()
 
-    def test_new_route_dialog_needs_only_a_name_and_finds_actual_node(self):
+    def test_manager_starts_selected_type_as_normal_task_and_can_stop_pending_run(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
-        tab = KiboRouteTab(self.store)
+        tab = self.manager()
+        walk = tab.route_task
+        route = self.store.create("walk", self.area, self.waypoint, self.start, type_id="walk")
+        route.meta_file.write_text(TWO_TYPES, encoding="utf-8")
+        tab._refresh(route.directory.name)
+        self.assertFalse(tab.run_button.isEnabled())
+        self.store.save_segment(route, 0, self.segment)
         tab.show()
         app.processEvents()
-        task = Mock()
-        task.watching = ShinyRouteTask.watching.__get__(task)
-        task.create_route = ShinyRouteTask.create_route.__get__(task)
+        with (patch("src.gui.route_tab.start_task") as start, patch("src.gui.route_tab.stop_task") as stop,
+              patch("src.gui.route_tab.start_pending", return_value=False) as pending):
+            tab.executor.current_task = object()  # An unrelated trigger check yields to the scheduler.
+            tab.run_button.click()
+            start.assert_called_once_with(walk, tab)
+            self.assertEqual(walk.config["路线"], route.directory.name)
+            self.assertEqual(tab.executor.onetime_tasks, [walk])
+            pending.return_value = True
+            tab._buttons()
+            self.assertFalse(tab.delete.isEnabled())
+            self.assertEqual(tab.run_button.text(), "停止路线")
+            tab.run_button.click()
+            stop.assert_called_once_with(walk)
+
+    def test_stop_tracks_running_route_when_next_task_selection_changes(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        tab = self.manager()
+        task = tab.executor.onetime_tasks[0]
+        route = self.store.save_segment(self.route, 0, self.segment)
+        other = self.store.create("南线", self.area, self.waypoint, self.start, type_id="shiny")
+        self.store.save_segment(other, 0, self.segment)
+        tab._refresh(route.directory.name)
+        tab.executor.current_task = task
+        task.config["路线"] = route.directory.name
+
+        def during_run(*_):
+            task.config["路线"] = other.directory.name
+            tab.routes.setCurrentIndex(tab.routes.findData(other.directory.name))
+            self.assertFalse(tab.run_button.isEnabled())
+            tab.routes.setCurrentIndex(tab.routes.findData(route.directory.name))
+            self.assertEqual(tab.run_button.text(), "停止路线")
+            with patch("src.gui.route_tab.stop_task") as stop:
+                tab.run_button.click()
+                stop.assert_called_once_with(task)
+            raise TaskDisabledException()
+
+        task.teleport_to = during_run
+        task.loop = lambda **_: range(1)
+        with self.assertRaises(TaskDisabledException):
+            task.run_route(route)
+        self.assertIsNone(task.running_route_key)
+
+    def test_unknown_type_remains_visible_without_running_shiny_actions(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        tab = self.manager()
+        route = self.store.create("future", self.area, self.waypoint, self.start, type_id="future")
+        self.store.save_segment(route, 0, self.segment)
+        tab._refresh(route.directory.name)
+        self.assertIn("future", tab.origin.text())
+        self.assertFalse(tab.run_button.isEnabled())
+        self.assertFalse(tab.preview.isEnabled())
+        self.assertFalse(tab.append.isEnabled())
+        self.assertTrue(tab.delete.isEnabled())
+
+    def test_new_route_dialog_selects_type_and_finds_actual_node(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        tab = self.manager()
+        tab.show()
+        app.processEvents()
+        dialog = _NewRouteDialog(tab)
+        self.assertEqual(dialog.route_type.count(), 1)
+        self.assertEqual(dialog.route_type.currentText(), "刷闪")
+        dialog.setParent(None)
+        dialog.deleteLater()
+        task = tab.route_task
         frame = np.zeros((1080, 1920, 3), np.uint8)
         frame[35:211, 56:233] = cv2.imread(str(FIXTURES / "map/nightfall_spawn_minimap.png"))
-        task._manual_frame.side_effect = [frame, frame.copy()]
+        task._manual_frame = Mock(side_effect=[frame, frame.copy()])
+        task.get_player_position = Mock()
         def submit(work, **_):
             job = SimpleNamespace(future=Future())
             job.future.set_result(work())
             return job
-        tab.executor = SimpleNamespace(device_manager=SimpleNamespace(capture_method=object()),
-                                      current_task=None, current_job=None, exclusive_owner=None, submit=submit)
+        tab.executor.submit = submit
         states = []
 
         def fill_dialog():
@@ -292,27 +679,28 @@ class TestRouteTransfer(unittest.TestCase):
             dialog.name_edit.setText(" 南线 ")
             dialog.ok_button.click()
 
-        with patch.object(tab, "get_task", return_value=task):
-            QTimer.singleShot(0, fill_dialog)
-            tab.new.click()
-            app.processEvents()
+        QTimer.singleShot(0, fill_dialog)
+        tab.new.click()
+        app.processEvents()
         self.assertEqual(states, [False])
         self.assertEqual(task._manual_frame.call_count, 2)
         task.get_player_position.assert_not_called()
         self.assertEqual((tab.route.name, tab.route.waypoint_id), ("南线", 1001005))
+        self.assertEqual(tab.route.type_id, "shiny")
+        self.assertEqual(route_labels(tab.route), {"shiny": "刷闪"})
         self.assertEqual(tab.phase, "idle")
         tab.close()
 
     def test_delete_requires_confirmation_and_only_recycles_selected_route(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
-        other = self.store.create("南线", self.area, self.waypoint, self.start)
-        tab = KiboRouteTab(self.store)
+        other = self.store.create("南线", self.area, self.waypoint, self.start, type_id="shiny")
+        tab = self.manager()
         tab.show()
         app.processEvents()
         key = self.route.directory.name
         tab.routes.setCurrentIndex(tab.routes.findData(key))
-        task = SimpleNamespace(config={"刷闪路线": key})
-        tab.executor = SimpleNamespace(current_task=None)
+        task = tab.executor.onetime_tasks[0]
+        task.config = {"路线": key}
 
         def press(confirm):
             dialog = next(d for d in tab.findChildren(Dialog) if d.isVisible())
@@ -322,54 +710,57 @@ class TestRouteTransfer(unittest.TestCase):
             Path(path).rename(self.root / "recycled")
             return True
 
-        with (patch.object(tab, "get_task", return_value=task),
-              patch("src.data.kibo_routes.QFile", side_effect=lambda p: SimpleNamespace(
-                  moveToTrash=lambda: recycle(p))) as move):
+        with patch("src.route.store.QFile", side_effect=lambda p: SimpleNamespace(
+                moveToTrash=lambda: recycle(p))) as move:
             QTimer.singleShot(0, lambda: press(False))
             tab.delete.click()
             move.assert_not_called()
-            self.assertEqual(task.config["刷闪路线"], key)
+            self.assertEqual(task.config["路线"], key)
             QTimer.singleShot(0, lambda: press(True))
             tab.delete.click()
             move.assert_called_once_with(str(self.route.directory.resolve()))
         self.assertEqual(self.store.folders(), [other.directory.name])
         self.assertEqual(tab.route.name, "南线")
-        self.assertEqual(task.config["刷闪路线"], "")
+        self.assertEqual(task.config["路线"], "")
         tab.close()
 
     def test_delete_rejects_paths_outside_route_library(self):
-        with patch("src.data.kibo_routes.QFile.moveToTrash") as move:
+        with patch("src.route.store.QFile.moveToTrash") as move:
             for key in ("..", "../source", str(self.root)):
                 with self.assertRaises(ValueError):
                     self.store.delete(key)
             move.assert_not_called()
 
     def test_unreadable_minimap_falls_back_to_actual_map_position(self):
-        task = Mock(_control=None)
+        task = RunRouteTask(Mock(), Mock())
+        task._manual_frame = Mock()
+        task.get_player_position = Mock()
         task._manual_frame.return_value = np.zeros((540, 960, 3), np.uint8)
         task.get_player_position.return_value = SimpleNamespace(area_id=self.area.id, x=self.start[0], z=self.start[1])
-        route = ShinyRouteTask.create_route(task, "南线", self.store)
+        route = task.create_route("南线", "shiny", self.store)
         self.assertEqual(route.waypoint_id, self.waypoint.id)
         task.get_player_position.assert_called_once()
 
     def test_single_minimap_fix_cannot_create_route_away_from_a_teleport(self):
-        task = Mock(_control=None)
+        task = RunRouteTask(Mock(), Mock())
+        task._manual_frame = Mock()
+        task.get_player_position = Mock()
         scene = np.zeros((1080, 1920, 3), np.uint8)
         scene[35:211, 56:233] = cv2.imread(str(FIXTURES / "map/nightfall_spawn_minimap.png"))
         task._manual_frame.side_effect = [scene, np.zeros_like(scene)]
         task.get_player_position.return_value = SimpleNamespace(area_id=self.area.id, x=1200, z=900)
         store = Mock()
         with self.assertRaises(RouteNavigationError):
-            ShinyRouteTask.create_route(task, "南线", store)
+            task.create_route("南线", "shiny", store)
         store.create.assert_not_called()
 
     def test_foreground_debug_job_restores_overlay_after_failure(self):
-        task = Mock()
+        task = RunRouteTask(Mock(), Mock())
         task.executor.method = Mock(spec=ForegroundBitBltCaptureMethod)
         overlay = Mock()
         app = SimpleNamespace(overlay_window=overlay, ok_config={"use_overlay": True})
-        with (patch("src.tasks.onetime.shiny_route_task.og", SimpleNamespace(app=app)),
-              self.assertRaises(TaskDisabledException), ShinyRouteTask.watching(task)):
+        with (patch("src.route.task.og", SimpleNamespace(app=app)),
+              self.assertRaises(TaskDisabledException), task.watching("shiny")):
             overlay.set_boxes_enabled.assert_called_once_with(False)
             raise TaskDisabledException()
         self.assertTrue(app.ok_config["use_overlay"])
@@ -388,7 +779,7 @@ class TestMovementObservations(unittest.TestCase):
 
     def test_takeoff_aligns_camera_even_if_body_already_faces_departure(self):
         task, keys = Mock(), Mock()
-        task._face_departure = ShinyRouteTask._face_departure.__get__(task)
+        task._face_departure = BaseRouteTask._face_departure.__get__(task)
         task.loop.side_effect = [range(4), [4]]
         locator = Mock()
         locator.locate.return_value = (0, 0)
@@ -398,8 +789,8 @@ class TestMovementObservations(unittest.TestCase):
         def heading(frame, *, camera=False):
             return (0, 36, 72, 90)[frame] if camera else 90
 
-        with patch("src.tasks.kibo_routes.navigation.minimap_heading", side_effect=heading):
-            ShinyRouteTask._face_takeoff(task, locator, poses, keys)
+        with patch("src.route.navigation.minimap_heading", side_effect=heading):
+            BaseRouteTask._face_takeoff(task, locator, poses, keys)
         self.assertGreater(task._route_turn.call_count, 0)
         self.assertTrue(all(dx > 0 and dy == 0 for (dx, dy), _ in task._route_turn.call_args_list))
         self.assertNotIn(call("w"), keys.set.call_args_list)
@@ -461,9 +852,9 @@ class TestMovementObservations(unittest.TestCase):
         locator.locate.side_effect = lambda f, **_: f
         locator.area.projection.rotation_deg = 0
         with RouteKeys(device, lambda: True) as keys, patch(
-            "src.tasks.kibo_routes.navigation.minimap_heading", return_value=0,
+            "src.route.navigation.minimap_heading", return_value=0,
         ):
-            ShinyRouteTask._follow_line(task, locator, poses, keys)
+            BaseRouteTask._follow_line(task, locator, poses, keys)
             self.assertEqual(keys.held, {"w"})
         device.send_key_down.assert_called_once_with("w", activate=False)
         device.send_key_up.assert_called_once_with("w")
@@ -477,8 +868,8 @@ class TestMovementObservations(unittest.TestCase):
         locator = Mock(position=(0, 0))
         locator.area.projection.rotation_deg = 0
         locator.locate.side_effect = lambda frame, **_: frame
-        with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
-            self.assertTrue(ShinyRouteTask._follow_line(task, locator, poses, keys, flight,
+        with patch("src.route.navigation.minimap_heading", return_value=0):
+            self.assertTrue(BaseRouteTask._follow_line(task, locator, poses, keys, flight,
                                                         dismount_at=(0, 31)))
         commands = keys.set.call_args_list
         stalled = commands[5:36]
@@ -498,8 +889,8 @@ class TestMovementObservations(unittest.TestCase):
                 locator = Mock(position=(0, 0))
                 locator.area.projection.rotation_deg = 0
                 locator.locate.side_effect = lambda frame, **_: frame
-                with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
-                    ShinyRouteTask._follow_line(task, locator, poses, keys, flight)
+                with patch("src.route.navigation.minimap_heading", return_value=0):
+                    BaseRouteTask._follow_line(task, locator, poses, keys, flight)
                 groups = [key for key, _ in groupby(keys.set.call_args_list)]
                 start = groups.index(call("s", "space"))
                 self.assertEqual(groups[start + 1], call("space"))
@@ -517,8 +908,8 @@ class TestMovementObservations(unittest.TestCase):
             task.loop.return_value = range(20)
             task.active_time.side_effect = iter(np.arange(0, 5, 0.1))
             flight.in_motion.return_value = 0, 0
-            with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
-                result = ShinyRouteTask._follow_line(task, locator, poses, keys, flight,
+            with patch("src.route.navigation.minimap_heading", return_value=0):
+                result = BaseRouteTask._follow_line(task, locator, poses, keys, flight,
                                                      dismount_at=release)
             self.assertIs(result, expected)
 
@@ -530,9 +921,9 @@ class TestMovementObservations(unittest.TestCase):
         locator = Mock()
         locator.locate.return_value = pose.xz
         flight = FlightControl()
-        ShinyRouteTask._settle_flight(task, locator, pose, keys, flight)
+        BaseRouteTask._settle_flight(task, locator, pose, keys, flight)
         task.active_time.side_effect = [0., 0.1, 0.35, 0.7]
-        ShinyRouteTask._landed(task, locator)
+        BaseRouteTask._landed(task, locator)
 
     def test_short_hover_correction_waits_for_drift_to_stop(self):
         task, locator, keys = Mock(), Mock(), Mock()
@@ -542,7 +933,7 @@ class TestMovementObservations(unittest.TestCase):
         task.loop.return_value = range(3)
         flight = Mock()
         flight.scenery.return_value.rotation_and_parallax.return_value = np.zeros(2), 0
-        ShinyRouteTask._settle_flight(task, locator, pose, keys, flight)
+        BaseRouteTask._settle_flight(task, locator, pose, keys, flight)
         task._pulse.assert_called_once_with(("w",), 0.2)
         self.assertEqual(task._resting_position.call_count, 2)
         task._follow_line.assert_not_called()
@@ -557,7 +948,7 @@ class TestMovementObservations(unittest.TestCase):
         match.rotation_and_parallax.return_value = np.zeros(2), 10
         match.vertical_steps.return_value = None
         with self.assertRaises(RouteNavigationError):
-            ShinyRouteTask._settle_flight(task, locator, pose, keys, flight)
+            BaseRouteTask._settle_flight(task, locator, pose, keys, flight)
         self.assertIn(call("space"), keys.set.call_args_list)
         self.assertEqual(keys.set.call_args_list[-6:], [call()] * 6)
 
@@ -570,8 +961,8 @@ class TestMovementObservations(unittest.TestCase):
         task.loop.return_value = [(0, z) for z in range(8, -1, -1)]
         task.active_time.side_effect = iter(np.arange(0, 5, 0.1))
         flight.in_motion.return_value = 0, 0
-        with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
-            ShinyRouteTask._follow_line(task, locator, poses, keys, flight)
+        with patch("src.route.navigation.minimap_heading", return_value=0):
+            BaseRouteTask._follow_line(task, locator, poses, keys, flight)
         commands = keys.set.call_args_list
         first_release = commands.index(call())
         self.assertGreater(first_release, 0)
@@ -587,8 +978,8 @@ class TestMovementObservations(unittest.TestCase):
         task.loop.return_value = [(0, z) for z in (*range(31), *([30] * 15))]
         task.active_time.side_effect = iter(np.arange(0, 8, 0.1))
         flight.in_motion.return_value = 0, 0
-        with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
-            ShinyRouteTask._follow_line(task, locator, poses, keys, flight, stop_at_end=True)
+        with patch("src.route.navigation.minimap_heading", return_value=0):
+            BaseRouteTask._follow_line(task, locator, poses, keys, flight, stop_at_end=True)
         self.assertIn(call("w"), keys.set.call_args_list)
         self.assertIn(call(), keys.set.call_args_list)
         pulses = [len(list(group)) for command, group in groupby(keys.set.call_args_list) if command == call("s")]
@@ -606,8 +997,8 @@ class TestMovementObservations(unittest.TestCase):
                                   (0, 10), (3, 10), (6, 10), (9, 10)]
         task.active_time.side_effect = iter(np.arange(0, 5, 0.16))
         flight.in_motion.return_value = 1, 0
-        with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
-            ShinyRouteTask._follow_line(task, locator, poses, keys, flight)
+        with patch("src.route.navigation.minimap_heading", return_value=0):
+            BaseRouteTask._follow_line(task, locator, poses, keys, flight)
         self.assertIn(call("s"), keys.set.call_args_list)
         self.assertNotIn(call("s", "space"), keys.set.call_args_list)
         task._face_departure.assert_called_once()
@@ -625,7 +1016,7 @@ class TestMovementObservations(unittest.TestCase):
         # An old route can still show a vertical displacement without a lift key.
         a = RoutePose((1, 2), True, scene=b"first")
         b = RoutePose((1.05, 2), True, scene=b"last")
-        with patch("src.tasks.kibo_routes.navigation.Scenery.decode") as decode:
+        with patch("src.route.navigation.Scenery.decode") as decode:
             match = decode.return_value.match.return_value
             match.rotation_and_parallax.side_effect = [((10, 25), 0.4), ((1, 2), 3.1)]
             self.assertEqual(list(_flight_hovers([a, b])), [])
@@ -634,7 +1025,7 @@ class TestMovementObservations(unittest.TestCase):
     def test_navigation_failure_distinguishes_lost_fixes_from_a_stalled_leg(self):
         poses = [RoutePose(p, False) for p in ((0, 0), (0, 12))]
         for fix, reason in ((None, "小地图定位中断"), ((0, 0), "连续 6 秒")):
-            with self.subTest(fix=fix), patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=0):
+            with self.subTest(fix=fix), patch("src.route.navigation.minimap_heading", return_value=0):
                 task, keys, locator = Mock(), Mock(), Mock(position=(0, 0))
                 task.tr = str
                 task.loop.return_value = range(10)
@@ -642,7 +1033,7 @@ class TestMovementObservations(unittest.TestCase):
                 locator.locate.return_value = fix
                 locator.area.projection.rotation_deg = 0
                 with self.assertRaisesRegex(RouteNavigationError, reason) as stopped:
-                    ShinyRouteTask._follow_line(task, locator, poses, keys)
+                    BaseRouteTask._follow_line(task, locator, poses, keys)
                 self.assertEqual(keys.set.call_args, call())
                 if fix is not None:
                     self.assertIsInstance(stopped.exception, RoutePathBlocked)
@@ -668,10 +1059,9 @@ class TestMovementObservations(unittest.TestCase):
                         return still_locked
                     return True
 
-                with patch("src.tasks.kibo_routes.navigation.minimap_heading", return_value=90.), patch(
-                    "src.tasks.kibo_routes.navigation.has_kibo_target_lock", side_effect=lock_visible,
-                ):
-                    ShinyRouteTask._follow_line(task, locator, poses, keys)
+                task.has_target_lock.side_effect = lock_visible
+                with patch("src.route.navigation.minimap_heading", return_value=90.):
+                    BaseRouteTask._follow_line(task, locator, poses, keys)
                 task.next_frame.assert_called()
                 if still_locked:
                     task.middle_click.assert_called_once()
@@ -702,7 +1092,7 @@ class TestMovementObservations(unittest.TestCase):
         foreground.set()
         device = Mock()
         device.send_key_up.side_effect = lambda _: released.set()
-        with self.assertRaises(SpecialKiboFound), RouteKeys(device, foreground.is_set) as keys:
+        with self.assertRaises(RoutePause), RouteKeys(device, foreground.is_set) as keys:
             keys.set("w", "space")
             keys.set("w")
             released.clear()
@@ -710,7 +1100,7 @@ class TestMovementObservations(unittest.TestCase):
             self.assertTrue(released.wait(1))
             foreground.set()
             keys.set("w")
-            raise SpecialKiboFound()
+            raise RoutePause("found", None)
         self.assertEqual([c.args[0] for c in device.send_key_up.call_args_list], ["space", "w", "w"])
 
     def test_minimap_fixes_world_position_across_resolutions_and_rejects_hidden_map(self):
@@ -736,7 +1126,7 @@ class TestMovementObservations(unittest.TestCase):
     def test_hovering_drops_animated_scenery_and_keeps_pitched_forward_climb(self):
         recorder = RouteRecorder()
         frame = np.zeros((270, 480), np.uint8)
-        with patch("src.tasks.kibo_routes.navigation.Scenery") as scenery:
+        with patch("src.route.navigation.Scenery") as scenery:
             scenery.return_value.match.return_value.rotation_and_parallax.return_value = ((0, 1), 3)
             for _ in range(12):
                 recorder.observe((0, 0), True, False, frame)
@@ -759,11 +1149,11 @@ class TestHuntSequence(unittest.TestCase):
     def test_dismount_does_not_remount_when_altitude_hints_linger(self):
         task = Mock(lang=LangAccessor())
         task.loop.return_value = [object(), object()]
-        task._riding.side_effect = lambda frame: ShinyRouteTask._riding(task, frame)
+        task._riding.side_effect = lambda frame: BaseRouteTask._riding(task, frame)
         task.active_time.return_value = 10
         task.ocr.side_effect = [[SimpleNamespace(name=word) for word in ("提升高度", "降低高度", action)]
                                 for action in ("退出骑乘", "骑乘")]
-        self.assertTrue(ShinyRouteTask._set_mounted(task, False))
+        self.assertTrue(BaseRouteTask._set_mounted(task, False))
         task.send_key.assert_called_once()
 
     def test_preview_corrects_drift_to_the_last_player_fix(self):
@@ -772,8 +1162,9 @@ class TestHuntSequence(unittest.TestCase):
         route.segment.return_value = (a, b)
         route.start.return_value = task._position_at.return_value.position = a.xz
         task._resting_position.side_effect = [(12, 7), b.xz]
-        task.replay_segment.side_effect = lambda *args: ShinyRouteTask.replay_segment(task, *args)
-        ShinyRouteTask.preview_segment(task, route, 2)
+        task.watching.return_value = nullcontext()
+        task.replay_segment.side_effect = lambda *args: BaseRouteTask.replay_segment(task, *args)
+        BaseRouteTask.preview_segment(task, route, 2)
         task._manual_frame.assert_called_once()
         task._position_at.assert_called_once_with(route, a.xz)
         recorded, correction = task._follow_line.call_args_list
@@ -784,21 +1175,28 @@ class TestHuntSequence(unittest.TestCase):
     def test_preview_rejects_a_wrong_origin_before_moving(self):
         route, task = Mock(), Mock()
         task._position_at.side_effect = RouteNavigationError("wrong origin")
-        task.replay_segment.side_effect = lambda *args: ShinyRouteTask.replay_segment(task, *args)
+        task.watching.return_value = nullcontext()
+        task.replay_segment.side_effect = lambda *args: BaseRouteTask.replay_segment(task, *args)
         with self.assertRaisesRegex(RouteNavigationError, "wrong origin"):
-            ShinyRouteTask.preview_segment(task, route, 0)
+            BaseRouteTask.preview_segment(task, route, 0)
         task._set_mounted.assert_not_called()
         task._follow_line.assert_not_called()
+
+    @staticmethod
+    def run_hunt(task, route):
+        scheduler = ShinyScheduler(task, route)
+        scheduler._clear_site = task._clear_site
+        scheduler.execute()
 
     def test_complete_laps_return_to_fixed_node_in_order(self):
         task, route = Mock(), Mock()
         task.loop = lambda **_: range(2)
         task.tr = str
-        route.area_id, route.waypoint_id, route.sites = 100000, 1000003, [(1, 0), (2, 0)]
-        first, second = ((RoutePose(site, False),) for site in route.sites)
+        route.area_id, route.waypoint_id, route.points = 100000, 1000003, [(1, 0), (2, 0)]
+        first, second = ((RoutePose(site, False),) for site in route.points)
         task._clear_site.return_value = False
         route.segment.side_effect = [first, second]
-        ShinyRouteTask.run_route(task, route)
+        self.run_hunt(task, route)
         events = [c for c in task.mock_calls if c[0] in ("teleport_to", "replay_segment", "_clear_site")]
         self.assertEqual(events, [call.teleport_to(100000, 1000003), call.replay_segment(route, 0, first),
                                   call._clear_site(), call.replay_segment(route, 1, second),
@@ -807,20 +1205,21 @@ class TestHuntSequence(unittest.TestCase):
 
     def test_failed_teleport_fix_requires_matching_minimap_before_departure(self):
         task, route = Mock(), Mock()
-        route.sites = [(10, 20)]
+        route.points = [(10, 20)]
         task.loop.return_value = range(1)
         task.tr = str
         task.teleport_to.side_effect = MapLocalizationError("arrow covered")
         task._position_at.side_effect = RouteNavigationError("wrong origin")
-        task.replay_segment.side_effect = lambda *args: ShinyRouteTask.replay_segment(task, *args)
+        task.watching.return_value = nullcontext()
+        task.replay_segment.side_effect = lambda *args: BaseRouteTask.replay_segment(task, *args)
         with self.assertRaisesRegex(RouteNavigationError, "wrong origin"):
-            ShinyRouteTask.run_route(task, route)
+            self.run_hunt(task, route)
         task._return_map_hud.assert_called_once()
         task._set_mounted.assert_not_called()
         task._clear_site.assert_not_called()
 
     def test_blocked_segment_restarts_once_until_a_lap_finishes(self):
-        task, route = Mock(tr=str), Mock(sites=[(4, 8), (9, 12)])
+        task, route = Mock(tr=str), Mock(points=[(4, 8), (9, 12)])
         first, second = object(), object()
         route.segment.side_effect = (first, second)
         task.loop.return_value = range(4)
@@ -828,29 +1227,29 @@ class TestHuntSequence(unittest.TestCase):
         blocked = RoutePathBlocked("ledge")
         task.replay_segment.side_effect = [None, blocked, None, None, blocked, blocked]
         with self.assertRaises(RoutePathBlocked):
-            ShinyRouteTask.run_route(task, route)
+            self.run_hunt(task, route)
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1, 0, 1, 0, 0])
         self.assertEqual(task.teleport_to.call_count, 4)
         self.assertEqual(task._clear_site.call_count, 3)
 
     def test_obstacles_on_different_segments_each_get_one_recovery(self):
-        task, route = Mock(tr=str), Mock(sites=[(1, 2), (3, 4)])
+        task, route = Mock(tr=str), Mock(points=[(1, 2), (3, 4)])
         task.loop.return_value = range(3)
         task._clear_site.return_value = False
         blocked = RoutePathBlocked("obstacle")
         task.replay_segment.side_effect = [blocked, None, blocked, None, None]
-        ShinyRouteTask.run_route(task, route)
+        self.run_hunt(task, route)
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 0, 1, 0, 1])
         self.assertEqual(task.teleport_to.call_count, 3)
         self.assertEqual(task._clear_site.call_count, 3)
 
     def test_blocked_route_with_lost_focus_does_not_start_a_new_lap(self):
-        task, route = Mock(tr=str), Mock(sites=[(4, 8)])
+        task, route = Mock(tr=str), Mock(points=[(4, 8)])
         task.loop.return_value = range(2)
         task._can_drive.return_value = False
         task.replay_segment.side_effect = RoutePathBlocked("ledge")
         with self.assertRaises(RoutePathBlocked):
-            ShinyRouteTask.run_route(task, route)
+            self.run_hunt(task, route)
         task.teleport_to.assert_called_once()
         task._clear_site.assert_not_called()
 
@@ -862,24 +1261,24 @@ class TestHuntSequence(unittest.TestCase):
         ground = RoutePose((0., 0.), False)
         air = RoutePose((1., 0.), True)
         segment = (ground, air, RoutePose((25., 3.), False))
-        with patch("src.tasks.onetime.shiny_route_task.MinimapLocator") as make_locator:
+        with patch("src.route.navigation.MinimapLocator") as make_locator:
             locator = make_locator.return_value
             locator.locate.return_value = here
-            ShinyRouteTask._replay_after_combat(task, route, 1, segment)
+            BaseRouteTask.rejoin_segment(task, route, 1, segment)
             joined = task.replay_segment.call_args.args[2]
             self.assertEqual(joined, (RoutePose(here, False), RoutePose(here, True), *segment[1:]))
             self.assertEqual(segment[0], ground)
-            task.replay_segment.assert_called_with(route, 1, joined, locator=locator, take_off=task._take_off_beyond_site)
+            task.replay_segment.assert_called_with(route, 1, joined, locator=locator, take_off=task._take_off_beyond_point)
             task._join_ground_path.assert_not_called()
             ledge = (RoutePose((-2.5, 0.), False), ground, *segment[1:])
-            ShinyRouteTask._replay_after_combat(task, route, 1, ledge)
-            task.replay_segment.assert_called_with(route, 1, joined, locator=locator, take_off=task._take_off_beyond_site)
+            BaseRouteTask.rejoin_segment(task, route, 1, ledge)
+            task.replay_segment.assert_called_with(route, 1, joined, locator=locator, take_off=task._take_off_beyond_point)
             locator.locate.return_value = (4., 4.)
-            ShinyRouteTask._replay_after_combat(task, route, 1, ledge)
-            self.assertEqual(task.replay_segment.call_args.kwargs["take_off"], task._take_off_near_site)
+            BaseRouteTask.rejoin_segment(task, route, 1, ledge)
+            self.assertEqual(task.replay_segment.call_args.kwargs["take_off"], task._take_off_near_point)
             for first in (RoutePose((0., 0.), False, jump=True), RoutePose((-4., 0.), False)):
                 approach = (first, *segment[1:])
-                ShinyRouteTask._replay_after_combat(task, route, 1, approach)
+                BaseRouteTask.rejoin_segment(task, route, 1, approach)
                 task.replay_segment.assert_called_with(route, 1, approach, locator=locator, take_off=None)
         self.assertEqual(task._join_ground_path.call_count, 2)
 
@@ -887,8 +1286,8 @@ class TestHuntSequence(unittest.TestCase):
         task = Mock()
         locator = Mock(position=(0., 0.))
         task._follow_line.side_effect = [RouteNavigationError("obstacle"), None]
-        with patch("src.tasks.onetime.shiny_route_task.RouteKeys"):
-            ShinyRouteTask._join_ground_path(task, locator, (0., 15.))
+        with patch("src.route.navigation.RouteKeys"):
+            BaseRouteTask._join_ground_path(task, locator, (0., 15.))
         direct, detour = task._follow_line.call_args_list
         self.assertEqual([p.xz for p in direct.args[1]], [(0., 0.), (0., 15.)])
         self.assertEqual([p.xz for p in detour.args[1]], [(0., 0.), (6., 0.), (6., 15.), (0., 15.)])
@@ -897,7 +1296,7 @@ class TestHuntSequence(unittest.TestCase):
         task = Mock()
         task.loop.side_effect = [[object()], [object()]]
         task._riding.side_effect = [False, False, False, True]
-        self.assertTrue(ShinyRouteTask._take_off_near_site(task))
+        self.assertTrue(BaseRouteTask._take_off_near_point(task))
         task._pulse.assert_called_once_with(("d",), 0.70)
         self.assertEqual(task.send_key.call_count, 2)
         task.click.assert_not_called()
@@ -910,10 +1309,10 @@ class TestHuntSequence(unittest.TestCase):
                 task._map_hud.return_value = False
                 task._riding.side_effect = [riding, True]
                 task.loop.return_value = [object()]
-                with patch("src.tasks.onetime.shiny_route_task.read_team_hud", return_value=(party,)), patch(
-                    "src.tasks.onetime.shiny_route_task.minimap_heading", return_value=heading,
+                with patch("src.route.navigation.read_team_hud", return_value=(party,)), patch(
+                    "src.route.navigation.minimap_heading", return_value=heading,
                 ):
-                    mounted = ShinyRouteTask._take_off_near_site(task)
+                    mounted = BaseRouteTask._take_off_near_point(task)
                 self.assertEqual(mounted, riding is False and party and heading is not None)
                 self.assertEqual(task.send_key.call_count, int(mounted))
 
@@ -921,34 +1320,38 @@ class TestHuntSequence(unittest.TestCase):
         for mounted in (False, True):
             with self.subTest(mounted=mounted):
                 task = Mock()
-                task._take_off_near_site.return_value = mounted
-                self.assertEqual(ShinyRouteTask._take_off_beyond_site(task), mounted)
+                task._take_off_near_point.return_value = mounted
+                self.assertEqual(BaseRouteTask._take_off_beyond_point(task), mounted)
                 expected = [call(("s", "space"), 0.8), call(("space",), 4.5)] if mounted else []
                 self.assertEqual(task._pulse.call_args_list, expected)
 
     def test_empty_site_scans_four_views_in_place_and_leaves(self):
-        task = Mock()
+        task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
         frame = np.zeros((540, 960, 3), np.uint8)
-        task.next_frame.return_value = task.combat.acquire_target.return_value = frame
-        task._search_view = ShinyRouteTask._search_view.__get__(task)
-        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", return_value=None):
-            self.assertFalse(ShinyRouteTask._clear_site(task))
+        task.next_frame.return_value = scheduler.combat.acquire_target.return_value = frame
+        with patch("src.route.shiny_scheduler.minimap_heading", return_value=None):
+            self.assertFalse(scheduler._clear_site())
         task._set_mounted.assert_called_once_with(False)
         self.assertEqual(task._route_turn.call_args_list, [call(1170, 0)] * 3)
-        self.assertEqual(task.combat.acquire_target.call_count, 4)
+        self.assertEqual(scheduler.combat.acquire_target.call_count, 4)
         self.assertEqual(task.sleep.call_args_list, [call(0.08)] * 3)
-        task.combat.combat_once.assert_not_called()
+        scheduler.combat.combat_once.assert_not_called()
         task.click.assert_not_called()
         task._pulse.assert_not_called()
         task.loop.assert_not_called()
 
     def test_combat_mid_sweep_resumes_remaining_views_once(self):
-        task = Mock()
-        task._search_view.side_effect = [False, True, False, False]
+        task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
+        scheduler._search_view = Mock(side_effect=[False, True, False, False])
+        scheduler._wait_for_field_after_combat = Mock()
         # The second view locks east, then Combat leaves the camera facing west.
-        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", side_effect=[350, 80, 260, 170, 260]):
-            self.assertTrue(ShinyRouteTask._clear_site(task))
-        self.assertEqual(task._search_view.call_count, 4)
+        with patch("src.route.shiny_scheduler.minimap_heading", side_effect=[350, 80, 260, 170, 260]):
+            self.assertTrue(scheduler._clear_site())
+        self.assertEqual(scheduler._search_view.call_count, 4)
         self.assertEqual(task._route_turn.call_args_list, [call(1170, 0), call(-1170, 0), call(1170, 0)])
         task._pulse.assert_not_called()
         task.loop.assert_not_called()
@@ -957,48 +1360,61 @@ class TestHuntSequence(unittest.TestCase):
         hidden = np.zeros((540, 960, 3), np.uint8)
         field = hidden.copy()
         task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
         task.loop.return_value = [hidden, hidden, field]
         task._map_hud.side_effect = lambda frame: frame is field
-        self.assertIs(ShinyRouteTask._wait_for_field_after_combat(task), field)
+        self.assertIs(scheduler._wait_for_field_after_combat(), field)
         task.loop.assert_called_once_with(time_out=6, raise_if_time_out=False)
         task.loop.return_value = [hidden] * 2
         with self.assertRaises(RouteNavigationError):
-            ShinyRouteTask._wait_for_field_after_combat(task)
+            scheduler._wait_for_field_after_combat()
         task._route_turn.assert_not_called()
-        task.combat.acquire_target.assert_not_called()
+        scheduler.combat.acquire_target.assert_not_called()
 
     def test_final_view_waits_for_the_field_before_releasing_the_site(self):
-        task = Mock()
-        task._search_view.side_effect = [False, False, False, True]
-        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", return_value=None):
-            ShinyRouteTask._clear_site(task)
-        task._wait_for_field_after_combat.assert_called_once_with()
+        task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
+        scheduler._search_view = Mock(side_effect=[False, False, False, True])
+        scheduler._wait_for_field_after_combat = Mock()
+        with patch("src.route.shiny_scheduler.minimap_heading", return_value=None):
+            scheduler._clear_site()
+        scheduler._wait_for_field_after_combat.assert_called_once_with()
 
     def test_sweep_adapts_to_a_different_mouse_sensitivity_without_extra_turns(self):
-        task = Mock()
-        task._search_view.return_value = False
-        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", side_effect=[0, 120, 180, 270]):
-            ShinyRouteTask._clear_site(task)
+        task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
+        scheduler._search_view = Mock(return_value=False)
+        scheduler._wait_for_field_after_combat = Mock()
+        with patch("src.route.shiny_scheduler.minimap_heading", side_effect=[0, 120, 180, 270]):
+            scheduler._clear_site()
         self.assertEqual(task._route_turn.call_args_list, [call(1170, 0), call(585, 0), call(878, 0)])
 
     def test_sweep_stops_on_focus_loss(self):
         task = Mock(tr=str)
-        task._search_view.return_value = False
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
+        scheduler._search_view = Mock(return_value=False)
+        scheduler._wait_for_field_after_combat = Mock()
         task._route_turn.return_value = False
-        with patch("src.tasks.onetime.shiny_route_task.minimap_heading", return_value=None), self.assertRaises(RouteNavigationError):
-            ShinyRouteTask._clear_site(task)
-        task._search_view.assert_called_once()
+        with patch("src.route.shiny_scheduler.minimap_heading", return_value=None), self.assertRaises(RouteNavigationError):
+            scheduler._clear_site()
+        scheduler._search_view.assert_called_once()
         task._pulse.assert_not_called()
 
     def test_lock_on_a_neutral_kibo_dispatches_combat_before_any_attack(self):
-        task = Mock()
+        task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
         world = np.zeros((1080, 1920, 3), np.uint8)
         frame = world.copy()
         frame[246:334, 720:840] = cv2.imread(str(FIXTURES / "kibo/locked_butterfly.png"))
-        task.combat.acquire_target.return_value = frame
-        self.assertTrue(ShinyRouteTask._search_view(task, world))
-        task.combat.acquire_target.assert_called_once_with()
-        task.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
+        scheduler.combat.acquire_target.return_value = frame
+        self.assertTrue(scheduler._search_view(world))
+        scheduler.combat.acquire_target.assert_called_once_with()
+        scheduler.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
         task.click.assert_not_called()
         task.sleep.assert_not_called()
         combat = ShinyRouteCombat.__new__(ShinyRouteCombat)
@@ -1006,12 +1422,14 @@ class TestHuntSequence(unittest.TestCase):
         self.assertTrue(combat.detect_enter_combat())
 
     def test_arrival_in_combat_dispatches_before_search_inputs(self):
-        task = Mock()
+        task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
         frame = np.zeros((540, 960, 3), np.uint8)
-        with patch("src.tasks.onetime.shiny_route_task.battle_visible", return_value=True):
-            self.assertTrue(ShinyRouteTask._search_view(task, frame))
-        task.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
-        task.combat.acquire_target.assert_not_called()
+        with patch("src.route.shiny_scheduler.battle_visible", return_value=True):
+            self.assertTrue(scheduler._search_view(frame))
+        scheduler.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
+        scheduler.combat.acquire_target.assert_not_called()
         task._route_turn.assert_not_called()
         task.click.assert_not_called()
 
@@ -1021,7 +1439,7 @@ class TestHuntSequence(unittest.TestCase):
         combat.state = SimpleNamespace(started_at=20.)
         combat.raise_not_in_combat = Mock(side_effect=RuntimeError("reposition"))
         combat.task.active_time.side_effect = [50., 70., 70.]
-        with patch("src.tasks.onetime.shiny_route_task.has_kibo_target_lock", side_effect=[False, True]):
+        with patch("src.route.shiny_scheduler.has_kibo_target_lock", side_effect=[False, True]):
             self.assertTrue(combat.on_combat_check())
             self.assertTrue(combat.on_combat_check())
             with self.assertRaisesRegex(RuntimeError, "reposition"):
@@ -1030,26 +1448,30 @@ class TestHuntSequence(unittest.TestCase):
 
     def test_obstructed_target_moves_before_retry_and_stops_after_both_flanks(self):
         task = Mock(tr=str)
-        task.combat.combat_once.return_value = True
-        task.combat.last_result.reason = ShinyRouteCombat.REPOSITION_REASON
-        with patch("src.tasks.onetime.shiny_route_task.has_kibo_target_lock", return_value=True):
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
+        scheduler.combat.combat_once.return_value = True
+        scheduler.combat.last_result.reason = ShinyRouteCombat.REPOSITION_REASON
+        with patch("src.route.shiny_scheduler.has_kibo_target_lock", return_value=True):
             with self.assertRaises(RouteNavigationError):
-                ShinyRouteTask._search_view(task, object())
-            self.assertEqual(task.combat.combat_once.call_count, 3)
+                scheduler._search_view(object())
+            self.assertEqual(scheduler.combat.combat_once.call_count, 3)
             self.assertEqual([c.args[0] for c in task._pulse.call_args_list],
                              [("s", "a"), ("w", "space"), ("s", "d"), ("w", "space")])
             task._pulse.reset_mock()
-            task.next_frame.side_effect = SpecialKiboFound
-            with self.assertRaises(SpecialKiboFound):
-                ShinyRouteTask._search_view(task, object())
+            task.next_frame.side_effect = RoutePause("found", None)
+            with self.assertRaises(RoutePause):
+                scheduler._search_view(object())
             task._pulse.assert_not_called()
 
     def test_hidden_hud_stops_search_before_input(self):
         task = Mock(tr=str)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
         task._map_hud.return_value = False
         with self.assertRaises(RouteNavigationError):
-            ShinyRouteTask._search_view(task, np.zeros((540, 960, 3), np.uint8))
-        task.combat.acquire_target.assert_not_called()
+            scheduler._search_view(np.zeros((540, 960, 3), np.uint8))
+        scheduler.combat.acquire_target.assert_not_called()
         task.click.assert_not_called()
 
     def test_on_foot_hud_can_confirm_a_sweep_against_bright_sky(self):
@@ -1057,19 +1479,21 @@ class TestHuntSequence(unittest.TestCase):
         for riding in (False, True, None):
             with self.subTest(riding=riding):
                 task = Mock(tr=str)
+                scheduler = ShinyScheduler(task, None)
+                scheduler.combat = Mock()
                 task._map_hud.return_value = False
                 task._riding.return_value = riding
-                task.combat.acquire_target.return_value = frame
-                with patch("src.tasks.onetime.shiny_route_task.read_team_hud", return_value=(212, 214, 104)), patch(
-                    "src.tasks.onetime.shiny_route_task.minimap_heading", return_value=100.,
+                scheduler.combat.acquire_target.return_value = frame
+                with patch("src.route.navigation.read_team_hud", return_value=(212, 214, 104)), patch(
+                    "src.route.navigation.minimap_heading", return_value=100.,
                 ):
                     if riding is False:
-                        self.assertFalse(ShinyRouteTask._search_view(task, frame))
-                        task.combat.acquire_target.assert_called_once_with()
+                        self.assertFalse(scheduler._search_view(frame))
+                        scheduler.combat.acquire_target.assert_called_once_with()
                     else:
                         with self.assertRaises(RouteNavigationError):
-                            ShinyRouteTask._search_view(task, frame)
-                        task.combat.acquire_target.assert_not_called()
+                            scheduler._search_view(frame)
+                        scheduler.combat.acquire_target.assert_not_called()
 
     def test_lock_star_on_neutral_kibos_and_after_unlocking(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
@@ -1086,22 +1510,27 @@ class TestHuntSequence(unittest.TestCase):
 
     def test_shiny_after_lock_on_stops_before_attack(self):
         task = Mock(tr=str)
-        task.combat.acquire_target.side_effect = SpecialKiboFound
-        with self.assertRaises(SpecialKiboFound):
-            ShinyRouteTask._search_view(task, np.zeros((540, 960, 3), np.uint8))
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat = Mock()
+        scheduler.combat.acquire_target.side_effect = RoutePause("found", None)
+        with self.assertRaises(RoutePause):
+            scheduler._search_view(np.zeros((540, 960, 3), np.uint8))
         task.click.assert_not_called()
-        task.combat.combat_once.assert_not_called()
+        scheduler.combat.combat_once.assert_not_called()
 
     def test_attachment_marker_stops_first_frame_and_notifies(self):
         frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
         candidates = list(special_kibo_markers(hunt_view(frame)))
         self.assertTrue(any(math.dist(p, (345, 295)) < 8 for p in candidates))
-        task = Mock()
+        task = RunRouteTask(Mock(), Mock())
+        task.log_info = Mock()
+        task._map_text = Mock()
+        task._map_hud = Mock()
         task._map_text.return_value = []
         task._map_hud.return_value = False
         task.tr = str
-        with self.assertRaises(SpecialKiboFound), ShinyRouteTask.watching(task):
-            ShinyRouteTask._inspect_frame(task, frame)
+        with self.assertRaises(RoutePause), task.watching("shiny"):
+            task._inspect_frame(frame)
             self.fail("An input after the first shiny frame must not run")
         task.executor.pause.assert_called_once()
         self.assertTrue(task.log_info.call_args.kwargs["notify"])
@@ -1111,11 +1540,14 @@ class TestHuntSequence(unittest.TestCase):
         # At 101 m the animated gold ring filled the gap below the badge's base.
         frame = np.zeros((1080, 1920, 3), np.uint8)
         frame[808:968, 732:884] = cv2.imread(str(FIXTURES / "kibo/shiny_gold_ring.png"))
-        task = Mock()
+        task = RunRouteTask(Mock(), Mock())
+        task.log_info = Mock()
+        task._map_text = Mock()
+        task._map_hud = Mock()
         task.tr = str
         task._map_text.return_value = []
-        with self.assertRaises(SpecialKiboFound), ShinyRouteTask.watching(task):
-            ShinyRouteTask._inspect_frame(task, frame)
+        with self.assertRaises(RoutePause), task.watching("shiny"):
+            task._inspect_frame(frame)
         task._map_text.assert_not_called()
         task.executor.pause.assert_called_once()
         self.assertIs(task.log_info.call_args.kwargs["images"], frame)
@@ -1126,55 +1558,55 @@ class TestHuntSequence(unittest.TestCase):
         view[404:484, 366:442] = cv2.resize(crop, (76, 80), interpolation=cv2.INTER_AREA)
         rows, cols = np.ogrid[:540, :960]
         view[(cols - 402)**2 + (rows - 440)**2 >= 18**2] = (160, 230, 255)
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_text.return_value = []
-        ShinyRouteTask._inspect_frame(task, view)
+        ShinyScheduler(task, None).on_frame(view)
         task._map_text.assert_called_once()
         task._map_text.return_value = [object()]
-        with self.assertRaises(SpecialKiboFound):
-            ShinyRouteTask._inspect_frame(task, view)
+        with self.assertRaises(RoutePause):
+            ShinyScheduler(task, None).on_frame(view)
 
     def test_flying_mount_wing_is_not_a_shiny_badge(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[34:118, 490:575] = cv2.imread(str(FIXTURES / "kibo/flying_wing.png"))
         self.assertFalse(shiny_badge_rim(view, 532, 61))
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_hud.return_value = False
         task._map_text.return_value = []
-        ShinyRouteTask._inspect_frame(task, view)
+        ShinyScheduler(task, None).on_frame(view)
 
     def test_party_slot_over_companion_does_not_stop_the_hunt(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[95:235, 835:953] = cv2.imread(str(FIXTURES / "kibo/party_slots.png"))
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_hud.return_value = True
         task._map_text.return_value = []
-        ShinyRouteTask._inspect_frame(task, view)
+        ShinyScheduler(task, None).on_frame(view)
 
     def test_visible_world_marker_beside_party_badges_still_stops_the_hunt(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[95:235, 835:953] = cv2.imread(str(FIXTURES / "kibo/party_slots.png"))
         source = hunt_view(cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg")))
         view[141:191, 837:884] = source[274:324, 321:368]
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_hud.return_value = True
         task._map_text.return_value = []
-        with self.assertRaises(SpecialKiboFound):
-            ShinyRouteTask._inspect_frame(task, view)
+        with self.assertRaises(RoutePause):
+            ShinyScheduler(task, None).on_frame(view)
 
     def test_combat_glow_does_not_stop_the_hunt(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[98:387, 352:477] = cv2.imread(str(FIXTURES / "kibo/combat_glow.webp"))
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_text.return_value = []
-        ShinyRouteTask._inspect_frame(task, view)
+        ShinyScheduler(task, None).on_frame(view)
 
     def test_grass_lit_by_rainbow_attack_does_not_stop_the_hunt(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[332:400, 77:145] = cv2.imread(str(FIXTURES / "kibo/rainbow_grass.png"))
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_text.return_value = []
-        ShinyRouteTask._inspect_frame(task, view)
+        ShinyScheduler(task, None).on_frame(view)
 
     def test_badge_ears_recognized_at_field_and_minimap_sizes(self):
         reference = hunt_view(cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg")))
@@ -1193,25 +1625,26 @@ class TestHuntSequence(unittest.TestCase):
     def test_character_sleeve_is_not_a_field_marker_even_near_a_distance_label(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[282:367, 467:544] = cv2.imread(str(FIXTURES / "kibo/character_sleeve.webp"))
-        task = Mock(_watching=True, _control=None)
+        task = Mock(tr=str)
         task._map_text.return_value = [object()]
-        ShinyRouteTask._inspect_frame(task, view)
+        ShinyScheduler(task, None).on_frame(view)
 
     def test_cancelled_rerecord_never_replaces_a_saved_segment(self):
-        route = SimpleNamespace(sites=((5, 3),), start=lambda _: (0, 0))
+        route = SimpleNamespace(type_id="shiny", points=((5, 3),), start=lambda _: (0, 0))
         task, store = Mock(), Mock()
         control = RecordingControl()
+        task.watching.return_value = nullcontext()
         task._record_motion.side_effect = lambda *args: control.cancel.set()
         with self.assertRaises(TaskDisabledException):
-            ShinyRouteTask.edit_segment(task, route, 0, control, Mock(), store)
+            BaseRouteTask.edit_segment(task, route, 0, control, Mock(), store)
         store.save_segment.assert_not_called()
 
     def test_cancel_and_shiny_release_held_keys(self):
-        for exception in (TaskDisabledException(), SpecialKiboFound()):
+        for exception in (TaskDisabledException(), RoutePause("found", None)):
             task = Mock()
             task.loop.side_effect = exception
             task.executor.interaction.send_key_down.return_value = True
             with self.assertRaises(type(exception)):
-                ShinyRouteTask._pulse(task, ("w", "space"), 1)
+                BaseRouteTask._pulse(task, ("w", "space"), 1)
             self.assertEqual([c.args[0] for c in task.executor.interaction.send_key_up.call_args_list],
                              ["space", "w"])

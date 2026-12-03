@@ -480,20 +480,41 @@ msgstr "Could not verify arrival at {point}."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Arrived at {point} on {area}. X={x:.2f}, Z={z:.2f}, heading {heading:.0f}°."
 
-msgid "自动刷闪"
-msgstr "Hunt shiny Kibo"
-
-msgid "从固定传送点循环执行已录制的刷闪路线。"
-msgstr "Repeat a recorded shiny route from its teleport point."
-
-msgid "刷闪路线"
-msgstr "Shiny route"
+msgid "选择已录制的路线，按路线类型执行导航和路径点动作。"
+msgstr "Select a recorded route. Its type determines how to navigate and what to do at each waypoint."
 
 msgid "选择路线"
 msgstr "Select a route"
 
-msgid "刷闪路径管理"
-msgstr "Shiny route manager"
+msgid "路径管理"
+msgstr "Route manager"
+
+msgid "路线"
+msgstr "Route"
+
+msgid "路线类型"
+msgstr "Route type"
+
+msgid "刷闪"
+msgstr "Shiny hunt"
+
+msgid "运行路线"
+msgstr "Run route"
+
+msgid "停止路线"
+msgstr "Stop route"
+
+msgid "无法加载 {path}。请检查路线配置。{error}"
+msgstr "Could not load {path}. Check the route configuration. {error}"
+
+msgid "打开路线目录"
+msgstr "Open route folder"
+
+msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+msgstr "Recording, replaying or running a route executes meta.py in its folder. Only use routes you trust."
+
+msgid "暂不支持此路线类型（{type}）"
+msgstr "Unsupported route type ({type})"
 
 msgid "新建路线"
 msgstr "New route"
@@ -504,11 +525,11 @@ msgstr "Route name"
 msgid "初始传送点 · {name}"
 msgstr "Starting teleport · {name}"
 
-msgid "刷新点"
-msgstr "Spawn point"
+msgid "路径点"
+msgstr "Waypoint"
 
-msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
-msgstr "Spawn {number} ({x:.1f}, {z:.1f})"
+msgid "路径点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "Waypoint {number} ({x:.1f}, {z:.1f})"
 
 msgid "录制下一段"
 msgstr "Record next segment"
@@ -549,14 +570,14 @@ msgstr "Stand beside an unlocked teleport point before creating the route."
 msgid "未能确认骑乘状态。"
 msgstr "Could not confirm the mount state."
 
-msgid "无法确认本刷新点已清空，已停止刷闪。"
-msgstr "Could not confirm the spawn was cleared. The hunt has stopped."
+msgid "无法确认本路径点已清空，已停止刷闪。"
+msgstr "Could not confirm that this waypoint was clear. The hunt has stopped."
 
-msgid "请先录制一条刷闪路线。"
-msgstr "Record a shiny route first."
+msgid "请先录制至少一个路径点。"
+msgstr "Record at least one waypoint first."
 
-msgid "请先在刷闪路径管理中录制并选择路线。"
-msgstr "Record a route in Shiny route manager, then select it."
+msgid "请先在路径管理中录制路线，再选择路线。"
+msgstr "Record a route in Route manager, then select it."
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"
 msgstr "Go to the segment start and make sure the minimap terrain is visible."

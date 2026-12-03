@@ -470,20 +470,41 @@ msgstr "未能确认传送到「{point}」。"
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 
-msgid "自动刷闪"
-msgstr "自动刷闪"
-
-msgid "从固定传送点循环执行已录制的刷闪路线。"
-msgstr "从固定传送点循环执行已录制的刷闪路线。"
-
-msgid "刷闪路线"
-msgstr "刷闪路线"
+msgid "选择已录制的路线，按路线类型执行导航和路径点动作。"
+msgstr "选择已录制的路线，按路线类型执行导航和路径点动作。"
 
 msgid "选择路线"
 msgstr "选择路线"
 
-msgid "刷闪路径管理"
-msgstr "刷闪路径管理"
+msgid "路径管理"
+msgstr "路径管理"
+
+msgid "路线"
+msgstr "路线"
+
+msgid "路线类型"
+msgstr "路线类型"
+
+msgid "刷闪"
+msgstr "刷闪"
+
+msgid "运行路线"
+msgstr "运行路线"
+
+msgid "停止路线"
+msgstr "停止路线"
+
+msgid "无法加载 {path}。请检查路线配置。{error}"
+msgstr "无法加载 {path}。请检查路线配置。{error}"
+
+msgid "打开路线目录"
+msgstr "打开路线目录"
+
+msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+msgstr "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+
+msgid "暂不支持此路线类型（{type}）"
+msgstr "暂不支持此路线类型（{type}）"
 
 msgid "新建路线"
 msgstr "新建路线"
@@ -494,11 +515,11 @@ msgstr "路线名称"
 msgid "初始传送点 · {name}"
 msgstr "初始传送点 · {name}"
 
-msgid "刷新点"
-msgstr "刷新点"
+msgid "路径点"
+msgstr "路径点"
 
-msgid "刷新点 {number}（{x:.1f}, {z:.1f}）"
-msgstr "刷新点 {number}（{x:.1f}, {z:.1f}）"
+msgid "路径点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "路径点 {number}（{x:.1f}, {z:.1f}）"
 
 msgid "录制下一段"
 msgstr "录制下一段"
@@ -539,14 +560,14 @@ msgstr "请站到一个已解锁的传送点旁，再新建路线。"
 msgid "未能确认骑乘状态。"
 msgstr "未能确认骑乘状态。"
 
-msgid "无法确认本刷新点已清空，已停止刷闪。"
-msgstr "无法确认本刷新点已清空，已停止刷闪。"
+msgid "无法确认本路径点已清空，已停止刷闪。"
+msgstr "无法确认本路径点已清空，已停止刷闪。"
 
-msgid "请先录制一条刷闪路线。"
-msgstr "请先录制一条刷闪路线。"
+msgid "请先录制至少一个路径点。"
+msgstr "请先录制至少一个路径点。"
 
-msgid "请先在刷闪路径管理中录制并选择路线。"
-msgstr "请先在刷闪路径管理中录制并选择路线。"
+msgid "请先在路径管理中录制路线，再选择路线。"
+msgstr "请先在路径管理中录制路线，再选择路线。"
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"
 msgstr "请前往所选路段的起点，并确认小地图地形可见。"

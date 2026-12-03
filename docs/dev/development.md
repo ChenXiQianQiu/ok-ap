@@ -21,24 +21,24 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
-| `src/core/user_data.py` | 角色模板、刷闪路线、账号覆盖和日常汇总的持久化路径 |
+| `src/core/user_data.py` | 角色模板、路线及其调度配置、账号覆盖和日常汇总的持久化路径 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 的 `META` 字典声明默认调度器和三名队员。`Combat` 校验元数据与实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
-| `src/data/char_templates.py`、`src/data/kibo_routes.py` | 本机角色头像与绑定索引、刷闪路线的读写 |
+| `src/data/char_templates.py` | 本机角色头像与绑定索引 |
 | `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition` |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
 | `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
-| `src/tasks/kibo_routes/` | 刷闪路线的分段录制、回放与飞行控制 |
+| `src/route/` | 路线存储和迁移、分段录制、导航回放、每条路线的配置加载与调度器（含刷闪） |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 账号配置、角色管理和刷闪路径管理页 |
+| `src/gui/` | 账号配置、角色管理和路径管理页 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
@@ -101,23 +101,98 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 
 ## 用户数据与实机配队
 
-### 固定路线刷闪
+### 路线导航与类型扩展
 
-`src/tasks/onetime/shiny_route_task.py` 驱动路线编辑和自动刷闪。新建时从小地图确认起始传送点，必要时用区域地图定位。编辑器在执行器线程上录制和回放，通过事件传递取消与保存请求。录制从上一点直接开始，首段从起始传送点开始。开始和保存都用 `capture_manual_frame` 获取新帧。保存时的玩家坐标决定终点，录制与回放均无需选择奇波或点击地图追踪。
+所有路线共用一次性任务 `RunRouteTask`。首次加载时从旧任务文件继承所选路线，已有新配置优先。在「路径管理」中选中路线，点击「打开路线目录」，即可找到 **`user_data/route/<路线目录>/meta.py`**。每条路线独立配置，两个同为 `shiny` 的目录可以使用完全不同的调度器。
 
-`src/image/route_navigation.py` 使用区域底图配准小地图，读取世界 X/Z 和朝向。`src/tasks/kibo_routes/navigation.py` 根据实际速度选择录制折线上的前方目标，用小地图反馈修正转向，用录制的升降动作和场景地标校正飞行。失焦、取消或长时间收不到新帧时松开移动键。单段回放和自动刷闪都以轨迹末点核对到达位置。
+新建时从内置模板选择类型，目前只有「刷闪」。`RouteStore` 在创建路线或读取缺少配置的旧路线时复制 `src/route/default_meta.py`，保留已有文件。要恢复默认配置，可先将本路线的文件改名备份，再重新打开路径管理。旧版共享的 `user_data/route/meta.py` 和同级 Python 文件会迁入缺少配置的已有路线，原配置改名备份为 `meta.py.bak`。若使用额外的包或资源，请把依赖一起放入路线目录。
 
-自动刷闪到点后下坐骑，从当前视角开始，每转约 90° 按一次鼠标中键，原地扫一圈。索敌或战后起飞时若主界面角色按钮在亮色背景上漏识别，任务会在同一帧核对队伍槽位、小地图玩家箭头和步行时的骑乘提示，再执行索敌或起飞。中立奇波身上出现带红晕的白色星标时，立即调用 `combat.combat_once()`。本任务的 `ShinyRouteCombat` 将锁定星标也视为入战信号，角色动作和切人仍由原战斗调度器负责。当一次战斗已持续 45 秒且仍能看到锁定星标时，任务会重新取帧确认，再向侧后方拉开并朝目标跳进，换角度接战。左右两侧各试一次后仍持续锁定，会报告本点未能清空。换位期间照常检查闪光。
+**只运行可信代码。** 列表通过语法树读取写在 `META` 中的类型和名称。要在界面中切换多种类型，请直接写出各项的字符串 ID 和名称，保存后切回路径管理即可刷新选项。每次录制、回放或运行都会重新读取该路线的 `meta.py`，在独立的 Python 包中创建调度器。可在文件中直接定义类，也可把类放在同目录的 `my_scheduler.py`，用 `from .my_scheduler import MyScheduler` 导入。复制整条路线即可带走这些文件。
 
-脱战后继续剩余方向，第四个方向检查完就前往下一点。若战斗结束时仍在播放全屏技能演出，任务会在原地继续检查闪光，最多等 6 秒。大世界界面恢复后才转镜头、索敌或离开刷新点。步行途中若锁定镜头使角色持续偏离路线，回放会松开移动键，在新帧上再次确认锁定星标后按一次中键解锁，转回路线继续前进。追敌偏离起点后，若下一段起飞前的步行坐标均在起飞点 4 米内且没有跳跃，角色从当前位置起飞，再接回录制航线。当前位置距录制起飞点超过 14 米时，坐骑会先后退抬升，再原地升高，以越过追敌时落下的岩台。飞行中若朝向正确、短暂抬升仍被岩壁挡住，回放会短暂后退抬高，再单独抬高后继续向前。每条受阻的边只做一次这个动作。无论步行还是飞行，小地图仍能定位、但连续 6 秒未能沿轨迹前进时，自动刷闪会在游戏仍处于前台时传送回起点，重新回放本轮。一圈内每段各可重试一次。同一段重跑后仍受阻会停下并报告路点，完整走完一圈后再重置次数。最后一段清完后传送回路线的起始点。
+只需要一种行为时，可以直接指定调度器。下面的完整 `meta.py` 会按顺序走一遍后结束，无需改动 `route.json`。
+
+```python
+from src.route import DefaultScheduler
+
+META = {"name": "单次导航", "scheduler": DefaultScheduler}
+```
+
+**替换整个流程。** 在用户配置中继承 `BaseScheduler`，实现 `run()`。下面的例子只走到第一个路径点，停留两秒后结束。传送时机、路段顺序、重试和结束条件都由调度器决定。
+
+```python
+from src.route import BaseScheduler
+
+
+class FirstPointScheduler(BaseScheduler):
+    def run(self):
+        self.go_to_start()
+        self.go_to_point(0)
+        self.task.sleep(2)
+
+
+META = {"name": "仅第一点", "scheduler": FirstPointScheduler}
+```
+
+**在同一条路线中切换类型。** 也可把上例最后一行换成下面的映射。此时按 `route.json` 的 `type` 选择调度器，第一、二版录制默认使用 `shiny`。
+
+```python
+from src.route.shiny_scheduler import ShinyScheduler
+
+META = {
+    "shiny": {"name": "刷闪", "scheduler": ShinyScheduler},
+    "first": {"name": "仅第一点", "scheduler": FirstPointScheduler},
+}
+```
+
+- 路径管理可切换这条路线的类型，选择只更新 `route.json`，保留录制和路径点参数。自定义名称可直接显示，随项目发布的名称需补齐 gettext 翻译。
+- 要临时试跑，在任务代码中调用 `self.run_route(route, scheduler=FirstPointScheduler)`，只影响这一次。调度器也可以是接收 `(task, route)` 并返回新实例的工厂。
+
+`self.task` 提供取帧、输入、暂停感知的 `loop` 等接口。`self.route` 提供起点、路径点、参数和原始路段。整条运行前会校验并缓存各段。`go_to_point(i)` 从该段起点沿录制轨迹到达终点，索引从 0 开始。动作导致角色偏离时，可用 `go_to_point(i, rejoin=True)` 尝试接回该段。跳段时由调度器负责先到达合适的出发位置。
+
+**复用顺序导航。** 继承 `DefaultScheduler` 可保留按顺序移动的流程，只改到点动作和循环条件。例如按每个点设置的秒数停留，按整条路线的参数决定轮数。
+
+```python
+from src.route import DefaultScheduler, PointResult
+
+
+class WaitScheduler(DefaultScheduler):
+    def on_point(self, index, lap):
+        seconds = self.route.points[index].options.get("wait_seconds", 0)
+        self.task.sleep(seconds)
+        return PointResult.NEXT
+
+    def should_repeat(self, lap):
+        return lap < self.route.options.get("laps", 1)
+
+
+META = {"name": "到点等待", "scheduler": WaitScheduler}
+```
+
+默认走一轮。轮次从 1 开始，`begin_lap(lap)` 默认传送到起点。到点后返回 `NEXT` 继续，`REJOIN` 在下一段重新定位，`STOP` 提前结束。只有允许重做前面路径点动作的类型才应开启 `retry_blocked = True`，受阻后会从起点重试本轮。用 `RouteStore.create(..., type_id=..., options=...)` 保存路线参数，用 `save_segment(..., options=...)` 保存终点参数。两者都是 JSON 对象，重录默认保留原参数。
+
+**取帧与输入。** 每次运行、新建、录制或预览都会创建独立调度器。新建时尚无路线，构造函数收到的 `route` 为 `None`。只有整条运行调用 `run()`。所有操作都可通过 `on_frame(frame)` 检查画面，设置 `inspection_interval` 可在睡眠期间继续检查。`before_input()` 在任务点击和按键前执行。`has_target_lock(frame)` 用于步行偏航时的锁定判断。抛出 `RoutePause(提示, frame)` 可暂停并通知玩家。退出时任务清理调度器、取消控制和覆盖层状态。
+
+#### 录制与回放
+
+`src/route/task.py` 负责路线编辑和整条执行。新建时从小地图确认起始传送点，必要时用区域地图定位。编辑器在执行器线程上录制和回放，通过事件传递取消与保存请求。录制从上一点直接开始，首段从起始传送点开始。开始和保存都用 `capture_manual_frame` 获取新帧。保存时的玩家坐标决定终点，录制与回放均无需选择奇波或点击地图追踪。
+
+`src/image/route_navigation.py` 使用区域底图配准小地图，读取世界 X/Z 和朝向。`src/route/navigation.py` 根据实际速度选择录制折线上的前方目标，用小地图反馈修正转向，用录制的升降动作和场景地标校正飞行。失焦、取消或长时间收不到新帧时松开移动键。单段回放和整条运行都以轨迹末点核对到达位置。
+
+#### 固定路线刷闪
+
+`src/route/shiny_scheduler.py` 中的 `ShinyScheduler` 负责刷闪。到点后下坐骑，从当前视角开始，每转约 90° 按一次鼠标中键，原地扫一圈。索敌或战后起飞时若主界面角色按钮在亮色背景上漏识别，任务会在同一帧核对队伍槽位、小地图玩家箭头和步行时的骑乘提示，再执行索敌或起飞。中立奇波身上出现带红晕的白色星标时，立即调用 `combat.combat_once()`。本任务的 `ShinyRouteCombat` 将锁定星标也视为入战信号，角色动作和切人仍由原战斗调度器负责。当一次战斗已持续 45 秒且仍能看到锁定星标时，任务会重新取帧确认，再向侧后方拉开并朝目标跳进，换角度接战。左右两侧各试一次后仍持续锁定，会报告本点未能清空。换位期间照常检查闪光。
+
+脱战后继续剩余方向，第四个方向检查完就前往下一点。若战斗结束时仍在播放全屏技能演出，任务会在原地继续检查闪光，最多等 6 秒。大世界界面恢复后才转镜头、索敌或离开路径点。步行途中若锁定镜头使角色持续偏离路线，回放会松开移动键，在新帧上再次确认锁定星标后按一次中键解锁，转回路线继续前进。追敌偏离起点后，若下一段起飞前的步行坐标均在起飞点 4 米内且没有跳跃，角色从当前位置起飞，再接回录制航线。当前位置距录制起飞点超过 14 米时，坐骑会先后退抬升，再原地升高，以越过追敌时落下的岩台。飞行中若朝向正确、短暂抬升仍被岩壁挡住，回放会短暂后退抬高，再单独抬高后继续向前。每条受阻的边只做一次这个动作。无论步行还是飞行，小地图仍能定位、但连续 6 秒未能沿轨迹前进时，刷闪调度器会在游戏仍处于前台时传送回起点，重新回放本轮。一圈内每段各可重试一次。同一段重跑后仍受阻会停下并报告路点，完整走完一圈后再重置次数。最后一段清完后传送回路线的起始点。
 
 闪光标记的蓝色左耳高于紫色右耳。`src/image/kibo_hunt.py` 按图标比例核对这个位置，再检查身体、底座和星芒。战斗光效照亮草叶时也可能出现蓝紫和金色，实机误报的局部图保存在 `tests/fixtures/kibo/rainbow_grass.png`。
 
 实机在距目标 101 米处出现过金圈与徽章底座连成一片的情况，见 `tests/fixtures/kibo/shiny_gold_ring.png`。当时任务凭徽章和距离文字暂停。现在遇到这种画面，若徽章形状、底座上方的色带和金圈外缘都吻合，也能直接暂停。边缘证据不足时仍会核对距离文字。暂停后由玩家接手捕捉。
 
-`src/data/kibo_routes.py` 负责路线格式。每条路线在 `user_data/kibo_route/` 下有独立目录。第二版 `route.json` 保存名称、区域、起始传送点 ID 和建路线时的坐标。路段从 `0001.jsonl` 起连续编号，首行索引实测起止坐标，后续每行记录 X/Z、骑乘、跳跃、飞行参照和升降方向。录完第一段后，列表起点取第一帧的位置。重录时核对前后段衔接，完整写入后原子替换单段文件。
+#### 存储与迁移
 
-兼容读取第一版路线。旧段的 `site` 是地图标记，读取时改用轨迹首尾坐标，忽略头像、标记位置和追踪距离。追加或重录只写当前段，允许同一目录混用两种路段格式。
+`src/route/store.py` 负责路线格式。每条路线在 `user_data/route/` 下有独立目录，其中的 `meta.py` 指定本路线的调度器。第三版 `route.json` 保存类型 `type`、参数 `options`、名称、区域、起始传送点 ID 和建路线时的坐标。路段从 `0001.jsonl` 起连续编号，首行保存实测起止坐标和终点参数 `options`，后续每行记录 X/Z、骑乘、跳跃、飞行参照和升降方向。录完第一段后，列表起点取第一帧的位置。重录时核对前后段衔接，完整写入后原子替换单段文件。
+
+首次访问默认库时逐条移动 `user_data/kibo_route/` 下的路线，保留目录名和原始文件。若目录名已存在，则为迁入的路线追加唯一后缀。第一、二版路线按 `shiny` 读取。旧段的 `site` 是地图标记，读取时改用轨迹首尾坐标，忽略头像、标记位置和追踪距离。追加或重录只写当前段，允许同一目录混用两种路段格式。
 
 ### 角色模板与账号数据
 
@@ -165,7 +240,7 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 宿主可以实现 `detect_in_combat()`，或通过构造函数传入同名回调来覆盖内置判据。
 调用 `combat.combat_once()` 执行一场战斗，传入 `wait_combat_time` 可先等待入战。入战确认并完成实机配队校验后，`Combat` 调用 `META["scheduler"](combat)` 创建本场调度器，再调用它的 `run()`。
 调度和角色收尾期间，`combat.scheduler` 可读取本场实例。退出后该属性恢复为 `None`。同一个 `Combat` 下一次成功入战时会创建新的调度器。
-大世界任务可在下坐骑接近一组敌人后调用一次 `combat.acquire_target()`。它按鼠标中键索敌，返回转向后的新帧。自动刷闪会先在该帧复核闪光标记，再根据红色锁定星标决定是否交给战斗调度器。
+大世界任务可在下坐骑接近一组敌人后调用一次 `combat.acquire_target()`。它按鼠标中键索敌，返回转向后的新帧。刷闪调度器会先在该帧复核闪光标记，再根据红色锁定星标决定是否交给战斗调度器。
 取帧、暂停感知计时和键鼠输入使用传入的任务。战斗期间，框架的睡眠检查也能中断正在执行的动作。
 
 `combat_once()` 的布尔返回值表示是否入战。每次调用结束后，`combat.last_result` 保存不可变的 `CombatResult`，

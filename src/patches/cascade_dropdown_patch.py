@@ -53,6 +53,11 @@ class LiveDropDownEditor(ConfigEditor):
         self.button.setMenu(self.menu)
         self.refresh()
 
+    def showEvent(self, event):
+        # The route manager can select or delete a route while the task page is hidden.
+        super().showEvent(event)
+        self.refresh()
+
     def refresh(self):
         self.menu.clear()
         self.labels = self.provider()

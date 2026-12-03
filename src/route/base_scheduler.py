@@ -1,0 +1,71 @@
+"""One scheduler instance per run or editor operation."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
+from ok import TaskDisabledException
+
+from src.core.base_mixin.map_mixin import MapLocalizationError
+from src.route.navigation import RouteNavigationError
+from src.route.store import Route
+
+if TYPE_CHECKING:
+    from src.route.task import BaseRouteTask
+
+
+class RoutePause(TaskDisabledException):
+    """Return control to the player after held inputs have been released."""
+
+    def __init__(self, message, frame):
+        super().__init__(message)
+        self.frame = frame
+
+
+class BaseScheduler(ABC):
+    """Override run() for full control. Only new-route capture has no route yet."""
+
+    inspection_interval: float | None = None
+
+    def __init__(self, task: BaseRouteTask, route: Route | None):
+        self.task = task
+        self.route = route
+        self._segments = ()
+        self._dispatched = False
+
+    def execute(self):
+        # Validate before moving. Editor operations skip this so broken segments can be repaired.
+        self._segments = tuple(self.route.segment(i) for i in range(len(self.route.points)))
+        if not self._segments:
+            raise RouteNavigationError(self.task.tr("请先录制至少一个路径点。"))
+        self.run()
+
+    @abstractmethod
+    def run(self) -> None:
+        """Choose every move, action and stopping condition for this run."""
+
+    def go_to_start(self):
+        try:
+            self.task.teleport_to(self.route.area_id, self.route.waypoint_id)
+        except MapLocalizationError as exc:
+            # Stacked icons can hide the map arrow. The first segment verifies the origin.
+            self.task.logger.info(f"Verifying route teleport on the minimap: {exc}")
+            self.task._return_map_hud()
+
+    def go_to_point(self, index: int, *, rejoin=False):
+        """Follow one recorded leg. Use rejoin when a previous action displaced the player."""
+        if not 0 <= index < len(self._segments):
+            raise IndexError(index)
+        self.task.info_set(self.task.tr("路径点"), f"{index + 1}/{len(self._segments)}")
+        replay = self.task.rejoin_segment if rejoin else self.task.replay_segment
+        replay(self.route, index, self._segments[index])
+
+    def on_frame(self, frame):
+        """Observe frames during recording, preview and execution."""
+
+    def before_input(self):
+        """Optional check before a task click or key press."""
+
+    def has_target_lock(self, frame) -> bool:
+        return False

@@ -51,9 +51,11 @@ base class (`BaseChar`). Select **Default** to restore that binding. Multiple po
 across UI languages and party positions.
 To back up character templates, keep the PNG files and `bindings.json` together in `./user_data/char/`.
 
-Stand near an unlocked teleport and create a named route in **Shiny route manager**. At the teleport or the previous endpoint, select **Record next segment**. Walk or fly to the next point, stop, and select **Finish and save**. Your character’s position becomes the endpoint. Recording and replay work without map tracking. You can re-record or replay individual segments. Select the route in **Hunt shiny Kibo** to repeat it. To transfer a route, copy its folder under `user_data/kibo_route/` to the same location in the other installation.
+Stand near an unlocked teleport and create a named route of type **Shiny hunt** in **Route manager**. At the teleport or the previous endpoint, select **Record next segment**. Walk or fly to the next point, stop, and select **Finish and save**. Your character’s position becomes the endpoint. Recording and replay work without map tracking. You can re-record or replay individual segments. Select **Run route** to repeat it. You can also select the route in the **Run route** on-demand task. To transfer a route, copy its folder under `user_data/route/` to the same location in the other installation.
 
-`./user_data/` holds character templates, shiny routes, per-account overrides, and daily reports created by this project.
+Select a route in **Route manager**, click **Open route folder**, and edit its `meta.py` to change that route’s scheduler. The next recording, replay or run loads your changes. The file includes a single-pass navigation example. Only use routes whose Python code you trust.
+
+`./user_data/` holds character templates, routes, per-account overrides, and daily reports created by this project.
 ok-script stores task and UI settings in `configs/`, logs in `logs/`, and diagnostic screenshots in `screenshots/` at the installation root.
 
 ## 📥 Download & Install
