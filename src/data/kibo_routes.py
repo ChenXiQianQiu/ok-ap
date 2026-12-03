@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import os
+from collections import deque
 from dataclasses import dataclass, replace
 from itertools import chain
 from pathlib import Path
@@ -15,10 +16,12 @@ from PySide6.QtCore import QFile
 
 from src.core.user_data import KIBO_ROUTE_DIR
 from src.data.game_map import map_catalog
-from src.data.kibo_templates import KiboTemplate, KiboTemplateStore
 
 SITE_RADIUS = 14.0
-SAME_SITE = 5.0
+
+
+class DisconnectedSegment(ValueError):
+    """A replacement would leave the following segment out of reach."""
 
 
 def _xz(values):
@@ -33,35 +36,41 @@ class RoutePose:
     xz: tuple[float, float]
     flying: bool
     jump: bool = False
-    meters: int | None = None
-    scene: bytes = b""  # Normalized grayscale scenery for airborne visual feedback.
-    marker: tuple[float, float] | None = None  # normalized 960x540 scene marker
-    lift: int = 0  # observed climb/descent intent, used only to choose a first probe
+    scene: bytes = b""
+    lift: int = 0
 
     def dump(self):
-        return [self.xz, self.flying, self.jump, self.meters, base64.b64encode(self.scene).decode("ascii"),
-                self.marker, self.lift]
+        return [self.xz, self.flying, self.jump, base64.b64encode(self.scene).decode("ascii"), self.lift]
 
     @classmethod
-    def load(cls, row):
-        xz, flying, jump, meters, scene, marker, *hint = row
-        lift = hint[0] if hint else 0
-        if len(hint) > 1 or lift not in (-1, 0, 1):
+    def load(cls, row, *, legacy=False):
+        if legacy:
+            # Old recordings stored the distance and screen position of a map marker.
+            xz, flying, jump, _, scene, _, *hint = row
+            (lift,) = hint or [0]
+        else:
+            xz, flying, jump, scene, lift = row
+        if lift not in (-1, 0, 1):
             raise ValueError("Invalid vertical direction")
         if type(flying) is not bool or type(jump) is not bool:
             raise ValueError("Invalid movement mode")
-        if meters is not None and (type(meters) is not int or meters < 0):
-            raise ValueError("Invalid tracker range")
         scene = base64.b64decode(scene, validate=True)
         if flying and not scene:
             raise ValueError("Missing flight observation")
-        return cls(_xz(xz), flying, jump, meters, scene, _xz(marker) if marker is not None else None, lift)
+        return cls(_xz(xz), flying, jump, scene, lift)
 
 
-@dataclass(frozen=True)
-class RouteSegment:
-    site: tuple[float, float]  # Tracked map pin, independent of where the player stopped.
-    path: tuple[RoutePose, ...]
+def _endpoints(file):
+    with file.open("rb") as stream:
+        header = json.loads(stream.readline())
+        if "site" not in header:
+            return _xz(header["start"]), _xz(header["end"])
+        # V1 indexed the map pin. Decode only the first and last player fixes.
+        first = json.loads(stream.readline())
+        tail = deque(stream, maxlen=1)
+        if not tail:
+            raise ValueError(f"Missing route observations in {file.name}")
+        return _xz(first[0]), _xz(json.loads(tail[0])[0])
 
 
 @dataclass(frozen=True)
@@ -70,23 +79,32 @@ class KiboRoute:
     name: str
     area_id: int
     waypoint_id: int
-    kibo: KiboTemplate
+    origin: tuple[float, float]
     sites: tuple[tuple[float, float], ...] = ()
 
     def start(self, index):
-        return self.sites[index - 1] if index else map_catalog()[self.area_id].waypoint(self.waypoint_id).spawn_xz
+        return self.sites[index - 1] if index else self.origin
 
-    def segment(self, index):
+    def can_start(self, index, position):
+        if math.dist(position, self.start(index)) > SITE_RADIUS:
+            return False
+        if index == 0:
+            # Each lap teleports here, even after the first leg has been re-recorded.
+            spawn = map_catalog()[self.area_id].waypoint(self.waypoint_id).spawn_xz
+            return math.dist(position, spawn) <= SITE_RADIUS
+        return True
+
+    def segment(self, index) -> tuple[RoutePose, ...]:
         if not 0 <= index < len(self.sites):
             raise IndexError(index)
         with (self.directory / f"{index + 1:04}.jsonl").open(encoding="utf-8") as stream:
-            header = json.loads(next(stream))
-            path = tuple(RoutePose.load(json.loads(line)) for line in stream)
-        if (_xz(header["site"]) != self.sites[index] or len(path) < 2
-                or math.dist(path[0].xz, self.start(index)) > SITE_RADIUS
-                or math.dist(path[-1].xz, self.sites[index]) > SITE_RADIUS):
+            header = json.loads(stream.readline())
+            legacy = "site" in header
+            path = tuple(RoutePose.load(json.loads(line), legacy=legacy) for line in stream)
+        if (len(path) < 2 or path[-1].xz != self.sites[index] or not self.can_start(index, path[0].xz)
+                or (not legacy and path[0].xz != _xz(header["start"]))):
             raise ValueError(f"Invalid route segment {index + 1}")
-        return RouteSegment(self.sites[index], path)
+        return path
 
 
 def _write_lines(file, records):
@@ -109,9 +127,12 @@ class KiboRouteStore:
     def __init__(self, directory=KIBO_ROUTE_DIR):
         self.directory = Path(directory)
 
-    def create(self, name, area, waypoint, item):
+    def create(self, name, area, waypoint, origin):
         if not name.strip() or waypoint.spawn_xz is None or waypoint.target_scene_id != area.scene_id:
             raise ValueError("Invalid route origin")
+        origin = _xz(origin)
+        if math.dist(origin, waypoint.spawn_xz) > SITE_RADIUS:
+            raise ValueError("Route origin is too far from the waypoint")
         key = str(uuid4())
         self.directory.mkdir(parents=True, exist_ok=True)
         # Windows creates TemporaryDirectory with an owner-only ACL. A normal directory
@@ -120,12 +141,9 @@ class KiboRouteStore:
         with self._lock:
             folder.mkdir()
             try:
-                KiboTemplateStore(folder).snapshot(item)
-                # Publishing the manifest last makes a partially created route invisible.
-                _write_lines(folder / "route.json", [{"version": 1, "name": name.strip(), "area": area.id,
-                                                      "waypoint": waypoint.id, "kibo": item.uuid}])
+                _write_lines(folder / "route.json", [{"version": 2, "name": name.strip(), "area": area.id,
+                                                      "waypoint": waypoint.id, "origin": origin}])
             except BaseException:
-                (folder / item.filename).unlink(missing_ok=True)
                 folder.rmdir()
                 raise
         return self.load(key)
@@ -140,21 +158,25 @@ class KiboRouteStore:
         folder = self._folder(key)
         with self._lock:
             data = json.loads((folder / "route.json").read_text(encoding="utf-8"))
-            if data["version"] != 1:
+            if data["version"] not in (1, 2):
                 raise ValueError("Unsupported route version")
             area = map_catalog()[data["area"]]
             waypoint = area.waypoint(data["waypoint"])
-            item = KiboTemplateStore(folder).get(data["kibo"])
-            # Segment coordinates are also in the small header of each file. A segment
-            # replacement or append has a single atomic commit, with no dangling index.
+            origin = _xz(data["origin"]) if data["version"] == 2 else waypoint.spawn_xz
             sites = []
             files = sorted(folder.glob("*.jsonl"), key=lambda p: int(p.stem))
             for i, file in enumerate(files, 1):
                 if file.name != f"{i:04}.jsonl":
                     raise ValueError(f"Missing route segment {i}")
-                with file.open(encoding="utf-8") as stream:
-                    sites.append(_xz(json.loads(stream.readline())["site"]))
-            return KiboRoute(folder, data["name"], area.id, waypoint.id, item, tuple(sites))
+                start, end = _endpoints(file)
+                if i == 1:
+                    origin = start
+                # Check continuity when opening a segment for playback. Old routes
+                # with a gap between player fixes must remain editable.
+                sites.append(end)
+            if waypoint.spawn_xz is None or math.dist(origin, waypoint.spawn_xz) > SITE_RADIUS:
+                raise ValueError("Invalid route origin")
+            return KiboRoute(folder, data["name"], area.id, waypoint.id, origin, tuple(sites))
 
     def folders(self):
         return sorted(file.parent.name for file in self.directory.glob("*/route.json"))
@@ -170,24 +192,24 @@ class KiboRouteStore:
             if not directory.moveToTrash():
                 raise OSError(directory.errorString())
 
-    def save_segment(self, route, index, segment):
+    def save_segment(self, route, index, path):
         with self._lock:
             current = self.load(route.directory.name)
-            if current.sites != route.sites or not 0 <= index <= len(current.sites):
+            if current != route or not 0 <= index <= len(current.sites):
                 raise ValueError("Route changed during recording")
-            if (len(segment.path) < 2 or math.dist(segment.path[0].xz, current.start(index)) > SITE_RADIUS
-                    or math.dist(segment.path[-1].xz, segment.site) > SITE_RADIUS):
-                raise ValueError("Recording does not connect the selected sites")
-            if index < len(current.sites) and math.dist(current.sites[index], segment.site) > SAME_SITE:
-                raise ValueError("Recording ends at a different spawn")
-            if any(i != index and math.dist(p, segment.site) <= SAME_SITE for i, p in enumerate(current.sites)):
-                raise ValueError("Repeated spawn")
-            site = current.sites[index] if index < len(current.sites) else _xz(segment.site)
-            if math.dist(segment.path[-1].xz, site) > SITE_RADIUS:
-                raise ValueError("Recording does not reach the original spawn")
+            if len(path) < 2:
+                raise ValueError("Missing route observations")
+            start, end = _xz(path[0].xz), _xz(path[-1].xz)
+            if not current.can_start(index, start):
+                raise ValueError("Recording does not connect to the route origin")
+            if index + 1 < len(current.sites):
+                following, _ = _endpoints(current.directory / f"{index + 2:04}.jsonl")
+                if math.dist(end, following) > SITE_RADIUS:
+                    raise DisconnectedSegment("Recording does not connect to the next segment")
             _write_lines(current.directory / f"{index + 1:04}.jsonl",
-                         chain([{"site": site}], (p.dump() for p in segment.path)))
-            return replace(current, sites=(*current.sites, site)) if index == len(current.sites) else current
+                         chain([{"start": start, "end": end}], (p.dump() for p in path)))
+            sites = (*current.sites[:index], end, *current.sites[index + 1:])
+            return replace(current, origin=start if index == 0 else current.origin, sites=sites)
 
 
 route_store = KiboRouteStore()

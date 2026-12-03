@@ -567,90 +567,6 @@ msgstr "「{point}」への到着を確認できませんでした。"
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "「{point}」に到着しました。現在のマップは{area}、X={x:.2f}、Z={z:.2f}、向きは{heading:.0f}°です。"
 
-#: src/gui/kibo_tab.py
-msgid "奇波管理"
-msgstr "キボ管理"
-
-#: src/gui/kibo_tab.py
-msgid "当前奇波"
-msgstr "現在のキボ"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "奇波名"
-msgstr "キボの名前"
-
-#: src/gui/kibo_tab.py
-msgid "正在截取奇波头像…"
-msgstr "キボのアイコンを取得中…"
-
-#: src/gui/kibo_tab.py
-msgid "当前画面没有完整且已发现的奇波。"
-msgstr "この画面には全体が見える発見済みのキボがいません。"
-
-#: src/gui/kibo_tab.py
-msgid "读写奇波模板失败。{error}"
-msgstr "キボのテンプレートを読み書きできませんでした。{error}"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "请输入奇波名。"
-msgstr "キボの名前を入力してください。"
-
-#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
-msgid "请在地图探索度页展开「星结奇波」。"
-msgstr "マップの探索度画面でキボの一覧を開いてください。"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "追踪奇波"
-msgstr "キボを追跡"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
-msgstr "マップの探索度画面でキボの一覧を開き、登録した名前で現在のエリアのキボを追跡します。"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "已追踪「{name}」。"
-msgstr "「{name}」を追跡中です。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "当前地区没有找到可追踪的「{name}」。"
-msgstr "現在のエリアに追跡できる「{name}」が見つかりませんでした。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "请先在奇波管理中注册「{name}」。"
-msgstr "先にキボ管理で「{name}」を登録してください。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认奇波追踪弹窗。"
-msgstr "キボの追跡確認ダイアログを確認できませんでした。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认「{name}」已开始追踪。"
-msgstr "「{name}」の追跡開始を確認できませんでした。"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "自动刷特殊奇波"
-msgstr "特殊なキボを探す"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
-msgstr "選択したキボを追跡して通常個体を倒します。特殊マークが現れたら停止して通知します。"
-
-#: src/patches/cascade_dropdown_patch.py
-msgid "选择奇波"
-msgstr "キボを選択"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "暂无可追踪点，稍后重新追踪「{name}」。"
-msgstr "現在追跡できる地点がありません。しばらくしてから「{name}」を再度追跡します。"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "请先在奇波管理中注册奇波，再选择追踪目标。"
-msgstr "キボ管理でキボを登録してから追跡対象を選択してください。"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "发现特殊奇波！已停止操作，请前往捕捉。"
-msgstr "特殊なキボを発見！操作を停止しました。捕まえに向かってください。"
-
 msgid "自动刷闪"
 msgstr "色違いキボ周回"
 
@@ -690,9 +606,6 @@ msgstr "選択区間を再記録"
 msgid "回放所选段"
 msgstr "選択区間を再生"
 
-msgid "开始录制"
-msgstr "記録開始"
-
 msgid "结束并保存"
 msgstr "終了して保存"
 
@@ -711,9 +624,6 @@ msgstr "区間の終点に到着しました。"
 msgid "正在读取初始传送点…"
 msgstr "開始転送地点を確認中…"
 
-msgid "正在确认起点并追踪奇波…"
-msgstr "始点を確認してキボを追跡中…"
-
 msgid "正在确认起点并回放…"
 msgstr "始点を確認して再生中…"
 
@@ -722,24 +632,6 @@ msgstr "先に実行中のタスクを停止してください。"
 
 msgid "请站到一个已解锁的传送点旁，再新建路线。"
 msgstr "解放済みの転送地点のそばでルートを作成してください。"
-
-msgid "无法确认追踪标记的地图坐标。"
-msgstr "追跡マーカーの座標を確認できませんでした。"
-
-msgid "未能确认已取消上一次追踪。"
-msgstr "前の追跡の解除を確認できませんでした。"
-
-msgid "追踪到了重复的刷新点 {number}，正在重新追踪。"
-msgstr "出現地点 {number} は登録済みです。再追跡します。"
-
-msgid "追踪坐标与本段终点不符，正在重新追踪。"
-msgstr "追跡地点が区間の終点と異なります。再追跡します。"
-
-msgid "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
-msgstr "出現地点 {number}（{x:.1f}, {z:.1f}）を追跡中です。"
-
-msgid "录制中，到达刷新点后点击「结束并保存」。"
-msgstr "記録中です。出現地点に着いたら「終了して保存」を押してください。"
 
 msgid "未能确认骑乘状态。"
 msgstr "騎乗状態を確認できませんでした。"
@@ -761,9 +653,6 @@ msgstr "位置または騎乗状態を確認できません。この区間を再
 
 msgid "定位中断期间发生了位移，请重新录制这一段。"
 msgstr "測位が途切れた間に移動しています。区間を再記録してください。"
-
-msgid "尚未到达指定刷新点，本段录制未保存。"
-msgstr "指定の出現地点に到着していないため記録を保存しませんでした。"
 
 msgid "游戏窗口已失去焦点。"
 msgstr "ゲームウィンドウのフォーカスが外れました。"
@@ -812,3 +701,18 @@ msgstr "現在地を取得できませんでした。ゲームの操作画面に
 
 msgid "路线已创建，可点击「录制下一段」。"
 msgstr "ルートを作成しました。「次の区間を記録」から記録を開始できます。"
+
+msgid "正在确认录制起点…"
+msgstr "記録の開始地点を確認中…"
+
+msgid "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "最初のワープ地点か直前の地点に立ち、「次の区間を記録」を押します。保存時のキャラクターの座標が新しい終点になります。"
+
+msgid "录制中，到达下一点后停稳，点击「结束并保存」。"
+msgstr "記録中です。次の地点で立ち止まり、「終了して保存」を押してください。"
+
+msgid "尚未离开起点，请移动到下一点后再保存。"
+msgstr "まだ開始地点にいます。次の地点まで移動してから保存してください。"
+
+msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
+msgstr "新しい終点が次の区間の始点から離れすぎているため、元の区間を残しました。次の区間の始点付近で記録を終了してください。"

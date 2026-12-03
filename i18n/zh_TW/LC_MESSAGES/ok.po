@@ -470,90 +470,6 @@ msgstr "未能確認傳送到「{point}」。"
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "已傳送至「{point}」。目前地圖為{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 
-#: src/gui/kibo_tab.py
-msgid "奇波管理"
-msgstr "奇波管理"
-
-#: src/gui/kibo_tab.py
-msgid "当前奇波"
-msgstr "目前的奇波"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "奇波名"
-msgstr "奇波名稱"
-
-#: src/gui/kibo_tab.py
-msgid "正在截取奇波头像…"
-msgstr "正在擷取奇波頭像…"
-
-#: src/gui/kibo_tab.py
-msgid "当前画面没有完整且已发现的奇波。"
-msgstr "目前畫面中沒有完整顯示的已發現奇波。"
-
-#: src/gui/kibo_tab.py
-msgid "读写奇波模板失败。{error}"
-msgstr "讀寫奇波範本失敗。{error}"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "请输入奇波名。"
-msgstr "請輸入奇波名稱。"
-
-#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
-msgid "请在地图探索度页展开「星结奇波」。"
-msgstr "請在地圖探索度頁展開「星結奇波」。"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "追踪奇波"
-msgstr "追蹤奇波"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
-msgstr "在地圖探索度頁展開「星結奇波」，依登錄名稱追蹤目前地區的奇波。"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "已追踪「{name}」。"
-msgstr "已追蹤「{name}」。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "当前地区没有找到可追踪的「{name}」。"
-msgstr "目前地區找不到可追蹤的「{name}」。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "请先在奇波管理中注册「{name}」。"
-msgstr "請先在奇波管理中登錄「{name}」。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认奇波追踪弹窗。"
-msgstr "無法確認奇波追蹤對話框。"
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认「{name}」已开始追踪。"
-msgstr "無法確認是否已開始追蹤「{name}」。"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "自动刷特殊奇波"
-msgstr "自動刷特殊奇波"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
-msgstr "追蹤所選奇波並清理普通個體。發現特殊標記時停止並通知。"
-
-#: src/patches/cascade_dropdown_patch.py
-msgid "选择奇波"
-msgstr "選擇奇波"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "暂无可追踪点，稍后重新追踪「{name}」。"
-msgstr "暫無可追蹤點，稍後重新追蹤「{name}」。"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "请先在奇波管理中注册奇波，再选择追踪目标。"
-msgstr "請先在奇波管理中註冊奇波，再選擇追蹤目標。"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "发现特殊奇波！已停止操作，请前往捕捉。"
-msgstr "發現特殊奇波！已停止操作，請前往捕捉。"
-
 msgid "自动刷闪"
 msgstr "自動刷閃"
 
@@ -593,9 +509,6 @@ msgstr "重錄所選段"
 msgid "回放所选段"
 msgstr "回放所選段"
 
-msgid "开始录制"
-msgstr "開始錄製"
-
 msgid "结束并保存"
 msgstr "結束並儲存"
 
@@ -614,9 +527,6 @@ msgstr "已抵達本段終點。"
 msgid "正在读取初始传送点…"
 msgstr "正在讀取初始傳送點…"
 
-msgid "正在确认起点并追踪奇波…"
-msgstr "正在確認起點並追蹤奇波…"
-
 msgid "正在确认起点并回放…"
 msgstr "正在確認起點並回放…"
 
@@ -625,24 +535,6 @@ msgstr "請先停止正在執行的任務。"
 
 msgid "请站到一个已解锁的传送点旁，再新建路线。"
 msgstr "請站到一個已解鎖的傳送點旁，再新增路線。"
-
-msgid "无法确认追踪标记的地图坐标。"
-msgstr "無法確認追蹤標記的地圖座標。"
-
-msgid "未能确认已取消上一次追踪。"
-msgstr "未能確認已取消上一次追蹤。"
-
-msgid "追踪到了重复的刷新点 {number}，正在重新追踪。"
-msgstr "追蹤到了重複的刷新點 {number}，正在重新追蹤。"
-
-msgid "追踪坐标与本段终点不符，正在重新追踪。"
-msgstr "追蹤座標與本段終點不符，正在重新追蹤。"
-
-msgid "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
-msgstr "已追蹤刷新點 {number}（{x:.1f}, {z:.1f}）。"
-
-msgid "录制中，到达刷新点后点击「结束并保存」。"
-msgstr "錄製中，抵達刷新點後點選「結束並儲存」。"
 
 msgid "未能确认骑乘状态。"
 msgstr "未能確認騎乘狀態。"
@@ -664,9 +556,6 @@ msgstr "無法確認位置或騎乘狀態，請重新錄製這一段。"
 
 msgid "定位中断期间发生了位移，请重新录制这一段。"
 msgstr "定位中斷期間發生了位移，請重新錄製這一段。"
-
-msgid "尚未到达指定刷新点，本段录制未保存。"
-msgstr "尚未抵達指定刷新點，本段錄製未儲存。"
 
 msgid "游戏窗口已失去焦点。"
 msgstr "遊戲視窗已失去焦點。"
@@ -715,3 +604,18 @@ msgstr "無法讀取目前位置。請返回遊戲主畫面，站到起始傳送
 
 msgid "路线已创建，可点击「录制下一段」。"
 msgstr "路線已建立，可點選「錄製下一段」。"
+
+msgid "正在确认录制起点…"
+msgstr "正在確認錄製起點…"
+
+msgid "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "站在起始傳送點或上一點，點擊「錄製下一段」。儲存時的角色座標就是新終點。"
+
+msgid "录制中，到达下一点后停稳，点击「结束并保存」。"
+msgstr "錄製中，到達下一點後停穩，點擊「結束並儲存」。"
+
+msgid "尚未离开起点，请移动到下一点后再保存。"
+msgstr "尚未離開起點，請移動到下一點後再儲存。"
+
+msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
+msgstr "新終點離下一段起點太遠，已保留原路段。請在下一段起點附近結束錄製。"

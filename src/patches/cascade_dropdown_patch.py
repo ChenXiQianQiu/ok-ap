@@ -40,9 +40,9 @@ class GroupedDropDownEditor(ConfigEditor):
 
 
 class LiveDropDownEditor(ConfigEditor):
-    """Rebuild named choices on opening, so user registrations and renames are immediately available."""
+    """Refresh the available choices whenever the menu opens."""
 
-    def __init__(self, description, config, key, provider, placeholder="选择奇波"):
+    def __init__(self, description, config, key, provider, placeholder):
         self.provider = provider
         self.placeholder = placeholder
         self.button = Button()
@@ -80,7 +80,7 @@ def install_cascade_dropdown_patch():
         spec = (config_type or {}).get(key)
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and callable(spec.get("options_provider")):
             return LiveDropDownEditor(config_desc, config, key, spec["options_provider"],
-                                      spec.get("placeholder", "选择奇波"))
+                                      spec.get("placeholder", key))
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and spec.get("option_groups"):
             return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"], spec.get("option_labels"))
         if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):

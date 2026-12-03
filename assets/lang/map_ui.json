@@ -1,20 +1,4 @@
 {
-    "exploration": {
-        "zh_CN": {"pattern": "探索度"},
-        "zh_TW": {"pattern": "探索度"},
-        "en_US": {"pattern": "(?i)exploration"},
-        "ja_JP": {"pattern": "探索度|探索率"},
-        "ko_KR": {"pattern": "탐색도|탐사도"},
-        "es_ES": {"pattern": "(?i)exploraci[oó]n"}
-    },
-    "district_kibos": {
-        "zh_CN": {"pattern": "星结奇波"},
-        "zh_TW": {"pattern": "星結奇波"},
-        "en_US": {"pattern": "(?i)kibo"},
-        "ja_JP": {"pattern": "キボ"},
-        "ko_KR": {"pattern": "키보"},
-        "es_ES": {"pattern": "(?i)kibo"}
-    },
     "mount": {
         "zh_CN": {"pattern": "^骑乘$"},
         "zh_TW": {"pattern": "^騎乘$"},
@@ -70,38 +54,6 @@
         "ja_JP": {"pattern": "^(?:追跡|追跡解除|追跡する)$"},
         "ko_KR": {"pattern": "^(?:추적|추적 해제)$"},
         "es_ES": {"pattern": "^(?:Seguir|Dejar de seguir)$"}
-    },
-    "kibo_tracking_prompt": {
-        "zh_CN": {"pattern": "是否追踪(?:该|此)奇波"},
-        "zh_TW": {"pattern": "是否追蹤(?:該|此)奇波"},
-        "en_US": {"pattern": "(?i)track (?:this|the) kibo"},
-        "ja_JP": {"pattern": "(?:キボ|キボル).*追跡しますか"},
-        "ko_KR": {"pattern": "키보.*추적.*[까요]"},
-        "es_ES": {"pattern": "(?i)seguir (?:a )?(?:este|el) kibo"}
-    },
-    "start_tracking": {
-        "zh_CN": {"pattern": "^追踪$"},
-        "zh_TW": {"pattern": "^追蹤$"},
-        "en_US": {"pattern": "(?i)^track$"},
-        "ja_JP": {"pattern": "^追跡(?:する)?$"},
-        "ko_KR": {"pattern": "^추적$"},
-        "es_ES": {"pattern": "(?i)^seguir$"}
-    },
-    "stop_tracking": {
-        "zh_CN": {"pattern": "^取消追踪$"},
-        "zh_TW": {"pattern": "^取消追蹤$"},
-        "en_US": {"pattern": "(?i)^(?:untrack|stop tracking)$"},
-        "ja_JP": {"pattern": "^追跡(?:を)?(?:解除|中止)$"},
-        "ko_KR": {"pattern": "^추적\\s*(?:해제|취소)$"},
-        "es_ES": {"pattern": "(?i)^dejar de seguir$"}
-    },
-    "no_trackable_kibo": {
-        "zh_CN": {"pattern": "(?:暂无|没有|无可|未找到|未发现).{0,10}(?:追踪|追蹤).{0,6}(?:奇波|目标)"},
-        "zh_TW": {"pattern": "(?:暫無|沒有|無可|未找到|未發現).{0,10}追蹤.{0,6}(?:奇波|目標)"},
-        "en_US": {"pattern": "(?i)(?:no .{0,18}(?:to track|trackable)|no .{0,12}(?:kibo|target).{0,16}available)"},
-        "ja_JP": {"pattern": "追跡(?:できる|可能な).{0,12}(?:いません|ありません|見つかりません)"},
-        "ko_KR": {"pattern": "추적(?:할 수 있는| 가능한).{0,12}(?:없|존재하지)"},
-        "es_ES": {"pattern": "(?i)no (?:hay|se encontraron).{0,25}(?:rastrear|seguir)"}
     },
     "locked": {
         "zh_CN": {"pattern": "未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"},

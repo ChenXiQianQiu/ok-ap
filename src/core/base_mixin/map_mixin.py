@@ -5,14 +5,11 @@ import unicodedata
 from contextlib import suppress
 from difflib import SequenceMatcher
 
-import cv2
 from ok import Box
 
 from src.data.game_map import map_catalog
-from src.data.kibo_templates import KiboTemplate, kibo_store, match_kibo
 from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
-from src.image.kibo_portraits import read_kibo_panel
 from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
@@ -31,18 +28,6 @@ class WaypointLockedError(MapUnavailableError):
 
 class MapLocalizationError(MapUnavailableError):
     """Too little terrain or player-marker evidence for a reliable position."""
-
-
-class KiboNotInDistrict(MapUnavailableError):
-    """Scrolled the district's complete discovered list without finding the registered portrait."""
-
-
-class KiboTrackingUnavailable(MapUnavailableError):
-    """The selected portrait did not produce a trackable spawn."""
-
-
-class NoTrackableKibo(KiboTrackingUnavailable):
-    """The game explicitly reported that this Kibo has no remaining spawn."""
 
 
 TITLE = (0.015, 0.009, 0.24, 0.079)
@@ -88,112 +73,6 @@ def _named_box(boxes, names, other_names=()):
 
 
 class MapMixin:
-    def registered_kibos(self) -> tuple[KiboTemplate, ...]:
-        """读取当前已保存的奇波名字、稳定 UUID 和 BGR 模板。"""
-        return kibo_store.templates()
-
-    def exploration_districts(self, area_id):
-        """打开区域地图，逐个展示探索分区的奇波列表。调用方找到目标后可直接离开。"""
-        self.open_region_map(area_id)
-        for frame in self.loop(time_out=5, raise_if_time_out=False):
-            if button := self._map_text(frame, "exploration", (0.89, 0.51, 1.0, 0.86)):
-                self.click(button[0], after_sleep=0.45)
-                break
-        else:
-            return  # 城镇等地图没有探索度。
-        seen = set()
-        previous = None
-        while True:
-            expand_after = self.active_time() + 0.6
-            for frame in self.loop(time_out=5, raise_if_time_out=False):
-                if read_kibo_panel(frame) is None:
-                    if self.active_time() >= expand_after:
-                        if header := self._map_text(frame, "district_kibos", (0.68, 0.28, 0.98, 0.39)):
-                            self.click(header[0], after_sleep=0.45)
-                        expand_after = self.active_time() + 0.8
-                    self.sleep(0.10)
-                    continue
-                title = "".join(b.name for b in self.ocr(0.73, 0.072, 0.935, 0.129, frame=frame)).strip()
-                if title and title != previous:
-                    break
-                self.sleep(0.12)
-            else:
-                return
-            if title in seen:
-                return
-            seen.add(title)
-            yield title
-            previous = title
-            self.click_relative(0.968, 0.101, after_sleep=0.45)
-
-    def _select_exploration_kibo(self, name, targets, library):
-        previous_list = previous_center = None
-        scrolling_up = True
-        for frame in self.loop(time_out=45, raise_if_time_out=False):
-            panel = read_kibo_panel(frame)
-            if panel is None:
-                raise MapUnavailableError(self.tr("请在地图探索度页展开「星结奇波」。"))
-            for portrait in panel.portraits:
-                item = match_kibo(portrait.image, library)
-                if item in targets:
-                    # 等到两帧中的同一头像停在同一位置，再点击，防止误点滚动中的相邻行。
-                    if previous_center and math.dist(portrait.center, previous_center) <= 3:
-                        self.click(*portrait.center, after_sleep=0.25)
-                        return item
-                    previous_center = portrait.center
-                    self.sleep(0.12)
-                    break
-            else:
-                previous_center = None
-                if previous_list is not None and cv2.absdiff(panel.thumbnail, previous_list).mean() < 1.2:
-                    if not scrolling_up:
-                        break
-                    scrolling_up = False
-                previous_list = panel.thumbnail
-                # 从任意滚动位置开始，先回到顶端，再用有重叠的小步幅向下查找。
-                self.scroll(*panel.scroll_center, 210 if scrolling_up else -40)
-                self.sleep(0.30)
-        raise KiboNotInDistrict(self.tr("当前地区没有找到可追踪的「{name}」。").format(name=name))
-
-    def track_kibo(self, name_or_id: str | KiboTemplate) -> KiboTemplate:
-        """从已展开的探索度列表按注册名或 UUID 追踪，确认详情按钮已经显示取消追踪。"""
-        if isinstance(name_or_id, KiboTemplate):
-            # A copied route owns this portrait even on an empty installation.
-            targets = library = (name_or_id,)
-        else:
-            library = self.registered_kibos()
-            key = name_or_id.strip()
-            targets = tuple(item for item in library if item.uuid == key) or tuple(
-                item for item in library if item.name == key)
-        if not targets:
-            raise MapUnavailableError(self.tr("请先在奇波管理中注册「{name}」。").format(name=key))
-        item = self._select_exploration_kibo(targets[0].name, targets, library)
-        for frame in self.loop(time_out=5, raise_if_time_out=False):
-            if self._map_text(frame, "kibo_tracking_prompt", (0.30, 0.46, 0.70, 0.53)):
-                confirm = self.ocr(0.56, 0.58, 0.73, 0.65, frame=frame,
-                                   match=self.lang.example.matchers_for_all_locales("confirm_button"))
-                if confirm:
-                    self.click(confirm[0], after_sleep=0.3)
-                    break
-            if self._map_text(frame, "no_trackable_kibo", SWITCH_NOTICES):
-                raise NoTrackableKibo(item.name)
-            self.sleep(0.12)
-        else:
-            raise KiboTrackingUnavailable(self.tr("未能确认奇波追踪弹窗。"))
-
-        pressed = False
-        footer = (0.76, 0.89, 0.99, 0.955)
-        for frame in self.loop(time_out=7, raise_if_time_out=False):
-            if self._map_text(frame, "stop_tracking", footer):
-                return item
-            if not pressed and (button := self._map_text(frame, "start_tracking", footer)):
-                self.click(button[0], after_sleep=0.25)
-                pressed = True
-            elif self._map_text(frame, "no_trackable_kibo", SWITCH_NOTICES):
-                raise NoTrackableKibo(item.name)
-            self.sleep(0.12)
-        raise KiboTrackingUnavailable(self.tr("未能确认「{name}」已开始追踪。").format(name=item.name))
-
     def _map_names(self, kind, entry):
         return [entry.name, *self.lang.map_names.matchers_for_all_locales(f"{kind}_{entry.id}")]
 
@@ -221,7 +100,7 @@ class MapMixin:
                 self.sleep(0.12)
         raise MapUnavailableError("Could not return from the map to the game HUD")
 
-    def _await_view(self, area=None, *, switching=False, prior_locks=()):
+    def _await_view(self, area, *, switching=False, prior_locks=()):
         for frame in self.loop(time_out=7, raise_if_time_out=False):
             if view := locate_map_view(frame, area):
                 return view
@@ -232,14 +111,14 @@ class MapMixin:
                         for old in prior_locks
                     ):
                         raise MapLockedError(f"Map {area.id} is locked")
-        raise MapLocalizationError(f"Could not register terrain for map {area.id if area else 'under player'}")
+        raise MapLocalizationError(f"Could not register terrain for map {area.id}")
 
     def _open_player_map(self):
         self._return_map_hud()
         next_press = 0
         for frame in self.loop(time_out=9, raise_if_time_out=False):
             if self._map_text(frame, "region_title", TITLE) or self._map_text(frame, "world_title", WORLD_BUTTON):
-                # 有追踪时按 M 可能直接打开上次的详情，遮住探索度和世界地图入口。
+                # 按 M 可能直接打开上次的详情，遮住世界地图入口。
                 if self._map_text(frame, "track", PANEL_ACTIONS) or self._map_text(frame, "travel", PANEL_ACTIONS):
                     self.send_key("esc", down_time=0.08, after_sleep=0.4)
                     continue
@@ -340,18 +219,16 @@ class MapMixin:
         self._open_player_map()
         return self._await_view(home)
 
-    def open_region_map(self, area_id: int | None = None) -> MapView:
-        """Open the player's region or browse a specified area. Entering home changes the actual scene."""
-        area = map_catalog()[area_id] if area_id is not None else None
+    def open_region_map(self, area_id: int) -> MapView:
+        """Open the requested area. Entering home changes the actual scene."""
+        area = map_catalog()[area_id]
         self._open_player_map()
         # Give the terrain time to fade in. The world button remains usable in full fog.
         for frame in self.loop(time_out=3, raise_if_time_out=False):
             if view := locate_map_view(frame):
-                if area is None or view.area.id == area.id:
+                if view.area.id == area.id:
                     return view
                 break
-        if area is None:
-            raise MapLocalizationError("No visible terrain to identify the current region")
         if area.is_home:
             return self._enter_map_home(area)
 

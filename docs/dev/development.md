@@ -21,23 +21,24 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
-| `src/core/user_data.py` | 角色和奇波模板、账号覆盖和日常汇总的持久化路径 |
+| `src/core/user_data.py` | 角色模板、刷闪路线、账号覆盖和日常汇总的持久化路径 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 的 `META` 字典声明默认调度器和三名队员。`Combat` 校验元数据与实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
-| `src/image/team_portraits.py`、`src/image/kibo_portraits.py` | 客户区队伍槽位、出战标记、探索度列表的奇波头像提取与匹配 |
+| `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
-| `src/data/char_templates.py`、`src/data/kibo_templates.py` | 本机角色头像与绑定索引、用户命名的奇波 PNG 的读写 |
+| `src/data/char_templates.py`、`src/data/kibo_routes.py` | 本机角色头像与绑定索引、刷闪路线的读写 |
 | `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition` |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
 | `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
+| `src/tasks/kibo_routes/` | 刷闪路线的分段录制、回放与飞行控制 |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 账号配置、角色管理和奇波管理页 |
+| `src/gui/` | 账号配置、角色管理和刷闪路径管理页 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
@@ -100,20 +101,11 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 
 ## 用户数据与实机配队
 
-### 奇波注册与追踪
+### 固定路线刷闪
 
-在「奇波管理」保存后，每个 `user_data/kibo/<uuid>.png` 同时保存头像和注册名，名字写入 PNG 的 `kibo_name` 文本字段。改名会保留 UUID，其他外观也可以使用同一个名字。
+`src/tasks/onetime/shiny_route_task.py` 驱动路线编辑和自动刷闪。新建时从小地图确认起始传送点，必要时用区域地图定位。编辑器在执行器线程上录制和回放，通过事件传递取消与保存请求。录制从上一点直接开始，首段从起始传送点开始。开始和保存都用 `capture_manual_frame` 获取新帧。保存时的玩家坐标决定终点，录制与回放均无需选择奇波或点击地图追踪。
 
-任务在游戏已展开当前地区「星结奇波」时调用以下接口。使用名字会查找该名下的任一已注册外观，也可传 UUID 指定一张模板。成功时详情页显示「取消追踪」，找不到目标或无法验证追踪时抛出 `MapUnavailableError`。
-
-```python
-templates = self.registered_kibos()        # 每项包含 uuid、name 和 BGR 图像 image
-tracked = self.track_kibo("雾球蛙")         # 与管理页填写的名字一致
-```
-
-`exploration_districts(area_id)` 依次打开区域地图中各分区的奇波列表。「自动刷特殊奇波」保存用户所选头像的 UUID，从追踪详情读取当次地图头像和地点。场景识别位于 `src/image/kibo_hunt.py`，飞行、遇阻恢复、清怪和等待刷新由 `src/tasks/onetime/special_kibo_task.py` 编排。
-
-固定路线由 `src/tasks/onetime/shiny_route_task.py` 驱动。录制时，首次匹配的奇波头像确定重试分区，目标坐标通过核对后才开始录制。编辑器在执行器线程上完成追踪、录制和回放，取消与保存通过事件传递。`src/image/route_navigation.py` 使用区域底图配准小地图，读取世界 X/Z 和朝向。「回放所选段」和自动刷闪都按已保存的路段坐标前进。`src/tasks/kibo_routes/navigation.py` 根据实际速度选择录制折线上的前方目标，用小地图反馈修正转向，用录制的场景地标校正飞行。失焦、取消或长时间收不到新帧时松开移动键。地标图采用统一画幅，保存在路线目录中。
+`src/image/route_navigation.py` 使用区域底图配准小地图，读取世界 X/Z 和朝向。`src/tasks/kibo_routes/navigation.py` 根据实际速度选择录制折线上的前方目标，用小地图反馈修正转向，用录制的升降动作和场景地标校正飞行。失焦、取消或长时间收不到新帧时松开移动键。单段回放和自动刷闪都以轨迹末点核对到达位置。
 
 自动刷闪到点后下坐骑，从当前视角开始，每转约 90° 按一次鼠标中键，原地扫一圈。索敌或战后起飞时若主界面角色按钮在亮色背景上漏识别，任务会在同一帧核对队伍槽位、小地图玩家箭头和步行时的骑乘提示，再执行索敌或起飞。中立奇波身上出现带红晕的白色星标时，立即调用 `combat.combat_once()`。本任务的 `ShinyRouteCombat` 将锁定星标也视为入战信号，角色动作和切人仍由原战斗调度器负责。当一次战斗已持续 45 秒且仍能看到锁定星标时，任务会重新取帧确认，再向侧后方拉开并朝目标跳进，换角度接战。左右两侧各试一次后仍持续锁定，会报告本点未能清空。换位期间照常检查闪光。
 
@@ -123,9 +115,9 @@ tracked = self.track_kibo("雾球蛙")         # 与管理页填写的名字一�
 
 实机在距目标 101 米处出现过金圈与徽章底座连成一片的情况，见 `tests/fixtures/kibo/shiny_gold_ring.png`。当时任务凭徽章和距离文字暂停。现在遇到这种画面，若徽章形状、底座上方的色带和金圈外缘都吻合，也能直接暂停。边缘证据不足时仍会核对距离文字。暂停后由玩家接手捕捉。
 
-「自动刷特殊奇波」还会检查角色附近的发现提示。`special_kibo_alert` 在红色感叹号周围查找薄荷色圆环，要求至少三分之一的采样方向在同一半径上能区分圆环内外两侧。骑乘时衣摆与天空重叠的误报样本见 `tests/fixtures/kibo/rider_sky.png`。
+`src/data/kibo_routes.py` 负责路线格式。每条路线在 `user_data/kibo_route/` 下有独立目录。第二版 `route.json` 保存名称、区域、起始传送点 ID 和建路线时的坐标。路段从 `0001.jsonl` 起连续编号，首行索引实测起止坐标，后续每行记录 X/Z、骑乘、跳跃、飞行参照和升降方向。录完第一段后，列表起点取第一帧的位置。重录时核对前后段衔接，完整写入后原子替换单段文件。
 
-`src/data/kibo_routes.py` 负责可移植的路线格式。每个子目录含 `route.json`、保留名字的奇波 PNG 和从 `0001.jsonl` 开始的编号路段。每段首行保存刷新点坐标，后续每行是一次空间观测。分段文件完整写入后原子替换，重录保留相邻段。地图按随程序发布的区域和传送点 ID 查询，奇波匹配直接读取路线内的头像。
+兼容读取第一版路线。旧段的 `site` 是地图标记，读取时改用轨迹首尾坐标，忽略头像、标记位置和追踪距离。追加或重录只写当前段，允许同一目录混用两种路段格式。
 
 ### 角色模板与账号数据
 

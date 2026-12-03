@@ -51,13 +51,9 @@ base class (`BaseChar`). Select **Default** to restore that binding. Multiple po
 across UI languages and party positions.
 To back up character templates, keep the PNG files and `bindings.json` together in `./user_data/char/`.
 
-Expand the Kibo list in the map’s exploration panel, open **Kibo management**, and select **Capture**. Choose **Edit** beside a portrait, enter a name, and save. The **Track a Kibo** task finds that name in the current area and enables tracking.
+Stand near an unlocked teleport and create a named route in **Shiny route manager**. At the teleport or the previous endpoint, select **Record next segment**. Walk or fly to the next point, stop, and select **Finish and save**. Your character’s position becomes the endpoint. Recording and replay work without map tracking. You can re-record or replay individual segments. Select the route in **Hunt shiny Kibo** to repeat it. To transfer a route, copy its folder under `user_data/kibo_route/` to the same location in the other installation.
 
-Equip a flying mount and select a registered Kibo in **Hunt for special Kibo**. The task tracks and clears ordinary groups, checks again while waiting for respawns, and stops with a notification when a special marker appears.
-
-For a fixed route, stand beside the starting teleport point, open **Shiny route manager**, and create a route for a registered Kibo. Record or replay each segment separately, then select the route in **Hunt shiny Kibo**. To transfer it, copy its entire folder under `user_data/kibo_route/` to the same location in the other installation. The folder includes the Kibo portrait.
-
-`./user_data/` holds character templates, Kibo templates (`kibo/`), per-account overrides, and daily reports created by this project.
+`./user_data/` holds character templates, shiny routes, per-account overrides, and daily reports created by this project.
 ok-script stores task and UI settings in `configs/`, logs in `logs/`, and diagnostic screenshots in `screenshots/` at the installation root.
 
 ## 📥 Download & Install

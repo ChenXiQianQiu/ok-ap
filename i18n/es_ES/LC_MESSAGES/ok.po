@@ -483,90 +483,6 @@ msgstr "No se ha podido confirmar la llegada a {point}."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Has llegado a {point} en {area}. X={x:.2f}, Z={z:.2f}, orientación {heading:.0f}°."
 
-#: src/gui/kibo_tab.py
-msgid "奇波管理"
-msgstr "Gestión de kibos"
-
-#: src/gui/kibo_tab.py
-msgid "当前奇波"
-msgstr "Kibos visibles"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "奇波名"
-msgstr "Nombre del kibo"
-
-#: src/gui/kibo_tab.py
-msgid "正在截取奇波头像…"
-msgstr "Capturando los retratos de los kibos…"
-
-#: src/gui/kibo_tab.py
-msgid "当前画面没有完整且已发现的奇波。"
-msgstr "No hay ningún kibo descubierto cuyo retrato se vea completo."
-
-#: src/gui/kibo_tab.py
-msgid "读写奇波模板失败。{error}"
-msgstr "No se pudo leer o guardar la plantilla del kibo. {error}"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "请输入奇波名。"
-msgstr "Introduce el nombre del kibo."
-
-#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
-msgid "请在地图探索度页展开「星结奇波」。"
-msgstr "Abre la lista de kibos en el panel de exploración del mapa."
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "追踪奇波"
-msgstr "Rastrear un kibo"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
-msgstr "Despliega la lista de kibos en el panel de exploración del mapa para rastrear un kibo de esta zona por su nombre registrado."
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "已追踪「{name}」。"
-msgstr "Rastreando a «{name}»."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "当前地区没有找到可追踪的「{name}」。"
-msgstr "No se ha encontrado a «{name}» para rastrearlo en esta zona."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "请先在奇波管理中注册「{name}」。"
-msgstr "Registra primero a «{name}» en Gestión de kibos."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认奇波追踪弹窗。"
-msgstr "No se pudo confirmar el aviso de rastreo del kibo."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认「{name}」已开始追踪。"
-msgstr "No se pudo comprobar que se hubiera iniciado el rastreo de «{name}»."
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "自动刷特殊奇波"
-msgstr "Buscar kibos especiales"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
-msgstr "Sigue al kibo seleccionado y derrota a los grupos normales. Se detiene y avisa cuando aparece un marcador especial."
-
-#: src/patches/cascade_dropdown_patch.py
-msgid "选择奇波"
-msgstr "Seleccionar kibo"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "暂无可追踪点，稍后重新追踪「{name}」。"
-msgstr "No hay puntos disponibles. En breve se volverá a rastrear a {name}."
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "请先在奇波管理中注册奇波，再选择追踪目标。"
-msgstr "Registra un kibo en Gestión de kibos y selecciónalo como objetivo."
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "发现特殊奇波！已停止操作，请前往捕捉。"
-msgstr "¡Kibo especial a la vista! La tarea se ha detenido para que puedas capturarlo."
-
 msgid "自动刷闪"
 msgstr "Buscar Kibo variocolor"
 
@@ -606,9 +522,6 @@ msgstr "Volver a grabar el tramo"
 msgid "回放所选段"
 msgstr "Reproducir tramo"
 
-msgid "开始录制"
-msgstr "Iniciar grabación"
-
 msgid "结束并保存"
 msgstr "Finalizar y guardar"
 
@@ -627,9 +540,6 @@ msgstr "Se ha llegado al final del tramo."
 msgid "正在读取初始传送点…"
 msgstr "Leyendo el punto de teletransporte inicial…"
 
-msgid "正在确认起点并追踪奇波…"
-msgstr "Comprobando el inicio y rastreando al Kibo…"
-
 msgid "正在确认起点并回放…"
 msgstr "Comprobando el inicio y reproduciendo el tramo…"
 
@@ -638,24 +548,6 @@ msgstr "Detén primero la tarea en curso."
 
 msgid "请站到一个已解锁的传送点旁，再新建路线。"
 msgstr "Acércate a un punto de teletransporte desbloqueado antes de crear la ruta."
-
-msgid "无法确认追踪标记的地图坐标。"
-msgstr "No se pudieron confirmar las coordenadas del marcador."
-
-msgid "未能确认已取消上一次追踪。"
-msgstr "No se pudo confirmar la cancelación del rastreo anterior."
-
-msgid "追踪到了重复的刷新点 {number}，正在重新追踪。"
-msgstr "El punto {number} ya figura en esta ruta. Reintentando el rastreo."
-
-msgid "追踪坐标与本段终点不符，正在重新追踪。"
-msgstr "Las coordenadas no coinciden con el destino. Reintentando el rastreo."
-
-msgid "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
-msgstr "Rastreando el punto {number} ({x:.1f}, {z:.1f})."
-
-msgid "录制中，到达刷新点后点击「结束并保存」。"
-msgstr "Grabando. Pulsa Finalizar y guardar cuando llegues al punto."
 
 msgid "未能确认骑乘状态。"
 msgstr "No se pudo confirmar el estado de la montura."
@@ -677,9 +569,6 @@ msgstr "No se pudo confirmar la posición o la montura. Vuelve a grabar el tramo
 
 msgid "定位中断期间发生了位移，请重新录制这一段。"
 msgstr "El personaje se movió mientras no había posición. Vuelve a grabar el tramo."
-
-msgid "尚未到达指定刷新点，本段录制未保存。"
-msgstr "No se ha llegado al punto indicado. El tramo no se ha guardado."
 
 msgid "游戏窗口已失去焦点。"
 msgstr "La ventana del juego perdió el foco."
@@ -728,3 +617,18 @@ msgstr "No se pudo leer tu posición. Vuelve a la pantalla principal del juego, 
 
 msgid "路线已创建，可点击「录制下一段」。"
 msgstr "Ruta creada. Selecciona «Grabar siguiente tramo» para empezar."
+
+msgid "正在确认录制起点…"
+msgstr "Comprobando el punto de partida…"
+
+msgid "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "Sitúate en el teletransporte inicial o en el punto anterior y pulsa «Grabar siguiente tramo». Tu posición al guardar será el nuevo punto final."
+
+msgid "录制中，到达下一点后停稳，点击「结束并保存」。"
+msgstr "Grabando. Detente en el siguiente punto y pulsa «Finalizar y guardar»."
+
+msgid "尚未离开起点，请移动到下一点后再保存。"
+msgstr "Sigues en el punto de partida. Avanza hasta el siguiente punto antes de guardar."
+
+msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
+msgstr "El nuevo punto final está demasiado lejos del siguiente tramo. Se conservó el tramo original. Termina la grabación cerca del inicio del siguiente tramo."

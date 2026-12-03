@@ -480,90 +480,6 @@ msgstr "Could not verify arrival at {point}."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Arrived at {point} on {area}. X={x:.2f}, Z={z:.2f}, heading {heading:.0f}°."
 
-#: src/gui/kibo_tab.py
-msgid "奇波管理"
-msgstr "Kibo management"
-
-#: src/gui/kibo_tab.py
-msgid "当前奇波"
-msgstr "Current Kibo"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "奇波名"
-msgstr "Kibo name"
-
-#: src/gui/kibo_tab.py
-msgid "正在截取奇波头像…"
-msgstr "Capturing Kibo portraits…"
-
-#: src/gui/kibo_tab.py
-msgid "当前画面没有完整且已发现的奇波。"
-msgstr "No discovered Kibo is fully visible here."
-
-#: src/gui/kibo_tab.py
-msgid "读写奇波模板失败。{error}"
-msgstr "Could not read or write the Kibo template. {error}"
-
-#: src/gui/kibo_tab.py src/tasks/onetime/track_kibo_task.py
-msgid "请输入奇波名。"
-msgstr "Enter a Kibo name."
-
-#: src/gui/kibo_tab.py src/core/base_mixin/map_mixin.py
-msgid "请在地图探索度页展开「星结奇波」。"
-msgstr "Open the map’s exploration panel and expand the Kibo list."
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "追踪奇波"
-msgstr "Track a Kibo"
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "在地图探索度页展开「星结奇波」，按注册名追踪当前地区的奇波。"
-msgstr "Expand the Kibo list in the map’s exploration panel to track a Kibo in this area by its registered name."
-
-#: src/tasks/onetime/track_kibo_task.py
-msgid "已追踪「{name}」。"
-msgstr "Now tracking {name}."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "当前地区没有找到可追踪的「{name}」。"
-msgstr "Could not find a trackable {name} in this area."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "请先在奇波管理中注册「{name}」。"
-msgstr "Register {name} in Kibo management first."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认奇波追踪弹窗。"
-msgstr "Could not confirm the Kibo tracking prompt."
-
-#: src/core/base_mixin/map_mixin.py
-msgid "未能确认「{name}」已开始追踪。"
-msgstr "Could not verify that tracking started for {name}."
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "自动刷特殊奇波"
-msgstr "Hunt for special Kibo"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "追踪所选奇波，清理普通个体。发现特殊标记时停止并通知。"
-msgstr "Track the selected Kibo and defeat ordinary groups. Stop and notify you when a special marker appears."
-
-#: src/patches/cascade_dropdown_patch.py
-msgid "选择奇波"
-msgstr "Select a Kibo"
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "暂无可追踪点，稍后重新追踪「{name}」。"
-msgstr "No spawn is available. Retrying tracking for {name} shortly."
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "请先在奇波管理中注册奇波，再选择追踪目标。"
-msgstr "Register a Kibo in Kibo management, then select it as your target."
-
-#: src/tasks/onetime/special_kibo_task.py
-msgid "发现特殊奇波！已停止操作，请前往捕捉。"
-msgstr "Special Kibo spotted! The task has stopped so you can catch it."
-
 msgid "自动刷闪"
 msgstr "Hunt shiny Kibo"
 
@@ -603,9 +519,6 @@ msgstr "Re-record segment"
 msgid "回放所选段"
 msgstr "Replay segment"
 
-msgid "开始录制"
-msgstr "Start recording"
-
 msgid "结束并保存"
 msgstr "Finish and save"
 
@@ -624,9 +537,6 @@ msgstr "Reached the end of the segment."
 msgid "正在读取初始传送点…"
 msgstr "Reading the starting teleport point…"
 
-msgid "正在确认起点并追踪奇波…"
-msgstr "Checking the start and tracking the Kibo…"
-
 msgid "正在确认起点并回放…"
 msgstr "Checking the start and replaying…"
 
@@ -635,24 +545,6 @@ msgstr "Stop the running task first."
 
 msgid "请站到一个已解锁的传送点旁，再新建路线。"
 msgstr "Stand beside an unlocked teleport point before creating the route."
-
-msgid "无法确认追踪标记的地图坐标。"
-msgstr "Could not confirm the tracked map coordinates."
-
-msgid "未能确认已取消上一次追踪。"
-msgstr "Could not confirm that the previous tracking was cancelled."
-
-msgid "追踪到了重复的刷新点 {number}，正在重新追踪。"
-msgstr "Spawn {number} is already on this route. Retrying tracking."
-
-msgid "追踪坐标与本段终点不符，正在重新追踪。"
-msgstr "The tracked point differs from this segment’s destination. Retrying."
-
-msgid "已追踪刷新点 {number}（{x:.1f}, {z:.1f}）。"
-msgstr "Tracking spawn {number} ({x:.1f}, {z:.1f})."
-
-msgid "录制中，到达刷新点后点击「结束并保存」。"
-msgstr "Recording. Select Finish and save when you reach the spawn."
 
 msgid "未能确认骑乘状态。"
 msgstr "Could not confirm the mount state."
@@ -674,9 +566,6 @@ msgstr "Position or mount state could not be confirmed. Record this segment agai
 
 msgid "定位中断期间发生了位移，请重新录制这一段。"
 msgstr "The player moved while positioning was unavailable. Record the segment again."
-
-msgid "尚未到达指定刷新点，本段录制未保存。"
-msgstr "The recorded segment did not reach its spawn and was not saved."
 
 msgid "游戏窗口已失去焦点。"
 msgstr "The game window lost focus."
@@ -725,3 +614,18 @@ msgstr "Could not read your position. Return to the game HUD, stand beside the s
 
 msgid "路线已创建，可点击「录制下一段」。"
 msgstr "Route created. Select “Record next segment” to start recording."
+
+msgid "正在确认录制起点…"
+msgstr "Checking the recording start…"
+
+msgid "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "Stand at the starting teleport or the previous point and select “Record next segment”. Your position when you save becomes the new endpoint."
+
+msgid "录制中，到达下一点后停稳，点击「结束并保存」。"
+msgstr "Recording. Stop at the next point, then select “Finish and save”."
+
+msgid "尚未离开起点，请移动到下一点后再保存。"
+msgstr "You are still at the start. Move to the next point before saving."
+
+msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
+msgstr "The new endpoint is too far from the next segment. The original segment was kept. Finish recording near the start of the next segment."

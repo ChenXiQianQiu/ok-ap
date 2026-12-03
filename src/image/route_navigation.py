@@ -10,14 +10,6 @@ import numpy as np
 from src.data.game_map import MapArea
 
 
-def tracker_range_crop(frame, x, y):
-    """Isolate the single white distance line between the tracked portrait and its arrow."""
-    h, w = frame.shape[:2]
-    label = frame[round((y+13)*h/540):round((y+25)*h/540), round((x-23)*w/960):round((x+23)*w/960), :3]
-    label = cv2.resize(label, (184, 48), interpolation=cv2.INTER_CUBIC)
-    return cv2.copyMakeBorder(label, 8, 8, 12, 12, cv2.BORDER_CONSTANT)
-
-
 def _terrain(image):
     smooth = cv2.GaussianBlur(image.astype(np.float32), (0, 0), 1.4)
     detail = smooth - cv2.GaussianBlur(smooth, (0, 0), 5)

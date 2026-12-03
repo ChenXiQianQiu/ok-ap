@@ -97,8 +97,6 @@ config = {
         ["src.tasks.onetime.commission_daily_task", "CommissionDailyTask"],
         ["src.tasks.onetime.claim_daily_task", "ClaimDailyTask"],
         ["src.tasks.onetime.home_order_task", "HomeOrderTask"],
-        ["src.tasks.onetime.track_kibo_task", "TrackKiboTask"],
-        ["src.tasks.onetime.special_kibo_task", "SpecialKiboTask"],
         ["src.tasks.onetime.shiny_route_task", "ShinyRouteTask"],
         ["src.tasks.test.test_screenshot_task", "TestScreenshotTask"],
         ["src.tasks.test.test_interaction_task", "TestInteractionTask"],
@@ -108,7 +106,6 @@ config = {
     ],
     "custom_tabs": [
         ["src.gui.character_tab", "CharacterTab"],
-        ["src.gui.kibo_tab", "KiboTab"],
         ["src.gui.kibo_route_tab", "KiboRouteTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],
