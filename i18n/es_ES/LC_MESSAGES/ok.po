@@ -428,6 +428,10 @@ msgid "检测到进入战斗时自动战斗。"
 msgstr "Lucha automáticamente al detectar que entras en combate."
 
 #: src/tasks/onetime/commission_daily_task.py
+msgid "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
+msgstr "Primero desbloquea el combate automático en esta etapa. Cuando se abre el cofre, el script elige el mayor multiplicador de recompensa que permite tu energía actual, hasta ×3."
+
+#: src/tasks/onetime/commission_daily_task.py
 msgid "使用游戏内自动战斗"
 msgstr "Usar el combate automático del juego"
 

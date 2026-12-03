@@ -512,6 +512,10 @@ msgid "急炽之御"
 msgstr "急熾の守り"
 
 #: src/tasks/onetime/commission_daily_task.py
+msgid "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
+msgstr "先にこのステージの自動戦闘を解放してください。宝箱の受け取り画面では、現在のスタミナで選べる最大倍率（最大3倍）で報酬を受け取ります。"
+
+#: src/tasks/onetime/commission_daily_task.py
 msgid "使用游戏内自动战斗"
 msgstr "ゲーム内の自動戦闘を使用"
 

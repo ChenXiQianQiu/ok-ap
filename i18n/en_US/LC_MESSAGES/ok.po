@@ -425,6 +425,10 @@ msgid "检测到进入战斗时自动战斗。"
 msgstr "Automatically fights when combat is detected."
 
 #: src/tasks/onetime/commission_daily_task.py
+msgid "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
+msgstr "Unlock auto-battle for this stage first. When the chest dialog appears, the script selects the highest reward multiplier your current stamina allows, up to 3×."
+
+#: src/tasks/onetime/commission_daily_task.py
 msgid "使用游戏内自动战斗"
 msgstr "Use in-game auto-battle"
 

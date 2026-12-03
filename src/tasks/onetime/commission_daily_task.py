@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import re
+from typing import ClassVar
+
 from ok import CannotFindException, find_boxes_by_name
 
 from src.combat import META, Combat
@@ -89,6 +92,14 @@ COMMISSION_RETURN_BUTTON = ButtonThresholds.for_dark_button(
     box_name="commission_return",
 )
 
+# 开箱弹窗右侧是「领取结算」，左侧是「不领取结算」。体力位置与委托列表不同。
+BOARD_POWER_BOX = (0.8693, 0.0278, 0.9172, 0.0537)
+CHEST_POWER_BOX = (0.910, 0.032, 0.963, 0.071)
+CHEST_CLAIM_BOX = (0.676, 0.673, 0.781, 0.714)
+CHEST_CLAIM_BUTTON = COMMISSION_RETURN_BUTTON.with_(box_name="commission_claim")
+# 同一行显示消耗和当前倍数，下拉选项在其下方。按数字定位，兼容不同语言的文字宽度。
+CHEST_REWARD_BOX = (0.22, 0.35, 0.805, 0.528)
+
 
 class CommissionDailyTask(BaseGameTask):
     """委托每日任务：消耗体力反复刷选定的每日委托。
@@ -104,16 +115,16 @@ class CommissionDailyTask(BaseGameTask):
     #   1. 本任务面板可编辑（_init_commission_daily_config 注册）
     #   2. 被日常执行时经 _sub_task_cfg 读取（多账号覆盖 → 自身配置 → 默认值）
     #   3. 「账号配置」页可按账号覆盖（account_config_tab 收集声明了参数的子任务）
-    sub_task_default_config: dict = {
+    sub_task_default_config: ClassVar[dict] = {
         "选择委托": "银光闪闪",
         "使用游戏内自动战斗": False,
     }
     # 与 sub_task_default_config 同键的说明文案
-    sub_task_config_description: dict = {
+    sub_task_config_description: ClassVar[dict] = {
         "使用游戏内自动战斗": "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。",
     }
     # 与 sub_task_default_config 同键的控件类型
-    sub_task_config_type: dict = {
+    sub_task_config_type: ClassVar[dict] = {
         "选择委托": {
             "type": "drop_down",
             "options": [stage for stages in ALL_COMISSIONS.values() for stage in stages],
@@ -132,7 +143,7 @@ class CommissionDailyTask(BaseGameTask):
         super().__init__(*args, **kwargs)
         self.name = "委托每日"
         self.icon = Icons.Task
-        self.description = "完成委托家园每日任务，需要在游戏设置中打开“自动托管领取原初之流宝箱”并且至少通关过副本一遍解锁自动战斗。"
+        self.description = self.tr("请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。")
         # 注册子任务参数声明（含控件类型）
         self._init_commission_daily_config()
 
@@ -201,14 +212,56 @@ class CommissionDailyTask(BaseGameTask):
         names = [name for key in keys for name in self.lang.commission.matchers_for_all_locales(key)]
         return bool(names and self.ocr(match=names, box=box, frame=frame))
 
+    def _read_power(self, frame, bounds) -> int | None:
+        boxes = self.ocr(box=self.box_of_screen(*bounds), frame=frame)
+        text = "".join(box.name for box in boxes)
+        if match := re.fullmatch(r"\s*(\d+)\s*[/／]\s*\d+\s*", text):
+            return int(match[1])
+        return None
+
     def _get_power(self):
-        for _ in self.loop(3, raise_if_time_out=CannotFindException('Failed to get power.')):
-            boxes = self.ocr(box=self.box_of_screen(0.8693, 0.0278, 0.9172, 0.0537))
-            if not boxes or not (result := boxes[0].name):
+        for frame in self.loop(3, raise_if_time_out=CannotFindException('Failed to get power.')):
+            if (power := self._read_power(frame, BOARD_POWER_BOX)) is not None:
+                return power
+
+    def _chest_action(self, frame, claim, cost):
+        """每帧只决定一次点击。展开、选倍数、确认领取分别使用新帧。"""
+        power = self._read_power(frame, CHEST_POWER_BOX)
+        if power is None or power < cost:
+            return None
+        target = min(3, power // cost)
+        boxes = self.ocr(box=self.box_of_screen(*CHEST_REWARD_BOX), frame=frame)
+        amounts = []
+        options = {}
+        selector = None
+        for box in boxes:
+            digits = re.findall(r"\d+", box.name)
+            if len(digits) != 1:
                 continue
-            if result.count('/') != 1:
-                continue
-            return int(result.split('/')[0])
+            value = int(digits[0])
+            x, y = box.center()
+            if y < self.height * 0.40:
+                if x > self.width * 0.55 and 1 <= value <= 3:
+                    selector = (value, box)
+                else:
+                    amounts.append(value)
+            # 菜单按 1、2、3 倍从上到下排列。核对行位置，排除奖励图标上的数字。
+            elif (x > self.width * 0.55 and 1 <= value <= 3
+                  and abs(y / self.height - (0.382 + value * 0.041)) < 0.018):
+                options[value] = box
+
+        if selector is None:
+            return None
+        current, button = selector
+        if options:
+            return options.get(target)
+        if current != target:
+            return button
+        # 切换后等新帧中的倍数和实际消耗都更新，避免按旧值结算。
+        if amounts == [target * cost]:
+            self.log_info(f"Commission reward: {power} power, {target} x {cost}")
+            return claim
+        return None
 
     def _game_auto_combat_enabled(self, frame) -> bool | None:
         if self.find_one(FeatureList.auto_combat_setting, frame=frame):
@@ -284,7 +337,10 @@ class CommissionDailyTask(BaseGameTask):
         if not use_game_auto:
             self._fight_commission()
 
-        auto_confirmed = use_game_auto and initial_auto
+        self._finish_commission(use_game_auto and initial_auto, COMMISSION_COSTS[group])
+
+    def _finish_commission(self, auto_confirmed, cost):
+        submitted = False
         for frame in self.loop(480):
             enabled = self._game_auto_combat_enabled(frame)
             if enabled is not None:
@@ -300,6 +356,14 @@ class CommissionDailyTask(BaseGameTask):
             ):
                 self.click(box)
                 self.sleep(0.1)
+                continue
+            if not submitted and (claim := self.find_button(
+                self.box_of_screen(*CHEST_CLAIM_BOX), frame=frame, thresholds=CHEST_CLAIM_BUTTON,
+            )):
+                if action := self._chest_action(frame, claim, cost):
+                    self.click(action)
+                    submitted = action is claim
+                self.sleep(self.once_sleep_time)
                 continue
             if any(self.ui_page_appear(page) for page in COMMISSION_PAGES.values()):
                 break

@@ -415,6 +415,10 @@ msgid "检测到进入战斗时自动战斗。"
 msgstr "偵測到進入戰鬥時自動戰鬥。"
 
 #: src/tasks/onetime/commission_daily_task.py
+msgid "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
+msgstr "請先解鎖該關卡的自動戰鬥。出現開箱視窗時，依目前體力選擇可領取的最高倍數，最多 3 倍。"
+
+#: src/tasks/onetime/commission_daily_task.py
 msgid "使用游戏内自动战斗"
 msgstr "使用遊戲內自動戰鬥"
 
