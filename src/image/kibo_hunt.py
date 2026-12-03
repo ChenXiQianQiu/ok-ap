@@ -165,7 +165,10 @@ def special_kibo_markers(view, *, full_field=False):
                     r = max(1, round(radius * scale))
                     return mask[py-r:py+r+1, px-r:px+r+1].mean() / 255
 
-                if (ink(blue, -5, -1, 2) > 0.40 and ink(blue, -4, 6, 2) > 0.36
+                # The left ear rises above the purple one. Lit grass can mimic the
+                # body, glint and amber base without a blue tip in this position.
+                if (ink(blue, -5, -1, 2) > 0.40 and ink(blue, -8, -5, 2) > 0.24
+                        and ink(blue, -4, 6, 2) > 0.36
                         and ink(gold, -4, 12, 2) > 0.38
                         and ink(pale, -4, 3, 2) > 0.22
                         and ink(gold, 4, -4, 2) > 0.10
@@ -194,10 +197,18 @@ def shiny_badge_rim(view, x, y):
     amber = (hue >= 8) & (hue <= 38) & (sat >= 40) & (val >= 165)
     cool_rows = cool.sum(axis=1)
     amber_rows = amber.sum(axis=1)
+    has_seam = False
     for row in range(5, len(patch)-3):
-        if (amber_rows[row] >= 4 and max(cool_rows[row-4:row]) >= 4
-                and min(amber_rows[row+2:min(row+7, len(patch))]) <= 2):
-            return True
+        if amber_rows[row] >= 4 and max(cool_rows[row-4:row]) >= 4:
+            has_seam = True
+            if min(amber_rows[row+2:min(row+7, len(patch))]) <= 2:
+                return True
+    # The discovery halo can merge with the base. From the right ear, shift
+    # to the badge centre and check that the gold ends outside a common radius.
+    cx, cy = x - 3, y + 2
+    if has_seam and 27 <= cx < view.shape[1] - 27 and 27 <= cy < view.shape[0] - 27:
+        ring = _pin_ring(view, cx, cy)
+        return bool(np.any((ring[:-6] & ~ring[6:]).sum(axis=1) >= 18))
     return False
 
 
@@ -221,7 +232,13 @@ def special_kibo_alert(view):
         radii = np.arange(1.35 * h, 2.85 * h, 0.8)[:, None]
         rows = np.rint(cy + radii * np.sin(angles)).astype(int)
         cols = np.rint(cx + radii * np.cos(angles)).astype(int)
-        rings = mint[rows, cols].mean(axis=1)
-        if rings.max() > 0.70 and rings[0] < 0.45 and rings[-1] < 0.5:
+        samples = mint[rows, cols]
+        rings = samples.mean(axis=1)
+        if rings[0] >= 0.45 or rings[-1] >= 0.5:
+            continue
+        # Sky around the rider can cover a large arc. Require both edges of
+        # the mint band on at least a third of the rays at the same radius.
+        bounded = samples & ~samples[0] & ~samples[-1]
+        if np.any((rings > 0.70) & (bounded.sum(axis=1) >= 8)):
             return True
     return False

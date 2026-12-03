@@ -26,8 +26,12 @@ from src.image.kibo_hunt import TrackedKiboIcon, has_kibo_target_lock, hunt_view
 from src.image.map_location import locate_map_view
 from src.image.route_navigation import MinimapLocator, minimap_heading, tracker_range_crop
 from src.image.team_portraits import read_team_hud
-from src.tasks.kibo_routes.navigation import RouteKeys, RouteNavigationError, RouteNavigationMixin
+from src.tasks.kibo_routes.navigation import RouteKeys, RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
 from src.tasks.onetime.special_kibo_task import SpecialKiboFound, SpecialKiboTask
+
+
+def _party_and_minimap_visible(frame):
+    return any(read_team_hud(frame)) and minimap_heading(frame) is not None
 
 
 @dataclass
@@ -42,12 +46,19 @@ class RecordingControl:
 
 
 class ShinyRouteCombat(Combat):
+    REPOSITION_REASON = "route target remained locked for 45 seconds"
+
     def detect_in_combat(self):
         # A neutral Kibo's lock star is visible before any attack reveals its HP.
         if has_kibo_target_lock(self.task.frame):
             self._last_battle_hud = self.task.active_time()
             return True
         return super().detect_in_combat()
+
+    def on_combat_check(self):
+        if self.task.active_time() - self.state.started_at >= 45 and has_kibo_target_lock(self.task.frame):
+            self.raise_not_in_combat(self.REPOSITION_REASON)
+        return super().on_combat_check()
 
 
 class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
@@ -322,12 +333,36 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
 
     def _search_view(self, frame):
         if not (has_kibo_target_lock(frame) or battle_visible(frame)):
-            if not self._map_hud(frame):
+            # The white character menu icon can blend into a bright sky mid-turn.
+            # The minimap, party slots and explicit Mount prompt also establish the on-foot HUD.
+            if (not self._map_hud(frame)
+                    and not (_party_and_minimap_visible(frame) and self._riding(frame) is False)):
                 raise RouteNavigationError(self.tr("无法确认本刷新点已清空，已停止刷闪。"))
             frame = self.combat.acquire_target()
             if not (has_kibo_target_lock(frame) or battle_visible(frame)):
                 return False
-        return self.combat.combat_once(raise_if_not_found=False)
+        engaged = False
+        for sidestep in ("a", "d", None):
+            entered = self.combat.combat_once(raise_if_not_found=False)
+            engaged = engaged or bool(entered)
+            if not entered or self.combat.last_result.reason != ShinyRouteCombat.REPOSITION_REASON:
+                return engaged
+            if not has_kibo_target_lock(self.next_frame()):
+                return engaged
+            if sidestep is None:
+                raise RouteNavigationError(self.tr("无法确认本刷新点已清空，已停止刷闪。"))
+            # Melee attacks can keep lunging into the same rock below a flying Kibo.
+            # Step clear of its face, then jump towards the still-locked target.
+            self._pulse(("s", sidestep), 1.1)
+            self._pulse(("w", "space"), 0.7)
+
+    def _wait_for_field_after_combat(self):
+        # An ultimate can start as the last enemy falls and hide the entire HUD.
+        # Keep inspecting frames without turning or reacquiring during the cutscene.
+        for frame in self.loop(time_out=6, raise_if_time_out=False):
+            if self._map_hud(frame) or _party_and_minimap_visible(frame):
+                return frame
+        raise RouteNavigationError(self.tr("无法确认本刷新点已清空，已停止刷闪。"))
 
     def _clear_site(self):
         if not self._set_mounted(False):
@@ -340,10 +375,12 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
         for side in range(4):
             fought = self._search_view(frame)
             engaged |= fought
+            if fought:
+                frame = self._wait_for_field_after_combat()
             if side == 3:
                 break
             if fought:
-                heading = minimap_heading(self.next_frame(), camera=True)
+                heading = minimap_heading(frame, camera=True)
             turn = 90
             if first_heading is not None and heading is not None:
                 error = (first_heading + (side + 1) * 90 - heading + 180) % 360 - 180
@@ -354,7 +391,7 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
             if dx and not self._route_turn(dx, 0):
                 raise RouteNavigationError(self.tr("游戏窗口已失去焦点。"))
             self.sleep(0.08)
-            frame = self.next_frame()
+            frame = self._wait_for_field_after_combat() if engaged else self.next_frame()
             observed = minimap_heading(frame, camera=True)
             if heading is not None and observed is not None and abs(dx) >= 200:
                 measured = ((observed - heading + 180) % 360 - 180) / dx
@@ -376,10 +413,13 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
         take_off = None
         if not path[0].flying and math.dist(here, path[0].xz) > 2:
             airborne = next((i for i, pose in enumerate(path) if pose.flying), None)
-            if airborne and all(not p.jump and math.dist(p.xz, path[airborne].xz) <= 3 for p in path[:airborne]):
+            # Short takeoff runs can span two ground fixes. Walking back to their
+            # first fix after chasing a Kibo below a ledge can lead into the cliff.
+            if airborne and all(not p.jump and math.dist(p.xz, path[airborne].xz) <= 4 for p in path[:airborne]):
                 approach = (RoutePose(here, False), RoutePose(here, True))
                 segment = replace(segment, path=(*approach, *path[airborne:]))
-                take_off = self._take_off_near_site
+                take_off = (self._take_off_beyond_site if math.dist(here, path[airborne].xz) > SITE_RADIUS
+                            else self._take_off_near_site)
             else:
                 self._join_ground_path(locator, path[0].xz)
         self.replay_segment(route, index, segment, locator=locator, take_off=take_off)
@@ -410,9 +450,10 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
         # A large mount needs more clearance than the on-foot character beside a cliff.
         for step in (None, "d", "w", "a"):
             frame = self.next_frame()
-            if self._riding(frame) is True:
+            riding = self._riding(frame)
+            if riding is True:
                 return True
-            if not self._map_hud(frame):
+            if not self._map_hud(frame) and not (riding is False and _party_and_minimap_visible(frame)):
                 return False
             if step:
                 self._pulse((step,), 0.70)
@@ -422,10 +463,20 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
                     return True
         return False
 
+    def _take_off_beyond_site(self):
+        if not self._take_off_near_site():
+            return False
+        # A chase below the recorded launch can leave the rider facing a rock wall.
+        # Back out from under its lip and gain height before steering back to the route.
+        self._pulse(("s", "space"), 0.8)
+        self._pulse(("space",), 4.5)
+        return True
+
     def run_route(self, route):
         segments = [route.segment(i) for i in range(len(route.sites))]
         if not segments:
             raise RouteNavigationError(self.tr("请先录制一条刷闪路线。"))
+        retried_segments = set()
         for _ in self.loop(time_out=math.inf, yield_frame=False):
             try:
                 self.teleport_to(route.area_id, route.waypoint_id)
@@ -437,11 +488,23 @@ class ShinyRouteTask(RouteNavigationMixin, SpecialKiboTask):
             engaged = False
             for index, segment in enumerate(segments):
                 self.info_set(self.tr("刷新点"), f"{index+1}/{len(segments)}")
-                if engaged:
-                    self._replay_after_combat(route, index, segment)
-                else:
-                    self.replay_segment(route, index, segment)
+                try:
+                    if engaged:
+                        self._replay_after_combat(route, index, segment)
+                    else:
+                        self.replay_segment(route, index, segment)
+                except RoutePathBlocked as exc:
+                    if index in retried_segments or not self._can_drive():
+                        raise
+                    # Teleporting also releases a character wedged in scenery after
+                    # combat. A second obstacle on a different leg can recover too.
+                    self.logger.warning(
+                        f"Restarting route at its waypoint after blocked movement on segment {index + 1}: {exc}")
+                    retried_segments.add(index)
+                    break
                 engaged = self._clear_site()
+            else:
+                retried_segments.clear()
 
     def run(self):
         key = self.config.get("刷闪路线")

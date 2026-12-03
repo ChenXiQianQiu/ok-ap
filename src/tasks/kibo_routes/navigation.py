@@ -18,12 +18,16 @@ from ok.task.exceptions import CaptureBusyException
 from src.core.game_window import capture_manual_frame
 from src.data.game_map import map_catalog
 from src.data.kibo_routes import SITE_RADIUS, RoutePose, RouteSegment
-from src.image.kibo_hunt import hunt_view
+from src.image.kibo_hunt import has_kibo_target_lock, hunt_view
 from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, minimap_heading, scene_image
 
 
 class RouteNavigationError(RuntimeError):
     pass
+
+
+class RoutePathBlocked(RouteNavigationError):
+    """The minimap is readable, but movement cannot advance along the route."""
 
 
 def _turn(x, z):
@@ -702,12 +706,15 @@ class RouteNavigationMixin:
         speed = 5.
         course = None
         best = -math.inf
+        released_lock = False
         last_turn = now - 0.12
         steering = RouteSteering(flight is not None)
         starting = now
         braking = False
         clearance_until = 0.
         tried_clearance = False
+        backoff_edge = None
+        backoff_until = 0.
         brake_course = None
         brake_probe = brake_until = 0.
         precise = line.lengths[-1] <= 12
@@ -781,9 +788,10 @@ class RouteNavigationMixin:
             progress = line.progress - cross_track
             if progress > best + 0.55:
                 best, last_motion = progress, now
+                released_lock = False
             if now - last_motion > 6:
                 keys.set()
-                raise RouteNavigationError(self.tr(
+                raise RoutePathBlocked(self.tr(
                     "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
                 ).format(x=here[0], z=here[1], tx=b[0], tz=b[1]))
             bearing = _turn(target[0]-here[0], target[1]-here[1])
@@ -808,6 +816,18 @@ class RouteNavigationMixin:
             if ((heading is None or starting_turn) and center and abs(center[0]-480) < 160
                     and 65 < center[1] < 430 and math.dist(site, here) > 6):
                 heading = _turn(site[0]-here[0], site[1]-here[1]) - math.degrees(math.atan((center[0]-480)/475))
+            # A target behind scenery can become visible after leaving the spawn.
+            # While locked, forward movement follows it and mouse turns have no effect.
+            if (not flight and not released_lock and now - last_motion > 0.7 and heading is not None
+                    and abs(_angle(bearing - heading)) > 25 and has_kibo_target_lock(frame)):
+                keys.set()
+                if self._can_drive() and has_kibo_target_lock(self.next_frame()) and self._can_drive():
+                    self.middle_click(name="release target lock", down_time=0.05, after_sleep=0.20)
+                    released_lock = True
+                    self._face_departure(locator, site, icon, direction=bearing)
+                    camera_yaw, sector = None, 0
+                    last_motion = self.active_time()
+                continue
             dt = min(0.19, max(0., now - last_turn))
             pitch, lift = 0, 0
             if flight:
@@ -879,6 +899,18 @@ class RouteNavigationMixin:
                     clearance_until = now + 0.7
                 if now < clearance_until:
                     lift = 1
+                if stalled > 3.5 and tried_clearance and backoff_edge != line.edge:
+                    # Holding W can pin the mount under a ledge, including when
+                    # rejoining a level recording from the ground below it.
+                    # Back away while rising, then climb clear before advancing again.
+                    backoff_edge, backoff_until = line.edge, now + 1.55
+                    last_motion = now
+            if line.edge == backoff_edge and now < backoff_until:
+                if now < backoff_until - 1.0:
+                    keys.set("s", "space")
+                else:
+                    keys.set("space")
+                continue
             if lift or now < jump_until:
                 wanted.append("ctrl" if lift < 0 else "space")
             keys.set(*wanted)
