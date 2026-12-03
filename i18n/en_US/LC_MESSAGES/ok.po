@@ -479,3 +479,174 @@ msgstr "Could not verify arrival at {point}."
 #: src/tasks/test/test_teleport_task.py
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Arrived at {point} on {area}. X={x:.2f}, Z={z:.2f}, heading {heading:.0f}°."
+
+msgid "选择已录制的路线，按路线类型执行导航和途径点动作。"
+msgstr "Select a recorded route. Its type determines how to navigate and what to do at each waypoint."
+
+msgid "选择路线"
+msgstr "Select a route"
+
+msgid "路线管理"
+msgstr "Route manager"
+
+msgid "路线"
+msgstr "Route"
+
+msgid "路线类型"
+msgstr "Route type"
+
+msgid "刷闪"
+msgstr "Shiny hunt"
+
+msgid "运行路线"
+msgstr "Run route"
+
+msgid "停止路线"
+msgstr "Stop route"
+
+msgid "无法加载 {path}。请检查路线配置。{error}"
+msgstr "Could not load {path}. Check the route configuration. {error}"
+
+msgid "打开路线目录"
+msgstr "Open route folder"
+
+msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
+msgstr "Recording, replaying or running a route executes meta.py in its folder. Only use routes you trust."
+
+msgid "暂不支持此路线类型（{type}）"
+msgstr "Unsupported route type ({type})"
+
+msgid "新建路线"
+msgstr "New route"
+
+msgid "路线名称"
+msgstr "Route name"
+
+msgid "初始传送点 · {name}"
+msgstr "Starting teleport · {name}"
+
+msgid "途径点"
+msgstr "Waypoint"
+
+msgid "途径点 {number}（{x:.1f}, {z:.1f}）"
+msgstr "Waypoint {number} ({x:.1f}, {z:.1f})"
+
+msgid "录制下一段"
+msgstr "Record next segment"
+
+msgid "重录所选段"
+msgstr "Re-record segment"
+
+msgid "回放所选段"
+msgstr "Replay segment"
+
+msgid "结束并保存"
+msgstr "Finish and save"
+
+msgid "取消"
+msgstr "Cancel"
+
+msgid "已取消。"
+msgstr "Cancelled."
+
+msgid "已保存路线。"
+msgstr "Route saved."
+
+msgid "已到达本段终点。"
+msgstr "Reached the end of the segment."
+
+msgid "正在读取初始传送点…"
+msgstr "Reading the starting teleport point…"
+
+msgid "正在确认起点并回放…"
+msgstr "Checking the start and replaying…"
+
+msgid "请先停止正在运行的任务。"
+msgstr "Stop the running task first."
+
+msgid "请站到一个已解锁的传送点旁，再新建路线。"
+msgstr "Stand beside an unlocked teleport point before creating the route."
+
+msgid "未能确认骑乘状态。"
+msgstr "Could not confirm the mount state."
+
+msgid "无法确认本途径点已清空，已停止刷闪。"
+msgstr "Could not confirm that this waypoint was clear. The hunt has stopped."
+
+msgid "请先录制至少一个途径点。"
+msgstr "Record at least one waypoint first."
+
+msgid "请先在路线管理中录制路线，再选择路线。"
+msgstr "Record a route in Route manager, then select it."
+
+msgid "请前往所选路段的起点，并确认小地图地形可见。"
+msgstr "Go to the segment start and make sure the minimap terrain is visible."
+
+msgid "无法确认位置或骑乘状态，请重新录制这一段。"
+msgstr "Position or mount state could not be confirmed. Record this segment again."
+
+msgid "定位中断期间发生了位移，请重新录制这一段。"
+msgstr "The player moved while positioning was unavailable. Record the segment again."
+
+msgid "游戏窗口已失去焦点。"
+msgstr "The game window lost focus."
+
+msgid "小地图定位中断超过 3 秒，已停止移动。"
+msgstr "Movement stopped after the minimap position was unavailable for over 3 seconds."
+
+msgid "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
+msgstr "No progress along the route for 6 seconds. Current position ({x:.1f}, {z:.1f}), next waypoint ({tx:.1f}, {tz:.1f})."
+
+msgid "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。"
+msgstr "Replay timed out before reaching waypoint ({x:.1f}, {z:.1f})."
+
+msgid "未能从小地图确认角色已停稳，已停止回放。"
+msgstr "Replay stopped because the minimap could not confirm that the character had come to rest."
+
+msgid "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
+msgstr "The character stopped at ({x:.1f}, {z:.1f}), outside the arrival radius of ({tx:.1f}, {tz:.1f})."
+
+msgid "飞行高度或视角无法复核，已停止回放。"
+msgstr "Could not verify flight height or camera angle. Replay stopped."
+
+msgid "发现闪光奇波！已停止操作，请前往捕捉。"
+msgstr "Shiny Kibo spotted! The task has stopped so you can catch it."
+
+msgid "请先在游戏中站到起始传送点旁。"
+msgstr "Stand beside the starting teleport point in the game."
+
+msgid "创建路线"
+msgstr "Create route"
+
+msgid "删除路线"
+msgstr "Delete route"
+
+msgid "将「{name}」和已录制的全部路段移到回收站？"
+msgstr "Move “{name}” and all its recorded segments to the Recycle Bin?"
+
+msgid "删除路线失败。{error}"
+msgstr "Could not delete the route. {error}"
+
+msgid "已将「{name}」移到回收站。"
+msgstr "Moved “{name}” to the Recycle Bin."
+
+msgid "无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。"
+msgstr "Could not read your position. Return to the game HUD, stand beside the starting teleport point and try again."
+
+msgid "路线已创建，可点击「录制下一段」。"
+msgstr "Route created. Select “Record next segment” to start recording."
+
+msgid "正在确认录制起点…"
+msgstr "Checking the recording start…"
+
+msgid "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "Stand at the starting teleport or the previous point and select “Record next segment”. Your position when you save becomes the new endpoint."
+
+msgid "录制中，到达下一点后停稳，点击「结束并保存」。"
+msgstr "Recording. Stop at the next point, then select “Finish and save”."
+
+msgid "尚未离开起点，请移动到下一点后再保存。"
+msgstr "You are still at the start. Move to the next point before saving."
+
+msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
+msgstr "The new endpoint is too far from the next segment. The original segment was kept. Finish recording near the start of the next segment."

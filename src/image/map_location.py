@@ -129,8 +129,23 @@ def _arrow_shapes():
     return (along <= 16 - 2.12 * across) & (along >= -2.2 - 0.64 * across) & (across <= 11.7)
 
 
-def player_arrow(frame) -> tuple[float, float, float] | None:
-    """Locate the filled chevron and its dark, white-rimmed tail. Ambiguity has no heading."""
+def _on_recenter_button(value, x, y, unit):
+    # Outside the viewport the same arrow is painted on a dark circular button.
+    # Compare the disk with the terrain just beyond its rim around its circumference.
+    h, w = value.shape
+    margin = min(x, y, w-1-x, h-1-y)
+    if not 47*unit <= margin <= 155*unit:
+        return False
+    angles = np.arange(32) * (2 * np.pi / 32)
+    radii = np.array([27, 31, 44, 47])[:, None] * unit
+    rows = np.rint(y + radii * np.sin(angles)).astype(int)
+    cols = np.rint(x + radii * np.cos(angles)).astype(int)
+    inner, outer = np.split(value[rows, cols].astype(np.float32), 2)
+    return np.count_nonzero(outer.mean(axis=0) - inner.mean(axis=0) > 12) >= 23
+
+
+def player_arrow(frame, *, offscreen=False) -> tuple[float, float, float] | None:
+    """Locate the player's map arrow, or its edge button when offscreen is requested."""
     h, w = frame.shape[:2]
     unit = h / 1080
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
@@ -175,7 +190,8 @@ def player_arrow(frame) -> tuple[float, float, float] | None:
         # pivot at 1080p (measured against clamped and centered maps at known spawns).
         px = cx + 0.5 - unit * (math.sin(theta) + 0.34 * math.cos(theta))
         py = cy + 0.5 + unit * (math.cos(theta) - 0.34 * math.sin(theta))
-        candidates.append((float(px), float(py), float(yaw)))
+        if _on_recenter_button(hsv[:, :, 2], x, y, unit) == offscreen:
+            candidates.append((float(px), float(py), float(yaw)))
     return candidates[0] if len(candidates) == 1 else None
 
 

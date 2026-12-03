@@ -283,6 +283,15 @@ class MapNamesModule(_LangModuleBaseT):
 class MapUiModule(_LangModuleBaseT):
     """map_ui — OCR 语言节点（值取自 zh_CN）"""
 
+    mount: re.Pattern[str]
+    """^骑乘$"""
+
+    flying: re.Pattern[str]
+    """退出骑乘|提升高度|降低高度"""
+
+    marker_distance: re.Pattern[str]
+    """(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"""
+
     region_title: re.Pattern[str]
     """冒险地图"""
 

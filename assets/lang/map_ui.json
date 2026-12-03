@@ -1,4 +1,28 @@
 {
+    "mount": {
+        "zh_CN": {"pattern": "^骑乘$"},
+        "zh_TW": {"pattern": "^騎乘$"},
+        "en_US": {"pattern": "(?i)^(?:mount|ride)$"},
+        "ja_JP": {"pattern": "(?:キボに乗る|^騎乗$)"},
+        "ko_KR": {"pattern": "^탑승$"},
+        "es_ES": {"pattern": "(?i)^montar$"}
+    },
+    "flying": {
+        "zh_CN": {"pattern": "退出骑乘|提升高度|降低高度"},
+        "zh_TW": {"pattern": "退出騎乘|提升高度|降低高度"},
+        "en_US": {"pattern": "(?i)dismount|ascend|descend|increase altitude"},
+        "ja_JP": {"pattern": "キボから降りる|高度アップ|高度ダウン"},
+        "ko_KR": {"pattern": "탑승 해제|고도 상승|고도 하강"},
+        "es_ES": {"pattern": "(?i)desmontar|ascender|descender"}
+    },
+    "marker_distance": {
+        "zh_CN": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"},
+        "zh_TW": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"},
+        "en_US": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"},
+        "ja_JP": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"},
+        "ko_KR": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"},
+        "es_ES": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"}
+    },
     "region_title": {
         "zh_CN": {"pattern": "冒险地图"},
         "zh_TW": {"pattern": "冒險地圖"},
