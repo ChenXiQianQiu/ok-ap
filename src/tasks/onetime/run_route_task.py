@@ -17,6 +17,7 @@ class RunRouteTask(BaseRouteTask):
         self.default_config = {self.route_config_key: ""}
         self.config_type = {self.route_config_key: {
             "type": "drop_down", "options": [], "options_provider": self.route_choices, "placeholder": "选择路线",
+            "empty_text": "请先在路径管理中录制路线，再选择路线。",
         }}
 
     def route_choices(self):

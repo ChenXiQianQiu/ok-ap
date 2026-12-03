@@ -15,9 +15,12 @@ from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
-from ok import TaskDisabledException
+from ok import TaskDisabledException, og
 from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
+from ok.ui.qt.kit.cards import CONTROL_COLUMN
 from ok.ui.qt.kit.dialogs import Dialog
+from ok.ui.qt.kit.inputs import ComboBox
+from ok.ui.qt.tasks import config_form
 from ok.util.config import Config
 from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QApplication
@@ -41,6 +44,7 @@ from src.image.route_navigation import (
     minimap_heading,
     scene_image,
 )
+from src.patches import cascade_dropdown_patch
 from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.navigation import (
     FlightControl,
@@ -453,6 +457,61 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
             self.assertEqual(choices(), {})
             self.store.save_segment(self.route, 0, self.segment)
             self.assertEqual(choices(), {self.route.directory.name: self.route.name})
+
+    def test_route_dropdown_keeps_standard_width_and_refreshes_without_changing_selection(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        self.enterContext(patch.object(og, "app", SimpleNamespace(tr=str)))
+        self.enterContext(patch.object(Config, "config_folder", str(self.root)))
+        self.enterContext(patch("src.tasks.onetime.run_route_task.route_store", self.store))
+        self.enterContext(patch.object(config_form, "config_editor", config_form.config_editor))
+        self.enterContext(patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False))
+        cascade_dropdown_patch.install_cascade_dropdown_patch()
+        task = RunRouteTask(Mock(), og.app)
+        task.load_config()
+        form = config_form.ConfigForm(task, task.config, task.default_config, {}, task.config_type)
+        self.addCleanup(form.close)
+        form.resize(480, 100)
+        form.show()
+        app.processEvents()
+        editor = form.config_widget_by_key["路线"]
+        combo = editor.control
+        self.assertIsInstance(combo, ComboBox)
+        self.assertEqual(combo.width(), CONTROL_COLUMN)
+        self.assertEqual(combo.placeholderText(), "选择路线")
+        self.assertEqual(combo.currentIndex(), -1)
+        self.assertFalse(combo.model().item(0).isEnabled())
+        changes = []
+        editor.value_changed.connect(changes.append)
+
+        self.store.save_segment(self.route, 0, self.segment)
+        long_name = "很长的路线名称" * 30
+        other = self.store.create(long_name, self.area, self.waypoint, self.start, type_id="shiny")
+        self.store.save_segment(other, 0, self.segment)
+        combo.showPopup()
+        self.assertTrue(combo.view().isVisible())
+        self.assertEqual(combo.count(), 2)
+        self.assertEqual(combo.currentIndex(), -1)
+        self.assertEqual(changes, [])
+        combo.setCurrentIndex(combo.findData(other.directory.name))
+        combo.hidePopup()
+        app.processEvents()
+        self.assertEqual(combo.currentText(), long_name)
+        self.assertEqual(combo.toolTip(), long_name)
+        self.assertEqual(combo.width(), CONTROL_COLUMN)
+        self.assertEqual(form.width(), 480)
+        self.assertEqual(task.config["路线"], other.directory.name)
+        self.assertEqual(changes, [other.directory.name])
+
+        form.hide()
+        task.config["路线"] = self.route.directory.name
+        form.show()
+        app.processEvents()
+        self.assertEqual(combo.currentText(), self.route.name)
+        self.assertEqual(combo.width(), CONTROL_COLUMN)
+        form.reset_clicked()
+        self.assertEqual(combo.currentIndex(), -1)
+        self.assertEqual(task.config["路线"], "")
+        self.assertEqual(changes, [other.directory.name])
 
     def test_failed_rerecord_keeps_previous_and_following_segments(self):
         route = self.store.save_segment(self.route, 0, self.segment)

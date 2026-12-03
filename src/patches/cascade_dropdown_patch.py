@@ -4,8 +4,10 @@ from functools import wraps
 
 from ok import og
 from ok.ui.qt.kit.buttons import Button
+from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.tasks import config_form
 from ok.ui.qt.tasks.config_editors import ConfigEditor
+from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import QMenu
 
 from src.gui.collapsible_text_editor import CollapsibleTextEditor
@@ -39,38 +41,52 @@ class GroupedDropDownEditor(ConfigEditor):
         self.button.setText(og.app.tr(self.labels.get(value, value)))
 
 
-class LiveDropDownEditor(ConfigEditor):
-    """Refresh the available choices whenever the menu opens."""
+class _LiveComboBox(ComboBox):
+    about_to_show = Signal()
 
-    def __init__(self, description, config, key, provider, placeholder):
-        self.provider = provider
-        self.placeholder = placeholder
-        self.button = Button()
-        super().__init__(description, config, key, self.button)
-        self.menu = QMenu(self.button)
-        self.menu.aboutToShow.connect(self.refresh)
-        self.menu.triggered.connect(self.select)
-        self.button.setMenu(self.menu)
-        self.refresh()
+    def showPopup(self):
+        self.about_to_show.emit()
+        super().showPopup()
+
+
+class LiveDropDownEditor(ConfigEditor):
+    """Use the standard settings combo while keeping labels separate from saved keys."""
+
+    def __init__(self, description, config, key, spec):
+        self.provider = spec["options_provider"]
+        self.combo_box = _LiveComboBox()
+        super().__init__(description, config, key, self.combo_box)
+        placeholder = spec.get("placeholder", key)
+        self.combo_box.setPlaceholderText(og.app.tr(placeholder))
+        self.empty_text = og.app.tr(spec.get("empty_text", placeholder))
+        self.combo_box.about_to_show.connect(self.update_value)
+        self.combo_box.currentIndexChanged.connect(self._select)
+        self.update_value()
 
     def showEvent(self, event):
         # The route manager can select or delete a route while the task page is hidden.
         super().showEvent(event)
-        self.refresh()
-
-    def refresh(self):
-        self.menu.clear()
-        self.labels = self.provider()
-        for value, label in self.labels.items():
-            self.menu.addAction(label).setData(value)
         self.update_value()
 
-    def select(self, action):
-        self.update_config(action.data())
-        self.update_value()
+    def _select(self, index):
+        value = self.combo_box.itemData(index)
+        if value is not None:
+            self.combo_box.setToolTip(self.combo_box.currentText())
+            self.update_config(value)
 
     def update_value(self):
-        self.button.setText(self.labels.get(self.config.get(self.key), og.app.tr(self.placeholder)))
+        choices = self.provider()
+        combo = self.combo_box
+        # Repopulating a combo can select its first item. Only user edits should change the saved route.
+        with QSignalBlocker(combo):
+            combo.clear()
+            for value, label in choices.items():
+                combo.addItem(label, value)
+            if not choices:
+                combo.addItem(self.empty_text)
+                combo.model().item(0).setEnabled(False)
+            combo.setCurrentIndex(combo.findData(self.config.get(self.key)) if choices else -1)
+            combo.setToolTip(combo.currentText() if choices else self.empty_text)
 
 
 def install_cascade_dropdown_patch():
@@ -84,8 +100,7 @@ def install_cascade_dropdown_patch():
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and callable(spec.get("options_provider")):
-            return LiveDropDownEditor(config_desc, config, key, spec["options_provider"],
-                                      spec.get("placeholder", key))
+            return LiveDropDownEditor(config_desc, config, key, spec)
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and spec.get("option_groups"):
             return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"], spec.get("option_labels"))
         if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):
