@@ -215,6 +215,62 @@ msgstr "줍기 제외 목록"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "정규식은 쉼표나 줄바꿈으로 구분하세요. 이름이 규칙에 하나라도 일치하거나, 규칙이 잘못되었거나, 이름을 읽을 수 없으면 현재 대상을 건너뜁니다."
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "전투 계획"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "기본 전투 계획"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "새로 고침"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "계획 폴더 열기"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "자동 전투, 의뢰 데일리, 이색 사냥에 공통으로 적용됩니다. 변경한 계획은 다음 전투부터 사용합니다."
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "선택한 계획을 확인하거나 전투를 시작할 때 meta.py가 실행됩니다. 신뢰할 수 있는 계획만 선택하세요."
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "필요한 캐릭터"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "모든 캐릭터를 사용할 수 있습니다."
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "초상화 템플릿 없음"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "초상화 연결됨"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "사용 가능한 초상화 템플릿이 부족합니다. ‘캐릭터 관리’에서 화면을 캡처하고 해당 캐릭터에 연결하세요."
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "계획 폴더를 열 수 없습니다."
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "전투 계획을 불러올 수 없습니다. {error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "전투 계획을 변경할 수 없습니다. {error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "캐릭터 관리"

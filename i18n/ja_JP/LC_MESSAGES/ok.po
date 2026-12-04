@@ -215,6 +215,62 @@ msgstr "回収ブラックリスト"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "正規表現を改行、カンマ、または読点で区切ります。名前がいずれかの式に一致した場合、式が無効な場合、または名前を読み取れない場合は、対象をスキップします。"
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "戦闘プラン"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "既定の戦闘プラン"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "更新"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "プランフォルダーを開く"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "自動戦闘、依頼デイリー、色違い周回で共通のプランを使用します。変更は次の戦闘から反映されます。"
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "選択したプランの表示時と戦闘開始時に meta.py が実行されます。信頼できるプランのみ選択してください。"
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "必要なキャラクター"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "このプランはどのキャラクターでも使用できます。"
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "アイコンのテンプレートがありません"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "アイコン登録済み"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "使用できるアイコンのテンプレートが不足しています。「キャラクター管理」で撮影し、該当するキャラクターに紐付けてください。"
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "プランフォルダーを開けません。"
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "戦闘プランを読み込めませんでした。{error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "戦闘プランを切り替えられませんでした。{error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "キャラクター管理"

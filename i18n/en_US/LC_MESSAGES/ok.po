@@ -224,6 +224,62 @@ msgstr "Pickup blacklist"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "Separate regular expressions with commas or line breaks. Skip the current target if its name matches any rule, a rule is invalid, or the name cannot be read."
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "Combat plan"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "Default combat plan"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "Refresh"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "Open plans folder"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "Auto Combat, Commission Daily and Shiny hunt share this plan. Changes apply to the next fight."
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "Viewing the selected plan or entering combat runs its meta.py file. Only select plans you trust."
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "Required characters"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "This plan works with any team."
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "Missing portrait template"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "Portrait linked"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "Some characters need a portrait template. Capture their portraits in Character Management and link each one to its character."
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "Could not open the plans folder."
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "Could not load the combat plan. {error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "Could not switch combat plans. {error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "Character Management"

@@ -4,6 +4,7 @@ from pathlib import Path
 
 USER_DATA = Path("user_data")
 CHAR_DIR = USER_DATA / "char"
+COMBAT_DIR = USER_DATA / "combat"
 ROUTE_DIR = USER_DATA / "route"
 ROUTE_META_NAME = "meta.py"
 LEGACY_CHAR_DIR = USER_DATA / "chara"

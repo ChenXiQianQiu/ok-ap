@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import sys
 import unittest
 from itertools import permutations
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from textwrap import dedent
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
@@ -28,6 +32,7 @@ from src.combat import (
     SwitchPriority,
     TeamManager,
 )
+from src.combat import registry
 from src.combat.team_manager import TeamSlot
 from src.core.base_game_task import BaseGameTask
 from src.image.combat_hud import BossState
@@ -680,12 +685,52 @@ class TestMetadataDictionary(unittest.TestCase):
         with self.assertRaisesRegex(NotImplementedError, "DefaultScheduler"):
             combat.combat_once()
 
-    def test_creation_requires_metadata_and_validates_its_declarations(self):
+    def test_selected_plan_is_loaded_at_entry_and_stays_importable_until_fight_ends(self):
+        directory = Path(self.enterContext(TemporaryDirectory())) / "combat"
+        self.enterContext(patch.object(registry, "COMBAT_DIR", directory))
+        self.assertEqual(registry.plan_labels(), {"": META["name"]})
+        with registry.load_plan(registry.selected_plan()) as meta:
+            self.assertIs(meta, META)
+        self.assertFalse(directory.exists())
         task = GameTask()
-        self.assertEqual(META, {"scheduler": DefaultScheduler, "chars": (None, None, None)})
-        with self.assertRaises(TypeError):
-            Combat(task)
-        for invalid in (None, (), DefaultScheduler):
+        task.events = []
+        combat = Combat(task, team_manager=TeamManager())
+        combat.team_manager.team_state = lambda frame: task.hud
+        combat.team_manager.observe = Mock(return_value=(TeamSlot(char_name="Starborn"), TeamSlot(), TeamSlot()))
+        for key in ("first", "second"):
+            folder = directory / key
+            folder.mkdir(parents=True)
+            (folder / "helper.py").write_text(f"tag = {key!r}", encoding="utf-8")
+            (folder / "meta.py").write_text(dedent("""\
+                from src.combat import BaseScheduler
+                from src.char.starborn import Starborn
+                class Opening(Starborn):
+                    pass
+                class Rotation(BaseScheduler):
+                    def run(self):
+                        from .helper import tag
+                        self.combat.require_char(Opening)
+                        self.combat.task.events.append((tag, __name__))
+                META = {"name": "Same label", "scheduler": Rotation, "chars": (Opening, None, None)}
+            """), encoding="utf-8")
+            registry.select_plan(key)
+            self.assertTrue(combat.combat_once())
+        self.assertEqual([tag for tag, _ in task.events], ["first", "second"])
+        for _, package in task.events:
+            self.assertNotIn(package, sys.modules)
+            self.assertNotIn(package + ".helper", sys.modules)
+        (directory / "second" / "meta.py").unlink()
+        task.battle_visible = False
+        self.assertFalse(combat.combat_once(raise_if_not_found=False))
+        task.battle_visible = True
+        with self.assertRaisesRegex(CombatTeamError, "meta.py"):
+            combat.combat_once()
+        self.assertEqual(combat.last_result.outcome, CombatOutcome.INTERRUPTED)
+
+    def test_explicit_metadata_validates_its_declarations(self):
+        task = GameTask()
+        self.assertEqual(META, {"name": "默认战斗方案", "scheduler": DefaultScheduler, "chars": (None, None, None)})
+        for invalid in ((), DefaultScheduler):
             with self.subTest(meta=invalid), self.assertRaisesRegex(TypeError, "dictionary"):
                 Combat(task, meta=invalid)
         for key in ("scheduler", "chars"):

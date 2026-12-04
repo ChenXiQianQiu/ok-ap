@@ -214,6 +214,62 @@ msgstr "拾取黑名單"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "用換行、逗號或頓號分隔正規表示式。名稱符合任一規則時跳過。規則無效或名稱辨識不清時跳過目前的目標。"
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "戰鬥方案"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "預設戰鬥方案"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "重新整理"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "開啟方案資料夾"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "自動戰鬥、委託每日和刷閃共用此方案，切換後從下一場戰鬥生效。"
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "檢視所選方案和進入戰鬥時會執行其 meta.py，請只選擇可信的方案。"
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "所需角色"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "此方案不限角色。"
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "缺少頭像範本"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "已綁定頭像範本"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "缺少可用的頭像範本。請在「角色管理」中擷取畫面並綁定對應角色。"
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "無法開啟方案資料夾。"
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "載入戰鬥方案失敗。{error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "切換戰鬥方案失敗。{error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "角色管理"

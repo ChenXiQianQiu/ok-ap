@@ -13,19 +13,21 @@ import cv2
 import numpy as np
 from ok import og
 from ok.ui.qt.kit.buttons import Button
-from PySide6.QtCore import QEventLoop, QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication, QLabel
 
 from src import char
 from src.char.base_char import BaseChar
 from src.char.starborn import Starborn
 from src.combat.combat import Combat
 from src.combat.meta import META
+from src.combat import registry
 from src.combat.team_manager import TeamManager
 from src.config import config
 from src.core.base_game_task import BaseGameTask
 from src.data.char_templates import CharTemplateStore
 from src.gui.character_tab import CharacterTab
+from src.gui.combat_tab import CombatTab
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -205,6 +207,9 @@ class TestCharacterManagement(unittest.TestCase):
                          [s.template_id for s in slots])
         for slot in slots[:2]:
             self.manager.bind(slot.template_id, "Starborn")
+        matched = self.manager.observe(self.frame)
+        self.assertEqual([slot.char_name for slot in matched[:2]], ["Starborn", "Starborn"])
+        self.assertEqual([slot.template_id for slot in matched[:2]], [slot.template_id for slot in slots[:2]])
         (self.folder / f"{slots[0].template_id}.png").unlink()
         team = self.manager.observe(self.frame)
         self.assertEqual([s.char_name for s in team], ["BaseChar", "Starborn", "BaseChar"])
@@ -226,6 +231,70 @@ class TestCharacterManagement(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.manager.observe(self.frame, capture=True)
         self.assertEqual(self.store.index.read_text(encoding="utf-8"), "broken")
+
+    def test_combat_tab_tracks_saved_plan_and_usable_templates_by_base_character(self):
+        self.assertIn(["src.gui.combat_tab", "CombatTab"], config["custom_tabs"])
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        translations = gettext.translation("ok", ROOT / "i18n", languages=["en_US"])
+        self.enterContext(patch.object(og, "app", SimpleNamespace(tr=translations.gettext)))
+        directory = self.folder.parent / "combat"
+        self.enterContext(patch.object(registry, "COMBAT_DIR", directory))
+        custom = directory / "自定义"
+        custom.mkdir(parents=True)
+        (custom / "rotation.py").write_text(dedent("""\
+            from src.char.starborn import Starborn
+            class Opening(Starborn):
+                pass
+        """), encoding="utf-8")
+        (custom / "meta.py").write_text(dedent("""\
+            from .rotation import Opening
+            from src.combat import DefaultScheduler
+            META = {"name": "首发", "scheduler": DefaultScheduler, "chars": (None, Opening, None)}
+        """), encoding="utf-8")
+        broken = directory / "broken"
+        broken.mkdir()
+        (broken / "meta.py").write_text(
+            'from pathlib import Path\nPath(__file__).with_suffix(".ran").touch()\nraise ValueError("bad plan")',
+            encoding="utf-8")
+        tab = CombatTab(self.manager)
+        self.addCleanup(app.sendPostedEvents, tab, QEvent.DeferredDelete)
+        self.addCleanup(tab.deleteLater)
+        self.addCleanup(tab.close)
+        tab.show()
+        app.processEvents()
+        self.assertEqual(tab.selector.currentText(), "Default combat plan")
+        self.assertFalse(tab.warning.isVisible())
+        self.assertFalse((broken / "meta.ran").exists())
+        tab.selector.setCurrentIndex(tab.selector.findText("首发"))
+        self.assertEqual(registry.selected_plan(), custom.name)
+        self.assertEqual(tab.characters.count(), 1)
+        self.assertTrue(tab.warning.isVisible())
+        key, = self.store.add([(np.zeros((56, 56, 3), dtype=np.uint8), None)])
+        tab.refresh()
+        self.assertTrue(tab.warning.isVisible())
+        self.manager.bind(key, "Starborn")
+        other, = self.store.add([(np.full((56, 56, 3), 180, dtype=np.uint8), "Starborn")])
+        tab.hide()
+        tab.show()
+        self.assertFalse(tab.warning.isVisible())
+        self.assertEqual(tab.selector.currentData(), custom.name)
+        card = tab.characters.itemAt(0).widget()
+        self.assertEqual(sum(not label.pixmap().isNull() for label in card.findChildren(QLabel)), 2)
+        (self.folder / f"{key}.png").write_bytes(b"broken")
+        tab.refresh()
+        self.assertFalse(tab.warning.isVisible())
+        self.manager.delete(other)
+        tab.refresh()
+        self.assertTrue(tab.warning.isVisible())
+        tab.selector.setCurrentIndex(tab.selector.findData(broken.name))
+        self.assertIn("bad plan", tab.error.text())
+        self.assertEqual(tab.selector.currentData(), custom.name)
+        self.assertEqual(registry.selected_plan(), custom.name)
+        tab.selector.setCurrentIndex(tab.selector.findData(""))
+        self.assertEqual(registry.selected_plan(), "")
+        self.assertFalse((directory / "default").exists())
+        self.assertFalse(tab.warning.isVisible())
+        self.assertFalse(tab.error.isVisible())
 
     def test_tab_capture_edit_save_locale_restart_and_scrollable_delete(self):
         self.assertIn(["src.gui.character_tab", "CharacterTab"], config["custom_tabs"])

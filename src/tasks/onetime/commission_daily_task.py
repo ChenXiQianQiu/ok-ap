@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from ok import CannotFindException, find_boxes_by_name
 
-from src.combat import META, Combat
+from src.combat import Combat
 from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
 from src.core.detector.ocr_detector import OcrDetector
@@ -275,7 +275,7 @@ class CommissionDailyTask(BaseGameTask):
         return None
 
     def _fight_commission(self):
-        combat = Combat(self, META)
+        combat = Combat(self)
         time_out = 480
         deadline = self.active_time() + time_out
         combat.combat_end_condition = lambda: self.active_time() >= deadline

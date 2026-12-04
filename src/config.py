@@ -106,6 +106,7 @@ config = {
     ],
     "custom_tabs": [
         ["src.gui.character_tab", "CharacterTab"],
+        ["src.gui.combat_tab", "CombatTab"],
         ["src.gui.route_tab", "RouteTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],
