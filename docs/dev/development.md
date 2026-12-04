@@ -21,9 +21,10 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
-| `src/core/user_data.py` | 角色模板、路线及其调度配置、账号覆盖和日常汇总的持久化路径 |
+| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、账号覆盖和日常汇总的持久化路径 |
+| `src/core/local_meta.py` | 路线与战斗方案共用的静态名称读取、临时 Python 包加载和清理 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
-| `src/combat/` | `meta.py` 的 `META` 字典声明默认调度器和三名队员。`Combat` 校验元数据与实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
+| `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
@@ -38,7 +39,8 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 账号配置、角色管理和路线管理页 |
+| `src/gui/` | 账号配置、角色管理、战斗方案、路线管理和创意工坊页。工坊的网络请求、打包和安装由后台线程处理，界面线程更新控件 |
+| `src/workshop/` | [创意工坊](../workshop.md)的包校验、地图预览、HTTP 客户端与发布签名验证、安装事务、回退和运行时信任记录 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
@@ -247,7 +249,7 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 
 在触发任务里启用「自动战斗」后，手动进入战斗即可接管。实机可从 F4 的「日常委托」选择「结晶萃取」或「首领挑战」，进入单人挑战，再走到调查点。
 
-一次性任务和触发式任务从 `src.combat` 导入 `Combat` 和内置的 `META`，通过 `Combat(self, META)` 创建默认战斗。
+自动战斗、委托每日和刷闪通过 `Combat(self)` 或对应子类使用「战斗方案」选中的方案。检测到入战且队伍 HUD 就绪时读取所选方案，本场调度和收尾共用同一份实现。需要固定方案的调用方可直接传入字典 `Combat(self, META)`。
 内置判据识别委托倒计时或敌方血条，入战还需确认队伍 HUD。小怪血条需同时有浅红上沿和深红下沿，首领血条按顶部位置和金红色填充识别。刷闪还会检查锁定星标的红晕和白色尖角，避免涂山小玉的飞花、发饰和挥扇特效在清怪后反复刷新战斗状态。技能演出期间可短暂丢失 HUD，恢复后校验出战槽位再发出下一次输入。
 宿主可以实现 `detect_in_combat()`，或通过构造函数传入同名回调来覆盖内置判据。
 调用 `combat.combat_once()` 执行一场战斗，传入 `wait_combat_time` 可先等待入战。入战确认并完成实机配队校验后，`Combat` 调用 `META["scheduler"](combat)` 创建本场调度器，再调用它的 `run()`。
@@ -313,8 +315,11 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 
 ### 自定义战斗元数据
 
-自定义战斗的 `meta.py` 只声明一个 `META` 字典。调用 `Combat(task, META)` 时会校验两个必填键。
+默认方案直接使用 `src/combat/meta.py` 的 `META`。自定义方案使用 `user_data/combat/<目录名>/meta.py`。「战斗方案」把所选目录名写入 `user_data/combat/selected.json`，空字符串表示内置方案。列表静态读取名称，查看所选方案及入战时会执行其 Python 代码，只使用可信方案。
 
+在 `meta.py` 中声明 `META` 字典。
+
+- `name` 填写下拉框显示的方案名。建议直接写字符串，列表无法静态读取名称时使用目录名。同名方案会附上目录名。
 - `scheduler` 填写可实例化的 `BaseScheduler` 子类（内置值为 `DefaultScheduler`），或接收一个 `combat` 参数并为它返回全新调度器的工厂，例如 `lambda combat: ComboScheduler(combat, skill="e")`。自定义构造函数调用 `super().__init__(combat)` 后，可以通过 `self.combat` 读取已就绪的队伍，在实例中保存本场角色引用和连招进度。
 - `chars` 包含三项。具名项可以是内置角色类或该角色的自定义子类。直接继承 `BaseChar` 的独立实现按类名匹配已有头像绑定。每个 `None` 接受任意队员，使用识别出的内置类，未知头像使用 `BaseChar`。一人或两人队伍包含所有具名队员时也可使用这份元数据。
 
@@ -345,12 +350,13 @@ class SkillScheduler(DefaultScheduler):
 from .rotation import SkillScheduler, SkillStarborn
 
 META = {
+    "name": "星临者首发",
     "scheduler": SkillScheduler,
     "chars": (SkillStarborn, None, None),
 }
 ```
 
-在任务中导入这份 `META`，调用 `Combat(self, META).combat_once()` 即可执行。内置战斗检测支持委托和野外敌人血条。
+在「战斗方案」刷新并选择「星临者首发」。`SkillStarborn` 继承 `Starborn`，因此界面会检查星临者的头像绑定。至少有一张可读取的已绑定头像时显示已绑定。缺少模板时仍可保存选择，随后到「角色管理」补齐。
 
 ## 自动收集
 

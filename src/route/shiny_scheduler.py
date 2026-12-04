@@ -1,6 +1,6 @@
 """Shiny hunting actions and continuous marker checks for recorded routes."""
 
-from src.combat import META as COMBAT_META, Combat
+from src.combat import Combat, CombatTeamError
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
 from src.image.combat_hud import battle_visible
 from src.image.kibo_hunt import has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
@@ -32,7 +32,7 @@ class ShinyScheduler(DefaultScheduler):
 
     def __init__(self, task, route):
         super().__init__(task, route)
-        self.combat = ShinyRouteCombat(task, COMBAT_META)
+        self.combat = ShinyRouteCombat(task)
 
     def has_target_lock(self, frame):
         return has_kibo_target_lock(frame)
@@ -44,7 +44,7 @@ class ShinyScheduler(DefaultScheduler):
         return True
 
     def _retry_lap(self, exc, moving_segment, retried):
-        if isinstance(exc, (MapLockedError, WaypointLockedError)) or not self.task._can_drive():
+        if isinstance(exc, (MapLockedError, WaypointLockedError, CombatTeamError)) or not self.task._can_drive():
             return False
         self.combat.reset_combat_state("restarting shiny route")
         # A failed capture can also break task.sleep(), which inspects frames.

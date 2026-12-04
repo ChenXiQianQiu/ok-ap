@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from inspect import isabstract, signature
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import ExitStack
 from math import inf
 from threading import Lock
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, NoReturn, overload
 
 from ok import BaseScene, TaskDisabledException, WaitFailedException
 
-from src.char import BASE_CHAR_NAME, normalize_binding_name
+from src.char import BASE_CHAR_NAME
 from src.char.base_char import BaseChar
 from src.combat.base_scheduler import BaseScheduler
 from src.combat.combat_state import CombatOutcome, CombatResult, CombatState, SlotState
+from src.combat.meta import META
+from src.combat.registry import load_plan, selected_plan, validate_meta
 from src.combat.team_manager import TeamManager, TeamSlot
 from src.combat.team_manager import team_manager as default_team_manager
 from src.image.combat_hud import BossState, battle_visible
@@ -51,32 +52,23 @@ class CombatScene(BaseScene):
 
 
 class Combat:
-    """使用宿主任务的取帧、计时和输入能力，管理一支队伍的战斗生命周期。"""
+    """管理一支队伍的战斗。默认在入战时读取所选方案，显式传入 meta 可固定打法。"""
 
     FREEZE_HISTORY_WINDOW = 60.0
 
     def __init__(
         self,
         task: BaseGameTask,
-        meta: dict[str, Any],
+        meta: dict[str, Any] | None = None,
         *,
         team_manager: TeamManager | None = None,
         detect_in_combat: Callable[[], bool] | None = None,
     ) -> None:
         self.task = task
         self.team_manager = team_manager if team_manager is not None else default_team_manager
-        if not isinstance(meta, dict):
-            raise TypeError("Combat metadata must be a dictionary")
-        self.meta = meta.copy()
-        if missing := {"scheduler", "chars"} - self.meta.keys():
-            raise ValueError(f"Missing combat metadata keys: {', '.join(sorted(missing))}")
-        try:
-            self.meta["chars"] = tuple(self.meta["chars"])
-        except TypeError as exc:
-            raise TypeError("Combat metadata 'chars' must be an iterable of character entries") from exc
-        self.char_overrides = self._resolve_chars(self.meta["chars"])
-        self._scheduler_factory: Callable[[Combat], BaseScheduler] = self.meta["scheduler"]
-        self._validate_scheduler_factory()
+        self._use_selected_plan = meta is None
+        self._plan_modules = ExitStack()
+        self.meta, self.char_overrides = validate_meta(META if meta is None else meta, self.team_manager.factory)
         self._scheduler: BaseScheduler | None = None
         self.frame_action: Callable[[], bool] | None = None
         self._dispatch_lock = Lock()
@@ -93,46 +85,13 @@ class Combat:
         self.switch_cd = 1.0
         self.wait_combat_interval = 0.02
 
-    def _resolve_chars(self, chars: tuple[type[BaseChar] | None, ...]) -> Mapping[str, type[BaseChar]]:
-        if len(chars) != SLOT_COUNT:
-            raise ValueError(f"Combat metadata requires exactly {SLOT_COUNT} character entries")
-        overrides = {}
-        for char in chars:
-            if char is None:
-                continue
-            if not isinstance(char, type) or not issubclass(char, BaseChar) or isabstract(char):
-                raise TypeError("A combat character must be a concrete BaseChar subclass or None")
-            if normalize_binding_name(char.__name__) == BASE_CHAR_NAME:
-                raise ValueError("Use None for an unrestricted character")
-            name = self.team_manager.factory.name_for_behavior(char)
-            if name in overrides:
-                raise ValueError(f"Duplicate character in combat metadata: {name}")
-            overrides[name] = char
-        return MappingProxyType(overrides)
-
     @property
     def scheduler(self) -> BaseScheduler | None:
         """本场调度器，从开始调度到收尾结束期间可用。"""
         return self._scheduler
 
-    def _validate_scheduler_factory(self) -> None:
-        factory = self._scheduler_factory
-        if not callable(factory):
-            raise TypeError("scheduler must be a BaseScheduler class or factory")
-        if isinstance(factory, type) and (not issubclass(factory, BaseScheduler) or isabstract(factory)):
-            raise TypeError("scheduler must be a concrete BaseScheduler class")
-        try:
-            factory_signature = signature(factory)
-        except (TypeError, ValueError):
-            # 部分扩展类型不公开签名，实际调用时由 Python 检查参数。
-            return
-        try:
-            factory_signature.bind(self)
-        except TypeError as exc:
-            raise TypeError("scheduler factory must accept a Combat argument") from exc
-
     def _create_scheduler(self) -> BaseScheduler:
-        scheduler = self._scheduler_factory(self)
+        scheduler = self.meta["scheduler"](self)
         if not isinstance(scheduler, BaseScheduler):
             raise TypeError("scheduler factory must return a BaseScheduler")
         if getattr(scheduler, "combat", None) is not self:
@@ -233,6 +192,15 @@ class Combat:
         in_team, index, count = self.team_manager.team_state(frame)
         if not in_team or not 0 <= index < count <= SLOT_COUNT:
             return False
+        if self._use_selected_plan:
+            # Only import after detecting a fight. Keep the package alive for lazy imports in actions.
+            self._plan_modules.close()
+            try:
+                meta = self._plan_modules.enter_context(load_plan(selected_plan()))
+                self.meta, self.char_overrides = validate_meta(meta, self.team_manager.factory)
+            except Exception as exc:
+                self._plan_modules.close()
+                raise CombatTeamError(self.task.tr("加载战斗方案失败。{error}").format(error=exc)) from exc
         previous = self.chars
         chars = self.team_manager.instantiate(self, frame, count, previous)
         now = self.task.active_time()
@@ -310,6 +278,7 @@ class Combat:
         self._leave(reason)
         self.chars = []
         self.state.reset_team(0)
+        self._plan_modules.close()
 
     def _check_in_combat(self) -> bool:
         scene = self.task.scene
@@ -437,6 +406,7 @@ class Combat:
             return self._dispatch_combat(wait_combat_time, raise_if_not_found)
         finally:
             self._scheduler = None
+            self._plan_modules.close()
             self._dispatch_lock.release()
 
     def _dispatch_combat(self, wait_combat_time: float, raise_if_not_found: bool) -> bool:
@@ -500,3 +470,4 @@ class Combat:
         finally:
             self._leave(reason)
             self.state.reset_team(len(self.chars))
+            self._plan_modules.close()

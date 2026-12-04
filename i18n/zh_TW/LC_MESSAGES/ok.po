@@ -214,6 +214,62 @@ msgstr "拾取黑名單"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "用換行、逗號或頓號分隔正規表示式。名稱符合任一規則時跳過。規則無效或名稱辨識不清時跳過目前的目標。"
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "戰鬥方案"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "預設戰鬥方案"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "重新整理"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "開啟方案資料夾"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "自動戰鬥、委託每日和刷閃共用此方案，切換後從下一場戰鬥生效。"
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "檢視所選方案和進入戰鬥時會執行其 meta.py，請只選擇可信的方案。"
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "所需角色"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "此方案不限角色。"
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "缺少頭像範本"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "已綁定頭像範本"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "缺少可用的頭像範本。請在「角色管理」中擷取畫面並綁定對應角色。"
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "無法開啟方案資料夾。"
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "載入戰鬥方案失敗。{error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "切換戰鬥方案失敗。{error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "角色管理"
@@ -644,3 +700,351 @@ msgstr "尚未離開起點，請移動到下一點後再儲存。"
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
 msgstr "新終點離下一段起點太遠，已保留原路段。請在下一段起點附近結束錄製。"
+
+msgid "分享"
+msgstr "分享"
+
+msgid "下架作品"
+msgstr "下架作品"
+
+msgid "作品详情"
+msgstr "作品詳情"
+
+msgid "作品与版本历史"
+msgstr "作品與版本記錄"
+
+msgid "查看源码"
+msgstr "檢視原始碼"
+
+msgid "下载 ZIP"
+msgstr "下載 ZIP"
+
+msgid "安装"
+msgstr "安裝"
+
+msgid "评论"
+msgstr "留言"
+
+msgid "评分"
+msgstr "評分"
+
+msgid "下架后无法下载，已安装的版本也会在同步后停用。"
+msgstr "下架後無法下載，已安裝的版本也會在同步後停用。"
+
+msgid "下一页"
+msgstr "下一頁"
+
+msgid "上一页"
+msgstr "上一頁"
+
+msgid "删除评论"
+msgstr "刪除留言"
+
+msgid "写评论"
+msgstr "撰寫留言"
+
+msgid "举报"
+msgstr "檢舉"
+
+msgid "举报原因"
+msgstr "檢舉原因"
+
+msgid "复制分享码"
+msgstr "複製分享碼"
+
+msgid "打开网页"
+msgstr "開啟網頁"
+
+msgid "举报作品"
+msgstr "檢舉作品"
+
+msgid "发布新版本"
+msgstr "發布新版本"
+
+msgid "取消点赞"
+msgstr "收回讚"
+
+msgid "点赞"
+msgstr "按讚"
+
+msgid "取消收藏"
+msgstr "取消收藏"
+
+msgid "收藏"
+msgstr "收藏"
+
+msgid "取消订阅"
+msgstr "取消訂閱"
+
+msgid "订阅"
+msgstr "訂閱"
+
+msgid "举报评论"
+msgstr "檢舉留言"
+
+msgid "发表评论"
+msgstr "送出留言"
+
+msgid "已复制分享码 {code}"
+msgstr "已複製分享碼 {code}"
+
+msgid "更新说明"
+msgstr "更新說明"
+
+msgid "审核说明"
+msgstr "審核說明"
+
+msgid "已提交举报。"
+msgstr "已送出檢舉。"
+
+msgid "已导出到 {path}"
+msgstr "已匯出至 {path}"
+
+msgid "使用 GitHub 登录"
+msgstr "使用 GitHub 登入"
+
+msgid "正在申请登录码…"
+msgstr "正在申請登入碼…"
+
+msgid "打开浏览器"
+msgstr "開啟瀏覽器"
+
+msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+msgstr "請在瀏覽器中使用 GitHub 登入，確認與下方登入碼一致後再授權。"
+
+msgid "分享作品"
+msgstr "分享作品"
+
+msgid "选择本地作品"
+msgstr "選擇本機作品"
+
+msgid "可选。路线默认生成地图预览。"
+msgstr "選填。路線預設會產生地圖預覽。"
+
+msgid "本地作品"
+msgstr "本機作品"
+
+msgid "作品名称"
+msgstr "作品名稱"
+
+msgid "版本"
+msgstr "版本"
+
+msgid "标签（逗号分隔）"
+msgstr "標籤（以逗號分隔）"
+
+msgid "角色类名（逗号分隔）"
+msgstr "角色類別名稱（以逗號分隔）"
+
+msgid "作品介绍"
+msgstr "作品介紹"
+
+msgid "封面"
+msgstr "封面"
+
+msgid "导出 ZIP"
+msgstr "匯出 ZIP"
+
+msgid "提交审核"
+msgstr "送交審核"
+
+msgid "正在读取作品…"
+msgstr "正在讀取作品…"
+
+msgid "选择封面"
+msgstr "選擇封面"
+
+msgid "正在打包…"
+msgstr "正在打包…"
+
+msgid "确认投稿"
+msgstr "確認投稿"
+
+msgid "正在上传…"
+msgstr "正在上傳…"
+
+msgid "登录码已过期，请重新登录。"
+msgstr "登入碼已過期，請重新登入。"
+
+msgid "清除"
+msgstr "清除"
+
+msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+msgstr "套件含 meta.py 和相關檔案，投稿前請核對檔案清單。每個版本都需要審核。"
+
+msgid "操作失败。{error}"
+msgstr "操作失敗。{error}"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "此作品會在本機執行 Python 程式碼。請檢查原始碼，僅在信任作者與目前內容時授權。"
+
+msgid "信任此版本"
+msgstr "信任此版本"
+
+msgid "关闭"
+msgstr "關閉"
+
+msgid "已提交审核，分享码 {code} 已复制。"
+msgstr "已送交審核，分享碼 {code} 已複製。"
+
+msgid "投稿文件（{count} 个）"
+msgstr "投稿檔案（共 {count} 個）"
+
+msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+msgstr "審核通過後，所有人都可以下載這些檔案。請確認其中沒有私人資訊。"
+
+msgid "创意工坊"
+msgstr "創意工坊"
+
+msgid "正在安装…"
+msgstr "正在安裝…"
+
+msgid "回退版本"
+msgstr "回復舊版"
+
+msgid "卸载"
+msgstr "解除安裝"
+
+msgid "待审核"
+msgstr "待審核"
+
+msgid "已发布"
+msgstr "已發布"
+
+msgid "未通过"
+msgstr "未通過"
+
+msgid "已撤销"
+msgstr "已撤銷"
+
+msgid "已下架"
+msgstr "已下架"
+
+msgid "全部类型"
+msgstr "全部類型"
+
+msgid "作品名、作者、标签或分享码 AP-123"
+msgstr "作品名稱、作者、標籤或分享碼 AP-123"
+
+msgid "精确标签"
+msgstr "完整標籤"
+
+msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+msgstr "將刪除本機檔案。若正在使用此戰鬥方案，將恢復內建方案。"
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "將取代目前檔案。安裝後需重新檢視原始碼並確認信任。"
+
+msgid "导入 ZIP"
+msgstr "匯入 ZIP"
+
+msgid "打开目录"
+msgstr "開啟目錄"
+
+msgid "浏览作品"
+msgstr "瀏覽作品"
+
+msgid "已安装"
+msgstr "已安裝"
+
+msgid "我的投稿"
+msgstr "我的投稿"
+
+msgid "我的收藏"
+msgstr "我的收藏"
+
+msgid "我的订阅"
+msgstr "我的訂閱"
+
+msgid "最近更新"
+msgstr "最近更新"
+
+msgid "下载最多"
+msgstr "下載最多"
+
+msgid "点赞最多"
+msgstr "最多讚"
+
+msgid "评分最高"
+msgstr "評分最高"
+
+msgid "搜索"
+msgstr "搜尋"
+
+msgid "退出登录"
+msgstr "登出"
+
+msgid "已信任"
+msgstr "已信任"
+
+msgid "未信任"
+msgstr "未信任"
+
+msgid "本地已修改"
+msgstr "本機已修改"
+
+msgid "管理"
+msgstr "管理"
+
+msgid "本地修改将备份到 user_data/workshop/backups。"
+msgstr "本機修改將備份至 user_data/workshop/backups。"
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "安裝完成。請在管理中檢視原始碼，確認可信後再執行。"
+
+msgid "取消信任"
+msgstr "取消信任"
+
+msgid "未能同步更新和撤销状态。{error}"
+msgstr "無法同步更新和撤銷狀態。{error}"
+
+msgid "离线包将独立安装，无法同步更新和撤销状态。"
+msgstr "離線套件會獨立安裝，無法同步更新和撤銷狀態。"
+
+msgid "查看并信任"
+msgstr "檢視並信任"
+
+msgid "第 {page} 页，共 {total} 项"
+msgstr "第 {page} 頁，共 {total} 項"
+
+msgid "可更新"
+msgstr "可更新"
+
+msgid "更新"
+msgstr "更新"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "請在「創意工坊」的已安裝清單中檢視原始碼並信任此版本。"
+
+msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
+msgstr "此版本已被撤銷，請在「創意工坊」中更換版本。"
+
+msgid "作品正在使用，请结束运行后重试。"
+msgstr "作品正在使用，請結束執行後重試。"
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "作品檔案已變更，請重新檢視原始碼後再確認信任。"
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "有本機修改，請先確認保留備份。"
+
+msgid "请通过「创意工坊」导入此作品包后再使用。"
+msgstr "請透過「創意工坊」匯入此作品套件後再使用。"
+
+msgid "请在「创意工坊」中卸载此路线。"
+msgstr "請在「創意工坊」中解除安裝此路線。"
+
+msgid "包含飞行路段"
+msgstr "包含飛行路段"
+
+msgid "{segments} 段，约 {distance} 米"
+msgstr "{segments} 段，約 {distance} 公尺"
+
+msgid "从 ZIP 投稿"
+msgstr "從 ZIP 投稿"
+
+msgid "新版本的作品类型必须与原作品一致。"
+msgstr "新版本的作品類型必須與原作品一致。"
+
+msgid "本地文件摘要"
+msgstr "本機檔案摘要"

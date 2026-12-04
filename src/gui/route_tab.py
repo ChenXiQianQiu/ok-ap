@@ -71,6 +71,9 @@ class RouteTab(CustomTab):
         self.new = Button(self.tr("新建路线"))
         self.new.clicked.connect(self._new)
         row.addWidget(self.new)
+        self.share = Button(self.tr("分享"))
+        self.share.clicked.connect(self._share)
+        row.addWidget(self.share)
         self.run_button = Button(self.tr("运行路线"), variant="primary")
         self.run_button.clicked.connect(self._run_route)
         row.addWidget(self.run_button)
@@ -253,6 +256,7 @@ class RouteTab(CustomTab):
         editable = available and self.route is not None and self.route.type_id in self.type_labels
         selected = self.segments.currentRow() >= 0
         self.new.setEnabled(available and bool(task.new_route_types))
+        self.share.setEnabled(idle and not busy and self.route is not None)
         self.route_type.setEnabled(available and bool(self.type_labels))
         self.open_folder.setEnabled(self.route is not None)
         self.run_button.setText(self.tr("停止路线") if running else self.tr("运行路线"))
@@ -265,6 +269,11 @@ class RouteTab(CustomTab):
         self.preview.setEnabled(editable and selected)
         self.save.setVisible(self.phase == "recording")
         self.cancel.setVisible(not idle)
+
+    def _share(self):
+        from src.gui.workshop_tab import share_work
+
+        share_work(self, self.route.directory, "route")
 
     def _run_route(self):
         task = self.route_task

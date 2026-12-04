@@ -31,7 +31,7 @@ from src.core.game_window import ManualCaptureError, capture_manual_frame
 from src.image.team_portraits import SLOT_COUNT
 
 
-def _pixmap(image: np.ndarray) -> QPixmap:
+def portrait_pixmap(image: np.ndarray) -> QPixmap:
     h, w = image.shape[:2]
     return QPixmap.fromImage(QImage(image.data, w, h, image.strides[0], QImage.Format_BGR888).copy())
 
@@ -75,7 +75,7 @@ class SlotCard(Card):
         if slot.portrait is None:
             self.preview.setText(self.placeholder)
         else:
-            self.preview.setPixmap(_pixmap(slot.portrait).scaled(
+            self.preview.setPixmap(portrait_pixmap(slot.portrait).scaled(
                 self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
         self.name_label.setText(self.page.display_name(slot.char_name))
         self.confidence_label.setText(self.page.tr("置信度 {score}").format(score=f"{slot.confidence:.0%}"))
@@ -202,7 +202,7 @@ class CharacterTab(CustomTab):
         for row, template in enumerate(templates):
             preview = QTableWidgetItem()
             if template.image is not None:
-                preview.setIcon(QIcon(_pixmap(template.image)))
+                preview.setIcon(QIcon(portrait_pixmap(template.image)))
             self.table.setItem(row, 0, preview)
             self.table.setItem(row, 1, QTableWidgetItem(self.display_name(template.char_name)))
             filename = f"{template.uuid}.png"

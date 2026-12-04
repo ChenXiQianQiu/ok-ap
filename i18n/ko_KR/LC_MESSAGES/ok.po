@@ -215,6 +215,62 @@ msgstr "줍기 제외 목록"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "정규식은 쉼표나 줄바꿈으로 구분하세요. 이름이 규칙에 하나라도 일치하거나, 규칙이 잘못되었거나, 이름을 읽을 수 없으면 현재 대상을 건너뜁니다."
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "전투 계획"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "기본 전투 계획"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "새로 고침"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "계획 폴더 열기"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "자동 전투, 의뢰 데일리, 이색 사냥에 공통으로 적용됩니다. 변경한 계획은 다음 전투부터 사용합니다."
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "선택한 계획을 확인하거나 전투를 시작할 때 meta.py가 실행됩니다. 신뢰할 수 있는 계획만 선택하세요."
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "필요한 캐릭터"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "모든 캐릭터를 사용할 수 있습니다."
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "초상화 템플릿 없음"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "초상화 연결됨"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "사용 가능한 초상화 템플릿이 부족합니다. ‘캐릭터 관리’에서 화면을 캡처하고 해당 캐릭터에 연결하세요."
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "계획 폴더를 열 수 없습니다."
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "전투 계획을 불러올 수 없습니다. {error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "전투 계획을 변경할 수 없습니다. {error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "캐릭터 관리"
@@ -645,3 +701,351 @@ msgstr "아직 시작 지점에 있습니다. 다음 지점으로 이동한 후 
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
 msgstr "새 도착 지점이 다음 구간의 시작 지점과 너무 멀어 기존 구간을 유지했습니다. 다음 구간의 시작 지점 근처에서 기록을 종료하세요."
+
+msgid "分享"
+msgstr "공유"
+
+msgid "下架作品"
+msgstr "공개 중지"
+
+msgid "作品详情"
+msgstr "작품 상세"
+
+msgid "作品与版本历史"
+msgstr "작품 및 버전 기록"
+
+msgid "查看源码"
+msgstr "소스 보기"
+
+msgid "下载 ZIP"
+msgstr "ZIP 다운로드"
+
+msgid "安装"
+msgstr "설치"
+
+msgid "评论"
+msgstr "댓글"
+
+msgid "评分"
+msgstr "평점"
+
+msgid "下架后无法下载，已安装的版本也会在同步后停用。"
+msgstr "공개를 중지하면 다운로드할 수 없으며 설치된 버전도 다음 동기화 시 비활성화됩니다."
+
+msgid "下一页"
+msgstr "다음"
+
+msgid "上一页"
+msgstr "이전"
+
+msgid "删除评论"
+msgstr "댓글 삭제"
+
+msgid "写评论"
+msgstr "댓글 작성"
+
+msgid "举报"
+msgstr "신고"
+
+msgid "举报原因"
+msgstr "신고 사유"
+
+msgid "复制分享码"
+msgstr "공유 코드 복사"
+
+msgid "打开网页"
+msgstr "웹에서 열기"
+
+msgid "举报作品"
+msgstr "작품 신고"
+
+msgid "发布新版本"
+msgstr "새 버전 제출"
+
+msgid "取消点赞"
+msgstr "좋아요 취소"
+
+msgid "点赞"
+msgstr "좋아요"
+
+msgid "取消收藏"
+msgstr "즐겨찾기 해제"
+
+msgid "收藏"
+msgstr "즐겨찾기"
+
+msgid "取消订阅"
+msgstr "구독 취소"
+
+msgid "订阅"
+msgstr "구독"
+
+msgid "举报评论"
+msgstr "댓글 신고"
+
+msgid "发表评论"
+msgstr "댓글 등록"
+
+msgid "已复制分享码 {code}"
+msgstr "공유 코드 {code} 복사 완료"
+
+msgid "更新说明"
+msgstr "변경 사항"
+
+msgid "审核说明"
+msgstr "검토 의견"
+
+msgid "已提交举报。"
+msgstr "신고가 접수되었습니다."
+
+msgid "已导出到 {path}"
+msgstr "{path}에 저장했습니다."
+
+msgid "使用 GitHub 登录"
+msgstr "GitHub로 로그인"
+
+msgid "正在申请登录码…"
+msgstr "로그인 코드 요청 중…"
+
+msgid "打开浏览器"
+msgstr "브라우저 열기"
+
+msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+msgstr "브라우저에서 GitHub로 로그인한 뒤 아래 코드와 일치하는지 확인하고 승인하세요."
+
+msgid "分享作品"
+msgstr "작품 공유"
+
+msgid "选择本地作品"
+msgstr "로컬 작품 선택"
+
+msgid "可选。路线默认生成地图预览。"
+msgstr "선택 사항입니다. 경로는 기본적으로 지도 미리보기를 생성합니다."
+
+msgid "本地作品"
+msgstr "로컬 작품"
+
+msgid "作品名称"
+msgstr "작품명"
+
+msgid "版本"
+msgstr "버전"
+
+msgid "标签（逗号分隔）"
+msgstr "태그 (쉼표로 구분)"
+
+msgid "角色类名（逗号分隔）"
+msgstr "캐릭터 클래스 이름 (쉼표로 구분)"
+
+msgid "作品介绍"
+msgstr "작품 소개"
+
+msgid "封面"
+msgstr "표지"
+
+msgid "导出 ZIP"
+msgstr "ZIP 내보내기"
+
+msgid "提交审核"
+msgstr "검토 요청"
+
+msgid "正在读取作品…"
+msgstr "작품 불러오는 중…"
+
+msgid "选择封面"
+msgstr "표지 선택"
+
+msgid "正在打包…"
+msgstr "패키지 생성 중…"
+
+msgid "确认投稿"
+msgstr "제출 확인"
+
+msgid "正在上传…"
+msgstr "업로드 중…"
+
+msgid "登录码已过期，请重新登录。"
+msgstr "코드가 만료되었습니다. 다시 로그인하세요."
+
+msgid "清除"
+msgstr "지우기"
+
+msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+msgstr "패키지에는 meta.py 및 관련 파일이 포함됩니다. 제출 전에 파일 목록을 확인하세요. 모든 버전은 검토를 거칩니다."
+
+msgid "操作失败。{error}"
+msgstr "작업에 실패했습니다. {error}"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "이 작품은 컴퓨터에서 Python 코드를 실행합니다. 소스를 검토한 뒤 작성자와 현재 내용을 신뢰할 때만 승인하세요."
+
+msgid "信任此版本"
+msgstr "이 버전 신뢰"
+
+msgid "关闭"
+msgstr "닫기"
+
+msgid "已提交审核，分享码 {code} 已复制。"
+msgstr "검토를 요청하고 공유 코드 {code}을(를) 복사했습니다."
+
+msgid "投稿文件（{count} 个）"
+msgstr "제출할 파일({count}개)"
+
+msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+msgstr "승인되면 누구나 이 파일을 다운로드할 수 있습니다. 개인 정보가 포함되어 있지 않은지 확인하세요."
+
+msgid "创意工坊"
+msgstr "창작마당"
+
+msgid "正在安装…"
+msgstr "설치 중…"
+
+msgid "回退版本"
+msgstr "이전 버전 복원"
+
+msgid "卸载"
+msgstr "제거"
+
+msgid "待审核"
+msgstr "검토 대기"
+
+msgid "已发布"
+msgstr "게시됨"
+
+msgid "未通过"
+msgstr "반려됨"
+
+msgid "已撤销"
+msgstr "철회됨"
+
+msgid "已下架"
+msgstr "공개 중지됨"
+
+msgid "全部类型"
+msgstr "모든 유형"
+
+msgid "作品名、作者、标签或分享码 AP-123"
+msgstr "작품명, 작성자, 태그 또는 공유 코드 AP-123"
+
+msgid "精确标签"
+msgstr "정확한 태그"
+
+msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+msgstr "로컬 파일이 삭제됩니다. 이 전투 계획이 선택되어 있으면 내장 계획으로 돌아갑니다."
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "현재 파일을 교체합니다. 설치 후 소스를 다시 확인하고 신뢰 여부를 결정하세요."
+
+msgid "导入 ZIP"
+msgstr "ZIP 가져오기"
+
+msgid "打开目录"
+msgstr "폴더 열기"
+
+msgid "浏览作品"
+msgstr "작품 둘러보기"
+
+msgid "已安装"
+msgstr "설치됨"
+
+msgid "我的投稿"
+msgstr "내 작품"
+
+msgid "我的收藏"
+msgstr "내 즐겨찾기"
+
+msgid "我的订阅"
+msgstr "내 구독"
+
+msgid "最近更新"
+msgstr "최근 업데이트순"
+
+msgid "下载最多"
+msgstr "다운로드순"
+
+msgid "点赞最多"
+msgstr "좋아요순"
+
+msgid "评分最高"
+msgstr "평점순"
+
+msgid "搜索"
+msgstr "검색"
+
+msgid "退出登录"
+msgstr "로그아웃"
+
+msgid "已信任"
+msgstr "신뢰함"
+
+msgid "未信任"
+msgstr "신뢰하지 않음"
+
+msgid "本地已修改"
+msgstr "로컬에서 수정됨"
+
+msgid "管理"
+msgstr "관리"
+
+msgid "本地修改将备份到 user_data/workshop/backups。"
+msgstr "로컬 변경 사항을 user_data/workshop/backups에 백업합니다."
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "설치가 완료되었습니다. 관리에서 소스를 확인하고 신뢰할 수 있을 때만 실행하세요."
+
+msgid "取消信任"
+msgstr "신뢰 해제"
+
+msgid "未能同步更新和撤销状态。{error}"
+msgstr "업데이트 및 철회 상태를 동기화하지 못했습니다. {error}"
+
+msgid "离线包将独立安装，无法同步更新和撤销状态。"
+msgstr "오프라인 패키지는 별도로 설치되며 업데이트 및 철회 상태를 동기화할 수 없습니다."
+
+msgid "查看并信任"
+msgstr "검토 후 신뢰"
+
+msgid "第 {page} 页，共 {total} 项"
+msgstr "{page}페이지 · 총 {total}개"
+
+msgid "可更新"
+msgstr "업데이트 가능"
+
+msgid "更新"
+msgstr "업데이트"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "창작마당의 설치 목록에서 소스를 검토하고 이 버전을 신뢰하도록 설정하세요."
+
+msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
+msgstr "이 버전은 철회되었습니다. 창작마당에서 다른 버전을 선택하세요."
+
+msgid "作品正在使用，请结束运行后重试。"
+msgstr "작품이 사용 중입니다. 실행을 종료한 뒤 다시 시도하세요."
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "작품 파일이 변경되었습니다. 신뢰를 확인하기 전에 소스를 다시 검토하세요."
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "로컬 변경 사항이 있습니다. 먼저 백업 보관을 확인하세요."
+
+msgid "请通过「创意工坊」导入此作品包后再使用。"
+msgstr "창작마당에서 이 패키지를 가져온 뒤 사용하세요."
+
+msgid "请在「创意工坊」中卸载此路线。"
+msgstr "창작마당에서 이 경로를 제거하세요."
+
+msgid "包含飞行路段"
+msgstr "비행 구간 포함"
+
+msgid "{segments} 段，约 {distance} 米"
+msgstr "{segments}구간, 약 {distance}m"
+
+msgid "从 ZIP 投稿"
+msgstr "ZIP 제출"
+
+msgid "新版本的作品类型必须与原作品一致。"
+msgstr "새 버전의 작품 유형은 원래 작품과 같아야 합니다."
+
+msgid "本地文件摘要"
+msgstr "로컬 파일 해시"

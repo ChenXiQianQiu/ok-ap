@@ -76,6 +76,7 @@ markdown_extensions:
 
 nav:
   - 项目首页: index.md
+  - 创意工坊: workshop.md
   - 开发:
     - 快速上手: dev/quickstart.md
     - 开发指南: dev/development.md

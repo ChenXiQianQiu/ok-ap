@@ -106,7 +106,9 @@ config = {
     ],
     "custom_tabs": [
         ["src.gui.character_tab", "CharacterTab"],
+        ["src.gui.combat_tab", "CombatTab"],
         ["src.gui.route_tab", "RouteTab"],
+        ["src.gui.workshop_tab", "WorkshopTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],
     "trigger_tasks": [  # 不断执行的触发式任务

@@ -55,7 +55,11 @@ Stand near an unlocked teleport and create a named route of type **Shiny hunt** 
 
 Select a route in **Route manager**, click **Open route folder**, and edit its `meta.py` to change that route’s scheduler. The next recording, replay or run loads your changes. The file includes a single-pass navigation example. Only use routes whose Python code you trust.
 
-`./user_data/` holds character templates, routes, per-account overrides, and daily reports created by this project.
+Open **Combat plan** to select the plan for Auto Combat, Commission Daily and Shiny hunt. The page lists required characters and flags missing portraits. The default plan is built in. Each custom plan has its own folder under `user_data/combat/`. Viewing a selected plan runs its Python code, so choose only trusted plans.
+
+Open **Workshop** or the [Workshop website](https://ok-ap-workshop.longersausage.com) to share routes and combat plans. Search by share code and install public works without signing in. Use GitHub to publish or interact. Each work includes executable Python. In **Installed → Manage → Review and trust**, inspect the source before authorizing each version. [Workshop guide in Chinese](docs/workshop.md)
+
+`./user_data/` holds character templates, combat plans, routes, Workshop installations, per-account overrides, and daily reports created by this project.
 ok-script stores task and UI settings in `configs/`, logs in `logs/`, and diagnostic screenshots in `screenshots/` at the installation root.
 
 ## 📥 Download & Install

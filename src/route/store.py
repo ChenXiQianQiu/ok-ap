@@ -15,6 +15,7 @@ from PySide6.QtCore import QFile
 
 from src.core.user_data import ROUTE_DIR, ROUTE_META_NAME
 from src.data.game_map import map_catalog
+from src.workshop import store as workshop
 
 POINT_RADIUS = 14.0
 ROUTE_VERSION = 3
@@ -163,6 +164,8 @@ def _ensure_meta(folder):
     target = folder / ROUTE_META_NAME
     if target.exists():
         return
+    if workshop.managed(folder):
+        raise FileNotFoundError(target)
     contents = DEFAULT_META.read_bytes()
     try:
         with target.open("xb") as stream:
@@ -247,7 +250,7 @@ class RouteStore:
     def set_type(self, route: Route, type_id: str) -> Route:
         """Switch behavior without rewriting recordings or discarding custom options."""
         type_id = _type_id(type_id)
-        with self._lock:
+        with workshop.editing(route.directory), self._lock:
             current = self.load(route.directory.name)
             if current != route:
                 raise ValueError("Route changed while editing")
@@ -265,13 +268,15 @@ class RouteStore:
             folder = self._folder(key).resolve(strict=True)
             if folder.parent != root or folder != root / key or not (folder / "route.json").is_file():
                 raise ValueError("Invalid route directory")
+            if workshop.managed(folder):
+                raise workshop.error(workshop.UNINSTALL)
             # Move the whole folder in one operation, including recordings copied from another installation.
             directory = QFile(str(folder))
             if not directory.moveToTrash():
                 raise OSError(directory.errorString())
 
     def save_segment(self, route, index, path, *, options=None):
-        with self._lock:
+        with workshop.editing(route.directory), self._lock:
             current = self.load(route.directory.name)
             if current != route or not 0 <= index <= len(current.points):
                 raise ValueError("Route changed during recording")

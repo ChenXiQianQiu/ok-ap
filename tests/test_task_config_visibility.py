@@ -32,7 +32,9 @@ BUSINESS_TASKS = [AutoPickupTask, AutoSprintTask, SkipDialogTask, StarLinkAssist
 #: 期望在 UI 里出现的配置键（未列出的键必须已用 _ 前缀隐藏）
 EXPECTED_VISIBLE_KEYS = {
     AutoPickupTask: ["挖矿", "砍树", "拾取", "挖矿黑名单", "砍树黑名单", "拾取黑名单"],
-    AutoSprintTask: ["快速奔跑角色数量", "Shift 连按间隔 (ms)", "切换角色间隔 (ms)"],
+    AutoSprintTask: [
+        "快速奔跑角色数量", "Shift 连按间隔 (ms)", "切换角色间隔 (ms)", "切人后首次冲刺延迟 (ms)",
+    ],
     AutoMinigameTask: ["祖赞卡之梯", "音游", "宝箱开锁", "输入延迟 (ms)", "画调试框"],
     StarLinkAssistTask: [
         "检测绿色", "检测黄色", "检测红色", "要求环形", "记录点击日志", "画调试框",

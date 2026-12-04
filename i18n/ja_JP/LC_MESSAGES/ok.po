@@ -215,6 +215,62 @@ msgstr "回収ブラックリスト"
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 msgstr "正規表現を改行、カンマ、または読点で区切ります。名前がいずれかの式に一致した場合、式が無効な場合、または名前を読み取れない場合は、対象をスキップします。"
 
+#: src/gui/combat_tab.py
+msgid "战斗方案"
+msgstr "戦闘プラン"
+
+#: src/combat/meta.py
+msgid "默认战斗方案"
+msgstr "既定の戦闘プラン"
+
+#: src/gui/combat_tab.py
+msgid "刷新"
+msgstr "更新"
+
+#: src/gui/combat_tab.py
+msgid "打开方案目录"
+msgstr "プランフォルダーを開く"
+
+#: src/gui/combat_tab.py
+msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
+msgstr "自動戦闘、依頼デイリー、色違い周回で共通のプランを使用します。変更は次の戦闘から反映されます。"
+
+#: src/gui/combat_tab.py
+msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
+msgstr "選択したプランの表示時と戦闘開始時に meta.py が実行されます。信頼できるプランのみ選択してください。"
+
+#: src/gui/combat_tab.py
+msgid "所需角色"
+msgstr "必要なキャラクター"
+
+#: src/gui/combat_tab.py
+msgid "此方案不限角色。"
+msgstr "このプランはどのキャラクターでも使用できます。"
+
+#: src/gui/combat_tab.py
+msgid "缺少头像模板"
+msgstr "アイコンのテンプレートがありません"
+
+#: src/gui/combat_tab.py
+msgid "已绑定头像模板"
+msgstr "アイコン登録済み"
+
+#: src/gui/combat_tab.py
+msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
+msgstr "使用できるアイコンのテンプレートが不足しています。「キャラクター管理」で撮影し、該当するキャラクターに紐付けてください。"
+
+#: src/gui/combat_tab.py
+msgid "无法打开方案目录。"
+msgstr "プランフォルダーを開けません。"
+
+#: src/gui/combat_tab.py src/combat/combat.py
+msgid "加载战斗方案失败。{error}"
+msgstr "戦闘プランを読み込めませんでした。{error}"
+
+#: src/gui/combat_tab.py
+msgid "切换战斗方案失败。{error}"
+msgstr "戦闘プランを切り替えられませんでした。{error}"
+
 #: src/gui/character_tab.py
 msgid "角色管理"
 msgstr "キャラクター管理"
@@ -741,3 +797,351 @@ msgstr "まだ開始地点にいます。次の地点まで移動してから保
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
 msgstr "新しい終点が次の区間の始点から離れすぎているため、元の区間を残しました。次の区間の始点付近で記録を終了してください。"
+
+msgid "分享"
+msgstr "共有"
+
+msgid "下架作品"
+msgstr "公開を停止"
+
+msgid "作品详情"
+msgstr "作品の詳細"
+
+msgid "作品与版本历史"
+msgstr "作品とバージョン履歴"
+
+msgid "查看源码"
+msgstr "ソースを表示"
+
+msgid "下载 ZIP"
+msgstr "ZIP をダウンロード"
+
+msgid "安装"
+msgstr "インストール"
+
+msgid "评论"
+msgstr "コメント"
+
+msgid "评分"
+msgstr "評価"
+
+msgid "下架后无法下载，已安装的版本也会在同步后停用。"
+msgstr "公開を停止するとダウンロードできなくなり、インストール済みのバージョンも次回同期時に無効になります。"
+
+msgid "下一页"
+msgstr "次へ"
+
+msgid "上一页"
+msgstr "前へ"
+
+msgid "删除评论"
+msgstr "コメントを削除"
+
+msgid "写评论"
+msgstr "コメントを書く"
+
+msgid "举报"
+msgstr "通報"
+
+msgid "举报原因"
+msgstr "通報の理由"
+
+msgid "复制分享码"
+msgstr "共有コードをコピー"
+
+msgid "打开网页"
+msgstr "ウェブで開く"
+
+msgid "举报作品"
+msgstr "作品を通報"
+
+msgid "发布新版本"
+msgstr "新しいバージョンを投稿"
+
+msgid "取消点赞"
+msgstr "いいねを取り消す"
+
+msgid "点赞"
+msgstr "いいね"
+
+msgid "取消收藏"
+msgstr "お気に入りから削除"
+
+msgid "收藏"
+msgstr "お気に入りに追加"
+
+msgid "取消订阅"
+msgstr "登録を解除"
+
+msgid "订阅"
+msgstr "登録"
+
+msgid "举报评论"
+msgstr "コメントを通報"
+
+msgid "发表评论"
+msgstr "投稿"
+
+msgid "已复制分享码 {code}"
+msgstr "共有コード {code} をコピーしました"
+
+msgid "更新说明"
+msgstr "更新内容"
+
+msgid "审核说明"
+msgstr "審査コメント"
+
+msgid "已提交举报。"
+msgstr "通報を送信しました。"
+
+msgid "已导出到 {path}"
+msgstr "{path} に保存しました"
+
+msgid "使用 GitHub 登录"
+msgstr "GitHub でログイン"
+
+msgid "正在申请登录码…"
+msgstr "ログインコードを取得中…"
+
+msgid "打开浏览器"
+msgstr "ブラウザーを開く"
+
+msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+msgstr "ブラウザーで GitHub にログインし、下のコードと一致することを確認してから許可してください。"
+
+msgid "分享作品"
+msgstr "作品を共有"
+
+msgid "选择本地作品"
+msgstr "ローカル作品を選択"
+
+msgid "可选。路线默认生成地图预览。"
+msgstr "任意。ルートには地図のプレビューが自動生成されます。"
+
+msgid "本地作品"
+msgstr "ローカル作品"
+
+msgid "作品名称"
+msgstr "作品名"
+
+msgid "版本"
+msgstr "バージョン"
+
+msgid "标签（逗号分隔）"
+msgstr "タグ（カンマ区切り）"
+
+msgid "角色类名（逗号分隔）"
+msgstr "キャラクターのクラス名（カンマ区切り）"
+
+msgid "作品介绍"
+msgstr "作品の説明"
+
+msgid "封面"
+msgstr "カバー"
+
+msgid "导出 ZIP"
+msgstr "ZIP に書き出す"
+
+msgid "提交审核"
+msgstr "審査に提出"
+
+msgid "正在读取作品…"
+msgstr "作品を読み込み中…"
+
+msgid "选择封面"
+msgstr "カバーを選択"
+
+msgid "正在打包…"
+msgstr "パッケージを作成中…"
+
+msgid "确认投稿"
+msgstr "投稿の確認"
+
+msgid "正在上传…"
+msgstr "アップロード中…"
+
+msgid "登录码已过期，请重新登录。"
+msgstr "コードの有効期限が切れました。再度ログインしてください。"
+
+msgid "清除"
+msgstr "クリア"
+
+msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+msgstr "パッケージには meta.py と関連ファイルが含まれます。投稿前に一覧を確認してください。すべてのバージョンが審査対象です。"
+
+msgid "操作失败。{error}"
+msgstr "操作に失敗しました。{error}"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "この作品はお使いの PC で Python コードを実行します。ソースを確認し、作者と現在の内容を信頼できる場合のみ許可してください。"
+
+msgid "信任此版本"
+msgstr "このバージョンを信頼"
+
+msgid "关闭"
+msgstr "閉じる"
+
+msgid "已提交审核，分享码 {code} 已复制。"
+msgstr "審査に提出し、共有コード {code} をコピーしました。"
+
+msgid "投稿文件（{count} 个）"
+msgstr "投稿ファイル（{count} 件）"
+
+msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+msgstr "審査を通過すると、誰でもこれらのファイルをダウンロードできます。個人情報が含まれていないことをご確認ください。"
+
+msgid "创意工坊"
+msgstr "ワークショップ"
+
+msgid "正在安装…"
+msgstr "インストール中…"
+
+msgid "回退版本"
+msgstr "以前の版に戻す"
+
+msgid "卸载"
+msgstr "アンインストール"
+
+msgid "待审核"
+msgstr "審査待ち"
+
+msgid "已发布"
+msgstr "公開中"
+
+msgid "未通过"
+msgstr "却下"
+
+msgid "已撤销"
+msgstr "取り消し済み"
+
+msgid "已下架"
+msgstr "公開停止"
+
+msgid "全部类型"
+msgstr "すべての種類"
+
+msgid "作品名、作者、标签或分享码 AP-123"
+msgstr "作品名、作者、タグ、共有コード AP-123"
+
+msgid "精确标签"
+msgstr "タグの完全一致"
+
+msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+msgstr "ローカルファイルを削除します。この戦闘プランを選択中の場合は内蔵プランに戻ります。"
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "現在のファイルを置き換えます。インストール後にもう一度ソースを確認し、信頼を許可してください。"
+
+msgid "导入 ZIP"
+msgstr "ZIP を読み込む"
+
+msgid "打开目录"
+msgstr "フォルダーを開く"
+
+msgid "浏览作品"
+msgstr "作品を探す"
+
+msgid "已安装"
+msgstr "インストール済み"
+
+msgid "我的投稿"
+msgstr "自分の投稿"
+
+msgid "我的收藏"
+msgstr "お気に入り"
+
+msgid "我的订阅"
+msgstr "登録済み"
+
+msgid "最近更新"
+msgstr "更新順"
+
+msgid "下载最多"
+msgstr "ダウンロード数順"
+
+msgid "点赞最多"
+msgstr "いいね数順"
+
+msgid "评分最高"
+msgstr "評価順"
+
+msgid "搜索"
+msgstr "検索"
+
+msgid "退出登录"
+msgstr "ログアウト"
+
+msgid "已信任"
+msgstr "信頼済み"
+
+msgid "未信任"
+msgstr "未承認"
+
+msgid "本地已修改"
+msgstr "ローカルで変更済み"
+
+msgid "管理"
+msgstr "管理"
+
+msgid "本地修改将备份到 user_data/workshop/backups。"
+msgstr "ローカルの変更を user_data/workshop/backups にバックアップします。"
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "インストールしました。管理画面でソースを確認し、信頼できる場合のみ実行してください。"
+
+msgid "取消信任"
+msgstr "信頼を取り消す"
+
+msgid "未能同步更新和撤销状态。{error}"
+msgstr "更新と取り消し状況を同期できませんでした。{error}"
+
+msgid "离线包将独立安装，无法同步更新和撤销状态。"
+msgstr "オフラインパッケージは個別にインストールされ、更新と取り消し状況を同期できません。"
+
+msgid "查看并信任"
+msgstr "確認して信頼"
+
+msgid "第 {page} 页，共 {total} 项"
+msgstr "{page} ページ · 全 {total} 件"
+
+msgid "可更新"
+msgstr "更新あり"
+
+msgid "更新"
+msgstr "更新"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "ワークショップのインストール済み一覧でソースを確認し、このバージョンを信頼してください。"
+
+msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
+msgstr "このバージョンは取り消されました。ワークショップで別のバージョンを選んでください。"
+
+msgid "作品正在使用，请结束运行后重试。"
+msgstr "作品を使用中です。実行を終了してから再試行してください。"
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "作品のファイルが変更されました。再度ソースを確認してから信頼を許可してください。"
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "ローカルに変更があります。先にバックアップの保存を確認してください。"
+
+msgid "请通过「创意工坊」导入此作品包后再使用。"
+msgstr "ワークショップでこのパッケージを読み込んでから使用してください。"
+
+msgid "请在「创意工坊」中卸载此路线。"
+msgstr "ワークショップでこのルートをアンインストールしてください。"
+
+msgid "包含飞行路段"
+msgstr "飛行区間あり"
+
+msgid "{segments} 段，约 {distance} 米"
+msgstr "{segments} 区間、約 {distance} m"
+
+msgid "从 ZIP 投稿"
+msgstr "ZIP から投稿"
+
+msgid "新版本的作品类型必须与原作品一致。"
+msgstr "新しいバージョンは元の作品と同じ種類にしてください。"
+
+msgid "本地文件摘要"
+msgstr "ローカルファイルのハッシュ"

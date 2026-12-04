@@ -75,7 +75,7 @@ class TestAutoSprintTask(unittest.TestCase):
         return [args[0] for args, _ in self.keys.press.call_args_list]
 
     def test_settings_show_party_size_and_intervals_with_bounds_and_default(self):
-        self.assertEqual(self.task.default_config, {"_enabled": False, COUNT: 2, sprint.SPRINT_GAP: 150, sprint.SWITCH_GAP: 1000})
+        self.assertEqual(self.task.default_config, {"_enabled": False, COUNT: 2, sprint.SPRINT_GAP: 150, sprint.SWITCH_GAP: 1000, sprint.SPRINT_AFTER_SWITCH_KEY: 250})
         self.assertFalse(self.task.needs_frame)
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         values = InMemoryConfig(self.task.default_config, self.task.default_config)
@@ -83,8 +83,15 @@ class TestAutoSprintTask(unittest.TestCase):
             form = ConfigForm(
                 self.task, values, self.task.default_config, self.task.config_description, self.task.config_type
             )
-            self.assertEqual(list(form.config_widget_by_key), [COUNT, sprint.SPRINT_GAP, sprint.SWITCH_GAP])
-            for key, default, saved in ((sprint.SPRINT_GAP, 150, 350), (sprint.SWITCH_GAP, 1000, 1300)):
+            self.assertEqual(
+                list(form.config_widget_by_key),
+                [COUNT, sprint.SPRINT_GAP, sprint.SWITCH_GAP, sprint.SPRINT_AFTER_SWITCH_KEY],
+            )
+            for key, default, saved in (
+                (sprint.SPRINT_GAP, 150, 350),
+                (sprint.SWITCH_GAP, 1000, 1300),
+                (sprint.SPRINT_AFTER_SWITCH_KEY, 250, 500),
+            ):
                 timing_editor = form.config_widget_by_key[key]
                 self.assertIsInstance(timing_editor, NumberEditor)
                 self.assertEqual(timing_editor.spin_box.value(), default)
@@ -100,6 +107,14 @@ class TestAutoSprintTask(unittest.TestCase):
             form.deleteLater()
             app.processEvents()
 
+    def test_configured_after_switch_delay_is_clamped(self):
+        self.task.config[sprint.SPRINT_AFTER_SWITCH_KEY] = 500
+        self.assertEqual(self.task.sprint_after_switch(), 0.5)
+        self.task.config[sprint.SPRINT_AFTER_SWITCH_KEY] = 10
+        self.assertEqual(self.task.sprint_after_switch(), 0.05)
+        self.task.config[sprint.SPRINT_AFTER_SWITCH_KEY] = 9999
+        self.assertEqual(self.task.sprint_after_switch(), 2.0)
+
     def test_saved_counts_and_enabled_flag_survive_upgrade(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder), patch(
             "src.core.config_migration.get_relative_path", return_value=str(Path(folder) / "AutoSprintTask.json")
@@ -112,7 +127,7 @@ class TestAutoSprintTask(unittest.TestCase):
                     )
                     self.task.load_config()
                     self.assertEqual(self.task.char_count(), expected)
-                    self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"_enabled": True, COUNT: expected, sprint.SPRINT_GAP: 150, sprint.SWITCH_GAP: 1000})
+                    self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"_enabled": True, COUNT: expected, sprint.SPRINT_GAP: 150, sprint.SWITCH_GAP: 1000, sprint.SPRINT_AFTER_SWITCH_KEY: 250})
 
     def test_legacy_sprint_interval_preserved(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder), patch(
