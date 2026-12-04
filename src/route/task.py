@@ -17,7 +17,8 @@ from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.default_meta import META
 from src.route.navigation import RouteNavigationError, RouteNavigationMixin
 from src.route.registry import route_scheduler
-from src.route.store import POINT_RADIUS, Route, route_store
+from src.route.store import POINT_RADIUS, Route, RouteStore, route_store
+from src.workshop.store import execution_path, managed
 
 
 @dataclass
@@ -112,11 +113,17 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                     raise RouteNavigationError(self.tr("无法加载 {path}。请检查路线配置。{error}").format(
                         path=route.meta_file, error=exc)) from exc
             else:
+                if route is not None and managed(route.directory):
+                    stack.enter_context(execution_path(route.meta_file))
                 if scheduler is None:
                     if type_id not in self.new_route_types:
                         raise RouteNavigationError(self.tr("暂不支持此路线类型（{type}）").format(type=type_id))
                     scheduler = self.new_route_types[type_id]["scheduler"]
                 instance = self._create_scheduler(route, scheduler)
+            if route is not None and managed(route.directory):
+                current = RouteStore(route.directory.parent).load(route.directory.name)
+                if current != route:
+                    raise ValueError("Route changed before execution")
             with self._watch_frames(instance, control):
                 yield instance
 

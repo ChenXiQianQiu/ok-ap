@@ -11,7 +11,7 @@ from uuid import uuid4
 def literal_fields(node):
     if not isinstance(node, ast.Dict):
         return {}
-    return {key.value: value for key, value in zip(node.keys, node.values)
+    return {key.value: value for key, value in zip(node.keys, node.values, strict=True)
             if isinstance(key, ast.Constant) and isinstance(key.value, str)}
 
 
@@ -44,7 +44,14 @@ def meta_fields(path: Path) -> dict:
 
 @contextmanager
 def local_meta(path: Path):
-    path = path.resolve()
+    from src.workshop.store import execution_path
+
+    with execution_path(path) as source, _load(source.resolve()) as meta:
+        yield meta
+
+
+@contextmanager
+def _load(path: Path):
     package = f"_local_{uuid4().hex}"
     module = ModuleType(package)
     module.__file__ = str(path)

@@ -39,7 +39,8 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 账号配置、角色管理、战斗方案和路线管理页 |
+| `src/gui/` | 账号配置、角色管理、战斗方案、路线管理和创意工坊页。工坊的网络请求、打包和安装由后台线程处理，界面线程更新控件 |
+| `src/workshop/` | [创意工坊](../workshop.md)的包校验、地图预览、HTTP 客户端与发布签名验证、安装事务、回退和运行时信任记录 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |

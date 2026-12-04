@@ -700,3 +700,351 @@ msgstr "尚未离开起点，请移动到下一点后再保存。"
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
 msgstr "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
+
+msgid "分享"
+msgstr "分享"
+
+msgid "下架作品"
+msgstr "下架作品"
+
+msgid "作品详情"
+msgstr "作品详情"
+
+msgid "作品与版本历史"
+msgstr "作品与版本历史"
+
+msgid "查看源码"
+msgstr "查看源码"
+
+msgid "下载 ZIP"
+msgstr "下载 ZIP"
+
+msgid "安装"
+msgstr "安装"
+
+msgid "评论"
+msgstr "评论"
+
+msgid "评分"
+msgstr "评分"
+
+msgid "下架后无法下载，已安装的版本也会在同步后停用。"
+msgstr "下架后无法下载，已安装的版本也会在同步后停用。"
+
+msgid "下一页"
+msgstr "下一页"
+
+msgid "上一页"
+msgstr "上一页"
+
+msgid "删除评论"
+msgstr "删除评论"
+
+msgid "写评论"
+msgstr "写评论"
+
+msgid "举报"
+msgstr "举报"
+
+msgid "举报原因"
+msgstr "举报原因"
+
+msgid "复制分享码"
+msgstr "复制分享码"
+
+msgid "打开网页"
+msgstr "打开网页"
+
+msgid "举报作品"
+msgstr "举报作品"
+
+msgid "发布新版本"
+msgstr "发布新版本"
+
+msgid "取消点赞"
+msgstr "取消点赞"
+
+msgid "点赞"
+msgstr "点赞"
+
+msgid "取消收藏"
+msgstr "取消收藏"
+
+msgid "收藏"
+msgstr "收藏"
+
+msgid "取消订阅"
+msgstr "取消订阅"
+
+msgid "订阅"
+msgstr "订阅"
+
+msgid "举报评论"
+msgstr "举报评论"
+
+msgid "发表评论"
+msgstr "发表评论"
+
+msgid "已复制分享码 {code}"
+msgstr "已复制分享码 {code}"
+
+msgid "更新说明"
+msgstr "更新说明"
+
+msgid "审核说明"
+msgstr "审核说明"
+
+msgid "已提交举报。"
+msgstr "已提交举报。"
+
+msgid "已导出到 {path}"
+msgstr "已导出到 {path}"
+
+msgid "使用 GitHub 登录"
+msgstr "使用 GitHub 登录"
+
+msgid "正在申请登录码…"
+msgstr "正在申请登录码…"
+
+msgid "打开浏览器"
+msgstr "打开浏览器"
+
+msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+msgstr "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+
+msgid "分享作品"
+msgstr "分享作品"
+
+msgid "选择本地作品"
+msgstr "选择本地作品"
+
+msgid "可选。路线默认生成地图预览。"
+msgstr "可选。路线默认生成地图预览。"
+
+msgid "本地作品"
+msgstr "本地作品"
+
+msgid "作品名称"
+msgstr "作品名称"
+
+msgid "版本"
+msgstr "版本"
+
+msgid "标签（逗号分隔）"
+msgstr "标签（逗号分隔）"
+
+msgid "角色类名（逗号分隔）"
+msgstr "角色类名（逗号分隔）"
+
+msgid "作品介绍"
+msgstr "作品介绍"
+
+msgid "封面"
+msgstr "封面"
+
+msgid "导出 ZIP"
+msgstr "导出 ZIP"
+
+msgid "提交审核"
+msgstr "提交审核"
+
+msgid "正在读取作品…"
+msgstr "正在读取作品…"
+
+msgid "选择封面"
+msgstr "选择封面"
+
+msgid "正在打包…"
+msgstr "正在打包…"
+
+msgid "确认投稿"
+msgstr "确认投稿"
+
+msgid "正在上传…"
+msgstr "正在上传…"
+
+msgid "登录码已过期，请重新登录。"
+msgstr "登录码已过期，请重新登录。"
+
+msgid "清除"
+msgstr "清除"
+
+msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+msgstr "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+
+msgid "操作失败。{error}"
+msgstr "操作失败。{error}"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+
+msgid "信任此版本"
+msgstr "信任此版本"
+
+msgid "关闭"
+msgstr "关闭"
+
+msgid "已提交审核，分享码 {code} 已复制。"
+msgstr "已提交审核，分享码 {code} 已复制。"
+
+msgid "投稿文件（{count} 个）"
+msgstr "投稿文件（{count} 个）"
+
+msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+msgstr "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+
+msgid "创意工坊"
+msgstr "创意工坊"
+
+msgid "正在安装…"
+msgstr "正在安装…"
+
+msgid "回退版本"
+msgstr "回退版本"
+
+msgid "卸载"
+msgstr "卸载"
+
+msgid "待审核"
+msgstr "待审核"
+
+msgid "已发布"
+msgstr "已发布"
+
+msgid "未通过"
+msgstr "未通过"
+
+msgid "已撤销"
+msgstr "已撤销"
+
+msgid "已下架"
+msgstr "已下架"
+
+msgid "全部类型"
+msgstr "全部类型"
+
+msgid "作品名、作者、标签或分享码 AP-123"
+msgstr "作品名、作者、标签或分享码 AP-123"
+
+msgid "精确标签"
+msgstr "精确标签"
+
+msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+msgstr "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "将替换当前文件。安装后需重新查看源码并信任。"
+
+msgid "导入 ZIP"
+msgstr "导入 ZIP"
+
+msgid "打开目录"
+msgstr "打开目录"
+
+msgid "浏览作品"
+msgstr "浏览作品"
+
+msgid "已安装"
+msgstr "已安装"
+
+msgid "我的投稿"
+msgstr "我的投稿"
+
+msgid "我的收藏"
+msgstr "我的收藏"
+
+msgid "我的订阅"
+msgstr "我的订阅"
+
+msgid "最近更新"
+msgstr "最近更新"
+
+msgid "下载最多"
+msgstr "下载最多"
+
+msgid "点赞最多"
+msgstr "点赞最多"
+
+msgid "评分最高"
+msgstr "评分最高"
+
+msgid "搜索"
+msgstr "搜索"
+
+msgid "退出登录"
+msgstr "退出登录"
+
+msgid "已信任"
+msgstr "已信任"
+
+msgid "未信任"
+msgstr "未信任"
+
+msgid "本地已修改"
+msgstr "本地已修改"
+
+msgid "管理"
+msgstr "管理"
+
+msgid "本地修改将备份到 user_data/workshop/backups。"
+msgstr "本地修改将备份到 user_data/workshop/backups。"
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "安装完成。请在管理中查看源码，确认可信后再运行。"
+
+msgid "取消信任"
+msgstr "取消信任"
+
+msgid "未能同步更新和撤销状态。{error}"
+msgstr "未能同步更新和撤销状态。{error}"
+
+msgid "离线包将独立安装，无法同步更新和撤销状态。"
+msgstr "离线包将独立安装，无法同步更新和撤销状态。"
+
+msgid "查看并信任"
+msgstr "查看并信任"
+
+msgid "第 {page} 页，共 {total} 项"
+msgstr "第 {page} 页，共 {total} 项"
+
+msgid "可更新"
+msgstr "可更新"
+
+msgid "更新"
+msgstr "更新"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+
+msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
+msgstr "此版本已被撤销，请在「创意工坊」中更换版本。"
+
+msgid "作品正在使用，请结束运行后重试。"
+msgstr "作品正在使用，请结束运行后重试。"
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "作品文件已更改，请重新查看源码后再确认信任。"
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "存在本地修改，请先确认保留备份。"
+
+msgid "请通过「创意工坊」导入此作品包后再使用。"
+msgstr "请通过「创意工坊」导入此作品包后再使用。"
+
+msgid "请在「创意工坊」中卸载此路线。"
+msgstr "请在「创意工坊」中卸载此路线。"
+
+msgid "包含飞行路段"
+msgstr "包含飞行路段"
+
+msgid "{segments} 段，约 {distance} 米"
+msgstr "{segments} 段，约 {distance} 米"
+
+msgid "从 ZIP 投稿"
+msgstr "从 ZIP 投稿"
+
+msgid "新版本的作品类型必须与原作品一致。"
+msgstr "新版本的作品类型必须与原作品一致。"
+
+msgid "本地文件摘要"
+msgstr "本地文件摘要"

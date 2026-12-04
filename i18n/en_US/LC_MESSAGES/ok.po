@@ -710,3 +710,351 @@ msgstr "You are still at the start. Move to the next point before saving."
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
 msgstr "The new endpoint is too far from the next segment. The original segment was kept. Finish recording near the start of the next segment."
+
+msgid "分享"
+msgstr "Share"
+
+msgid "下架作品"
+msgstr "Withdraw work"
+
+msgid "作品详情"
+msgstr "Details"
+
+msgid "作品与版本历史"
+msgstr "Details and version history"
+
+msgid "查看源码"
+msgstr "View source"
+
+msgid "下载 ZIP"
+msgstr "Download ZIP"
+
+msgid "安装"
+msgstr "Install"
+
+msgid "评论"
+msgstr "Comments"
+
+msgid "评分"
+msgstr "Rate"
+
+msgid "下架后无法下载，已安装的版本也会在同步后停用。"
+msgstr "Withdrawing stops downloads. Installed versions will be disabled at the next sync."
+
+msgid "下一页"
+msgstr "Next"
+
+msgid "上一页"
+msgstr "Previous"
+
+msgid "删除评论"
+msgstr "Delete comment"
+
+msgid "写评论"
+msgstr "Write a comment"
+
+msgid "举报"
+msgstr "Report"
+
+msgid "举报原因"
+msgstr "Reason for reporting"
+
+msgid "复制分享码"
+msgstr "Copy share code"
+
+msgid "打开网页"
+msgstr "Open website"
+
+msgid "举报作品"
+msgstr "Report work"
+
+msgid "发布新版本"
+msgstr "Submit new version"
+
+msgid "取消点赞"
+msgstr "Unlike"
+
+msgid "点赞"
+msgstr "Like"
+
+msgid "取消收藏"
+msgstr "Remove favorite"
+
+msgid "收藏"
+msgstr "Favorite"
+
+msgid "取消订阅"
+msgstr "Unsubscribe"
+
+msgid "订阅"
+msgstr "Subscribe"
+
+msgid "举报评论"
+msgstr "Report comment"
+
+msgid "发表评论"
+msgstr "Post comment"
+
+msgid "已复制分享码 {code}"
+msgstr "Copied share code {code}"
+
+msgid "更新说明"
+msgstr "Release notes"
+
+msgid "审核说明"
+msgstr "Review notes"
+
+msgid "已提交举报。"
+msgstr "Report submitted."
+
+msgid "已导出到 {path}"
+msgstr "Saved to {path}"
+
+msgid "使用 GitHub 登录"
+msgstr "Sign in with GitHub"
+
+msgid "正在申请登录码…"
+msgstr "Requesting a sign-in code…"
+
+msgid "打开浏览器"
+msgstr "Open browser"
+
+msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+msgstr "Sign in with GitHub in your browser. Check that the code matches the one below before approving."
+
+msgid "分享作品"
+msgstr "Share work"
+
+msgid "选择本地作品"
+msgstr "Choose local work"
+
+msgid "可选。路线默认生成地图预览。"
+msgstr "Optional. Routes use an automatic map preview."
+
+msgid "本地作品"
+msgstr "Local work"
+
+msgid "作品名称"
+msgstr "Title"
+
+msgid "版本"
+msgstr "Version"
+
+msgid "标签（逗号分隔）"
+msgstr "Tags (comma-separated)"
+
+msgid "角色类名（逗号分隔）"
+msgstr "Character class names (comma-separated)"
+
+msgid "作品介绍"
+msgstr "Description"
+
+msgid "封面"
+msgstr "Cover"
+
+msgid "导出 ZIP"
+msgstr "Export ZIP"
+
+msgid "提交审核"
+msgstr "Submit for review"
+
+msgid "正在读取作品…"
+msgstr "Loading works…"
+
+msgid "选择封面"
+msgstr "Choose cover"
+
+msgid "正在打包…"
+msgstr "Creating package…"
+
+msgid "确认投稿"
+msgstr "Confirm submission"
+
+msgid "正在上传…"
+msgstr "Uploading…"
+
+msgid "登录码已过期，请重新登录。"
+msgstr "The code expired. Please sign in again."
+
+msgid "清除"
+msgstr "Clear"
+
+msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+msgstr "The package includes meta.py and supporting files. Check the file list before submitting. Every version is reviewed."
+
+msgid "操作失败。{error}"
+msgstr "Operation failed. {error}"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "This work runs Python code on your computer. Review the source and approve only if you trust the author and this exact content."
+
+msgid "信任此版本"
+msgstr "Trust this version"
+
+msgid "关闭"
+msgstr "Close"
+
+msgid "已提交审核，分享码 {code} 已复制。"
+msgstr "Submitted for review. Share code {code} copied."
+
+msgid "投稿文件（{count} 个）"
+msgstr "Files to submit ({count})"
+
+msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+msgstr "Once approved, anyone can download these files. Check that they contain no private information."
+
+msgid "创意工坊"
+msgstr "Workshop"
+
+msgid "正在安装…"
+msgstr "Installing…"
+
+msgid "回退版本"
+msgstr "Roll back"
+
+msgid "卸载"
+msgstr "Uninstall"
+
+msgid "待审核"
+msgstr "Pending review"
+
+msgid "已发布"
+msgstr "Published"
+
+msgid "未通过"
+msgstr "Rejected"
+
+msgid "已撤销"
+msgstr "Revoked"
+
+msgid "已下架"
+msgstr "Withdrawn"
+
+msgid "全部类型"
+msgstr "All types"
+
+msgid "作品名、作者、标签或分享码 AP-123"
+msgstr "Title, author, tag or share code AP-123"
+
+msgid "精确标签"
+msgstr "Exact tag"
+
+msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+msgstr "Local files will be deleted. If this combat plan is selected, the built-in plan will be restored."
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "This replaces the current files. Review and trust the new contents after installation."
+
+msgid "导入 ZIP"
+msgstr "Import ZIP"
+
+msgid "打开目录"
+msgstr "Open folder"
+
+msgid "浏览作品"
+msgstr "Browse"
+
+msgid "已安装"
+msgstr "Installed"
+
+msgid "我的投稿"
+msgstr "My submissions"
+
+msgid "我的收藏"
+msgstr "My favorites"
+
+msgid "我的订阅"
+msgstr "My subscriptions"
+
+msgid "最近更新"
+msgstr "Recently updated"
+
+msgid "下载最多"
+msgstr "Most downloaded"
+
+msgid "点赞最多"
+msgstr "Most liked"
+
+msgid "评分最高"
+msgstr "Top rated"
+
+msgid "搜索"
+msgstr "Search"
+
+msgid "退出登录"
+msgstr "Sign out"
+
+msgid "已信任"
+msgstr "Trusted"
+
+msgid "未信任"
+msgstr "Untrusted"
+
+msgid "本地已修改"
+msgstr "Modified locally"
+
+msgid "管理"
+msgstr "Manage"
+
+msgid "本地修改将备份到 user_data/workshop/backups。"
+msgstr "Local changes will be backed up to user_data/workshop/backups."
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "Installed. Open Manage to review the source and confirm trust before running."
+
+msgid "取消信任"
+msgstr "Revoke trust"
+
+msgid "未能同步更新和撤销状态。{error}"
+msgstr "Could not sync updates and revocations. {error}"
+
+msgid "离线包将独立安装，无法同步更新和撤销状态。"
+msgstr "Offline packages install separately and cannot sync updates or revocations."
+
+msgid "查看并信任"
+msgstr "Review and trust"
+
+msgid "第 {page} 页，共 {total} 项"
+msgstr "Page {page} · {total} items"
+
+msgid "可更新"
+msgstr "Update available"
+
+msgid "更新"
+msgstr "Update"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "Open Installed in the Workshop to review the source and trust this version."
+
+msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
+msgstr "This version was revoked. Choose another in the Workshop."
+
+msgid "作品正在使用，请结束运行后重试。"
+msgstr "This work is in use. Stop it and try again."
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "The files have changed. Review the source again before confirming trust."
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "There are local changes. Confirm that you want to keep a backup first."
+
+msgid "请通过「创意工坊」导入此作品包后再使用。"
+msgstr "Import this package through the Workshop before using it."
+
+msgid "请在「创意工坊」中卸载此路线。"
+msgstr "Uninstall this route in the Workshop."
+
+msgid "包含飞行路段"
+msgstr "Includes flying"
+
+msgid "{segments} 段，约 {distance} 米"
+msgstr "{segments} segments, about {distance} m"
+
+msgid "从 ZIP 投稿"
+msgstr "Submit ZIP"
+
+msgid "新版本的作品类型必须与原作品一致。"
+msgstr "The new version must have the same type as the original work."
+
+msgid "本地文件摘要"
+msgstr "Local file digest"

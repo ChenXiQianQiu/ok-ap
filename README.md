@@ -52,7 +52,9 @@
 
 在「战斗方案」选择自动战斗、委托每日和刷闪使用的方案，并查看所需角色和缺少的头像模板。默认方案由程序内置，每个自定义方案独占 `user_data/combat/` 下的一个目录。请只选择可信方案。[战斗方案说明](docs/index.md#战斗方案)
 
-`./user_data/` 保存角色模板、战斗方案、路线、账号覆盖和日常汇总。ok-script 的任务参数和界面设置在 `./configs/`，日志在 `./logs/`，诊断截图在 `./screenshots/`。
+打开「创意工坊」或[工坊网站](https://ok-ap-workshop.longersausage.com)查找和分享路线、战斗方案。可按分享码安装，投稿和互动使用 GitHub 登录。作品包含可执行的 Python 代码，安装后需查看源码并逐版本确认信任。[工坊使用说明](docs/workshop.md)
+
+`./user_data/` 保存角色模板、战斗方案、路线、工坊安装记录、账号覆盖和日常汇总。ok-script 的任务参数和界面设置在 `./configs/`，日志在 `./logs/`，诊断截图在 `./screenshots/`。
 
 ## 📥 下载与安装
 

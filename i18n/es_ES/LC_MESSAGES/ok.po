@@ -713,3 +713,351 @@ msgstr "Sigues en el punto de partida. Avanza hasta el siguiente punto antes de 
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
 msgstr "El nuevo punto final está demasiado lejos del siguiente tramo. Se conservó el tramo original. Termina la grabación cerca del inicio del siguiente tramo."
+
+msgid "分享"
+msgstr "Compartir"
+
+msgid "下架作品"
+msgstr "Retirar obra"
+
+msgid "作品详情"
+msgstr "Detalles"
+
+msgid "作品与版本历史"
+msgstr "Detalles e historial de versiones"
+
+msgid "查看源码"
+msgstr "Ver código"
+
+msgid "下载 ZIP"
+msgstr "Descargar ZIP"
+
+msgid "安装"
+msgstr "Instalar"
+
+msgid "评论"
+msgstr "Comentarios"
+
+msgid "评分"
+msgstr "Puntuar"
+
+msgid "下架后无法下载，已安装的版本也会在同步后停用。"
+msgstr "Al retirarla se impedirán las descargas. Las versiones instaladas se desactivarán al sincronizar."
+
+msgid "下一页"
+msgstr "Siguiente"
+
+msgid "上一页"
+msgstr "Anterior"
+
+msgid "删除评论"
+msgstr "Eliminar comentario"
+
+msgid "写评论"
+msgstr "Escribe un comentario"
+
+msgid "举报"
+msgstr "Denunciar"
+
+msgid "举报原因"
+msgstr "Motivo de la denuncia"
+
+msgid "复制分享码"
+msgstr "Copiar código"
+
+msgid "打开网页"
+msgstr "Abrir sitio"
+
+msgid "举报作品"
+msgstr "Denunciar obra"
+
+msgid "发布新版本"
+msgstr "Enviar nueva versión"
+
+msgid "取消点赞"
+msgstr "Quitar Me gusta"
+
+msgid "点赞"
+msgstr "Me gusta"
+
+msgid "取消收藏"
+msgstr "Quitar de favoritos"
+
+msgid "收藏"
+msgstr "Añadir a favoritos"
+
+msgid "取消订阅"
+msgstr "Cancelar suscripción"
+
+msgid "订阅"
+msgstr "Suscribirse"
+
+msgid "举报评论"
+msgstr "Denunciar comentario"
+
+msgid "发表评论"
+msgstr "Publicar"
+
+msgid "已复制分享码 {code}"
+msgstr "Código {code} copiado"
+
+msgid "更新说明"
+msgstr "Notas de versión"
+
+msgid "审核说明"
+msgstr "Notas de revisión"
+
+msgid "已提交举报。"
+msgstr "Denuncia enviada."
+
+msgid "已导出到 {path}"
+msgstr "Se ha guardado en {path}"
+
+msgid "使用 GitHub 登录"
+msgstr "Acceder con GitHub"
+
+msgid "正在申请登录码…"
+msgstr "Solicitando código de acceso…"
+
+msgid "打开浏览器"
+msgstr "Abrir navegador"
+
+msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
+msgstr "Accede con GitHub en el navegador. Comprueba que el código coincide antes de autorizar."
+
+msgid "分享作品"
+msgstr "Compartir obra"
+
+msgid "选择本地作品"
+msgstr "Elegir obra local"
+
+msgid "可选。路线默认生成地图预览。"
+msgstr "Opcional. Las rutas generan una vista previa del mapa."
+
+msgid "本地作品"
+msgstr "Obra local"
+
+msgid "作品名称"
+msgstr "Título"
+
+msgid "版本"
+msgstr "Versión"
+
+msgid "标签（逗号分隔）"
+msgstr "Etiquetas (separadas por comas)"
+
+msgid "角色类名（逗号分隔）"
+msgstr "Clases de personaje (separadas por comas)"
+
+msgid "作品介绍"
+msgstr "Descripción"
+
+msgid "封面"
+msgstr "Portada"
+
+msgid "导出 ZIP"
+msgstr "Exportar ZIP"
+
+msgid "提交审核"
+msgstr "Enviar a revisión"
+
+msgid "正在读取作品…"
+msgstr "Cargando obras…"
+
+msgid "选择封面"
+msgstr "Elegir portada"
+
+msgid "正在打包…"
+msgstr "Creando paquete…"
+
+msgid "确认投稿"
+msgstr "Confirmar envío"
+
+msgid "正在上传…"
+msgstr "Subiendo…"
+
+msgid "登录码已过期，请重新登录。"
+msgstr "El código ha caducado. Vuelve a iniciar sesión."
+
+msgid "清除"
+msgstr "Borrar"
+
+msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
+msgstr "El paquete incluye meta.py y archivos auxiliares. Comprueba la lista antes de enviarlo. Se revisa cada versión."
+
+msgid "操作失败。{error}"
+msgstr "Error en la operación. {error}"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "Esta obra ejecuta código Python en tu equipo. Revisa el código y autoriza solo si confías en el autor y en este contenido."
+
+msgid "信任此版本"
+msgstr "Confiar en esta versión"
+
+msgid "关闭"
+msgstr "Cerrar"
+
+msgid "已提交审核，分享码 {code} 已复制。"
+msgstr "Enviado a revisión. Se ha copiado el código {code}."
+
+msgid "投稿文件（{count} 个）"
+msgstr "Archivos del envío ({count})"
+
+msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
+msgstr "Tras la aprobación, cualquiera podrá descargar estos archivos. Comprueba que no contengan información privada."
+
+msgid "创意工坊"
+msgstr "Taller"
+
+msgid "正在安装…"
+msgstr "Instalando…"
+
+msgid "回退版本"
+msgstr "Volver a la versión anterior"
+
+msgid "卸载"
+msgstr "Desinstalar"
+
+msgid "待审核"
+msgstr "En revisión"
+
+msgid "已发布"
+msgstr "Publicada"
+
+msgid "未通过"
+msgstr "Rechazada"
+
+msgid "已撤销"
+msgstr "Revocada"
+
+msgid "已下架"
+msgstr "Retirada"
+
+msgid "全部类型"
+msgstr "Todos los tipos"
+
+msgid "作品名、作者、标签或分享码 AP-123"
+msgstr "Título, autor, etiqueta o código AP-123"
+
+msgid "精确标签"
+msgstr "Etiqueta exacta"
+
+msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
+msgstr "Se eliminarán los archivos locales. Si este plan está seleccionado, se restaurará el plan de combate integrado."
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "Se sustituirán los archivos actuales. Tras la instalación, vuelve a revisar el código y confirma si confías en él."
+
+msgid "导入 ZIP"
+msgstr "Importar ZIP"
+
+msgid "打开目录"
+msgstr "Abrir carpeta"
+
+msgid "浏览作品"
+msgstr "Explorar"
+
+msgid "已安装"
+msgstr "Instaladas"
+
+msgid "我的投稿"
+msgstr "Mis envíos"
+
+msgid "我的收藏"
+msgstr "Mis favoritas"
+
+msgid "我的订阅"
+msgstr "Mis suscripciones"
+
+msgid "最近更新"
+msgstr "Actualización reciente"
+
+msgid "下载最多"
+msgstr "Más descargadas"
+
+msgid "点赞最多"
+msgstr "Más populares"
+
+msgid "评分最高"
+msgstr "Mejor valoradas"
+
+msgid "搜索"
+msgstr "Buscar"
+
+msgid "退出登录"
+msgstr "Cerrar sesión"
+
+msgid "已信任"
+msgstr "De confianza"
+
+msgid "未信任"
+msgstr "Sin autorizar"
+
+msgid "本地已修改"
+msgstr "Modificada localmente"
+
+msgid "管理"
+msgstr "Gestionar"
+
+msgid "本地修改将备份到 user_data/workshop/backups。"
+msgstr "Los cambios locales se guardarán en user_data/workshop/backups."
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "Instalación completada. Abre Gestionar y revisa el código antes de autorizar la ejecución."
+
+msgid "取消信任"
+msgstr "Retirar confianza"
+
+msgid "未能同步更新和撤销状态。{error}"
+msgstr "No se pudieron sincronizar las actualizaciones y revocaciones. {error}"
+
+msgid "离线包将独立安装，无法同步更新和撤销状态。"
+msgstr "Los paquetes sin conexión se instalan por separado y no sincronizan actualizaciones ni revocaciones."
+
+msgid "查看并信任"
+msgstr "Revisar y autorizar"
+
+msgid "第 {page} 页，共 {total} 项"
+msgstr "Página {page} · {total} elementos"
+
+msgid "可更新"
+msgstr "Actualización disponible"
+
+msgid "更新"
+msgstr "Actualizar"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "En Instaladas del Taller, revisa el código y autoriza esta versión."
+
+msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
+msgstr "Esta versión se ha revocado. Elige otra en el Taller."
+
+msgid "作品正在使用，请结束运行后重试。"
+msgstr "La obra está en uso. Detén la ejecución y vuelve a intentarlo."
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "Los archivos han cambiado. Vuelve a revisar el código antes de autorizarlo."
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "Hay cambios locales. Confirma primero que quieres conservar una copia."
+
+msgid "请通过「创意工坊」导入此作品包后再使用。"
+msgstr "Importa el paquete desde el Taller antes de usarlo."
+
+msgid "请在「创意工坊」中卸载此路线。"
+msgstr "Desinstala esta ruta desde el Taller."
+
+msgid "包含飞行路段"
+msgstr "Incluye tramos de vuelo"
+
+msgid "{segments} 段，约 {distance} 米"
+msgstr "{segments} tramos, unos {distance} m"
+
+msgid "从 ZIP 投稿"
+msgstr "Enviar ZIP"
+
+msgid "新版本的作品类型必须与原作品一致。"
+msgstr "La nueva versión debe ser del mismo tipo que la obra original."
+
+msgid "本地文件摘要"
+msgstr "Hash de los archivos locales"

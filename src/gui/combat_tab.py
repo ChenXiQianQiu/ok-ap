@@ -33,6 +33,10 @@ class CombatTab(CustomTab):
         refresh = Button(self.tr("刷新"))
         refresh.clicked.connect(self.refresh)
         header.addWidget(refresh)
+        self.share = Button(self.tr("分享"))
+        self.share.setEnabled(False)
+        self.share.clicked.connect(self._share)
+        header.addWidget(self.share)
         folder = Button(self.tr("打开方案目录"))
         folder.clicked.connect(self._open_folder)
         header.addWidget(folder)
@@ -69,6 +73,11 @@ class CombatTab(CustomTab):
         self.error.setText(text)
         self.error.show()
 
+    def _share(self):
+        from src.gui.workshop_tab import share_work
+
+        share_work(self, registry.COMBAT_DIR / self.active_key, "combat")
+
     def _open_folder(self):
         try:
             registry.COMBAT_DIR.mkdir(parents=True, exist_ok=True)
@@ -82,6 +91,7 @@ class CombatTab(CustomTab):
         self._clear_characters()
         self.error.hide()
         self.active_key = None
+        self.share.setEnabled(False)
         with QSignalBlocker(self.selector):
             self.selector.clear()
             try:
@@ -91,6 +101,7 @@ class CombatTab(CustomTab):
                 for key, name in labels.items():
                     self.selector.addItem(f"{name} ({key})" if key and counts[name] > 1 else name, key)
                 self.active_key = registry.selected_plan()
+                self.share.setEnabled(bool(self.active_key))
                 self.selector.setCurrentIndex(self.selector.findData(self.active_key))
                 self._show_plan(self.active_key, save=False)
             except Exception as exc:
@@ -114,6 +125,7 @@ class CombatTab(CustomTab):
         if save:
             registry.select_plan(key)
             self.active_key = key
+            self.share.setEnabled(bool(key))
         self.error.hide()
         self._clear_characters()
         if not required:
