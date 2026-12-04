@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 from ok import TaskDisabledException, og
 from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
+from ok.task.exceptions import FinishedException
 from ok.ui.qt.kit.cards import CONTROL_COLUMN
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
@@ -25,7 +26,8 @@ from ok.util.config import Config
 from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QApplication
 
-from src.core.base_mixin.map_mixin import MapLocalizationError
+from src.combat import META as COMBAT_META
+from src.core.base_mixin.map_mixin import MapLocalizationError, MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.game_window import ManualCaptureError
 from src.data.game_map import map_catalog
 from src.data.lang import LangAccessor
@@ -46,6 +48,7 @@ from src.image.route_navigation import (
 )
 from src.patches import cascade_dropdown_patch
 from src.route.base_scheduler import BaseScheduler, RoutePause
+from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import (
     FlightControl,
     RecordedLine,
@@ -194,6 +197,36 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
             (self.root / "RunRouteTask.json").write_bytes(old.read_bytes())
             task.load_config()
             self.assertEqual(task.config["路线"], "")
+
+    def test_run_route_pauses_for_a_shiny_during_a_teleport_retry(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {"路线": route.directory.name}
+        task.loop = lambda **_: range(3)
+        task._can_drive = Mock(return_value=True)
+        frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
+        candidates = list(special_kibo_markers(hunt_view(frame)))
+        self.assertTrue(any(math.dist(p, (345, 295)) < 8 for p in candidates))
+        task._map_hud = Mock(return_value=False)
+        task._map_text = Mock(return_value=[])
+        task.log_info = Mock()
+        task.replay_segment = Mock()
+
+        def teleport(area, waypoint):
+            if task.teleport_to.call_count == 1:
+                raise MapUnavailableError("map covered")
+            task._inspect_frame(frame)
+
+        task.teleport_to = Mock(side_effect=teleport)
+        with patch("src.tasks.onetime.run_route_task.route_store", self.store):
+            task.run()
+        self.assertEqual(task.teleport_to.call_args_list, [call(route.area_id, route.waypoint_id)] * 2)
+        task.replay_segment.assert_not_called()
+        task.executor.pause.assert_called_once()
+        self.assertTrue(task.log_info.call_args.kwargs["notify"])
+        self.assertIs(task.log_info.call_args.kwargs["images"], frame)
+        self.assertIsNone(task.scheduler)
+        self.assertIsNone(task.running_route_key)
 
     def test_one_off_scheduler_owns_the_whole_run_and_does_not_replace_the_registered_type(self):
         route = self.store.save_segment(self.route, 0, self.segment)
@@ -1369,42 +1402,74 @@ class TestHuntSequence(unittest.TestCase):
     def test_failed_teleport_fix_requires_matching_minimap_before_departure(self):
         task, route = Mock(), Mock()
         route.points = [(10, 20)]
-        task.loop.return_value = range(1)
+        task.loop.return_value = range(2)
         task.tr = str
-        task.teleport_to.side_effect = MapLocalizationError("arrow covered")
-        task._position_at.side_effect = RouteNavigationError("wrong origin")
+        task.teleport_to.side_effect = [MapLocalizationError("arrow covered"), None]
+        task._position_at.side_effect = [RouteNavigationError("wrong origin"), TaskDisabledException()]
         task.watching.return_value = nullcontext()
         task.replay_segment.side_effect = lambda *args: BaseRouteTask.replay_segment(task, *args)
-        with self.assertRaisesRegex(RouteNavigationError, "wrong origin"):
+        with self.assertRaises(TaskDisabledException):
             self.run_hunt(task, route)
+        self.assertEqual(task.teleport_to.call_count, 2)
         task._return_map_hud.assert_called_once()
         task._set_mounted.assert_not_called()
         task._clear_site.assert_not_called()
 
-    def test_blocked_segment_restarts_once_until_a_lap_finishes(self):
+    def test_custom_blocked_retry_remains_limited_to_once_per_segment_per_lap(self):
         task, route = Mock(tr=str), Mock(points=[(4, 8), (9, 12)])
-        first, second = object(), object()
-        route.segment.side_effect = (first, second)
         task.loop.return_value = range(4)
-        task._clear_site.return_value = False
+        scheduler = DefaultScheduler(task, route)
+        scheduler.retry_blocked = True
+        scheduler.should_repeat = lambda lap: True
         blocked = RoutePathBlocked("ledge")
         task.replay_segment.side_effect = [None, blocked, None, None, blocked, blocked]
         with self.assertRaises(RoutePathBlocked):
-            self.run_hunt(task, route)
+            scheduler.execute()
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1, 0, 1, 0, 0])
         self.assertEqual(task.teleport_to.call_count, 4)
-        self.assertEqual(task._clear_site.call_count, 3)
 
-    def test_obstacles_on_different_segments_each_get_one_recovery(self):
+    def test_hunt_restarts_even_when_the_same_segment_is_blocked_twice(self):
         task, route = Mock(tr=str), Mock(points=[(1, 2), (3, 4)])
         task.loop.return_value = range(3)
         task._clear_site.return_value = False
         blocked = RoutePathBlocked("obstacle")
-        task.replay_segment.side_effect = [blocked, None, blocked, None, None]
+        task.replay_segment.side_effect = [None, blocked, None, blocked, None, None]
         self.run_hunt(task, route)
-        self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 0, 1, 0, 1])
+        self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1] * 3)
         self.assertEqual(task.teleport_to.call_count, 3)
-        self.assertEqual(task._clear_site.call_count, 3)
+        self.assertEqual(task._clear_site.call_count, 4)
+
+    def test_hunt_retries_rejoin_and_point_actions_without_advancing_the_lap(self):
+        task, route = Mock(tr=str), Mock(points=[(1, 2), (3, 4)])
+        task.loop.return_value = range(4)
+        task.rejoin_segment.side_effect = RouteNavigationError("flight height")
+        scheduler = ShinyScheduler(task, route)
+        scheduler.on_point = Mock(side_effect=[
+            PointResult.REJOIN,
+            PointResult.NEXT, TimeoutError("combat"),
+            PointResult.NEXT, PointResult.NEXT,
+            PointResult.STOP,
+        ])
+        scheduler.execute()
+        self.assertEqual(task.teleport_to.call_count, 4)
+        self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 0, 1, 0, 1, 0])
+        task.rejoin_segment.assert_called_once_with(route, 1, route.segment.return_value)
+        self.assertEqual(scheduler.on_point.call_args_list, [
+            call(0, 1), call(0, 1), call(1, 1), call(0, 1), call(1, 1), call(0, 2),
+        ])
+
+    def test_hunt_propagates_stop_pause_and_locked_destinations(self):
+        for exc in (TaskDisabledException(), RoutePause("found", object()), FinishedException(),
+                    MapLockedError(), WaypointLockedError()):
+            with self.subTest(error=type(exc).__name__):
+                task, route = Mock(tr=str), Mock(points=[(1, 2)])
+                task.loop.return_value = range(2)
+                task.teleport_to.side_effect = exc
+                with self.assertRaises(type(exc)) as stopped:
+                    self.run_hunt(task, route)
+                self.assertIs(stopped.exception, exc)
+                task.teleport_to.assert_called_once()
+                task.replay_segment.assert_not_called()
 
     def test_blocked_route_with_lost_focus_does_not_start_a_new_lap(self):
         task, route = Mock(tr=str), Mock(points=[(4, 8)])
@@ -1671,6 +1736,27 @@ class TestHuntSequence(unittest.TestCase):
         frame[98:387, 352:477] = cv2.imread(str(FIXTURES / "kibo/combat_glow.webp"))
         self.assertFalse(has_kibo_target_lock(frame))
 
+    def test_xiaoyu_attacks_after_last_kibo_do_not_extend_combat(self):
+        # 实机清怪后，飞花和发饰轮流出现，间隔短于脱战等待时间。
+        samples = np.vsplit(cv2.imread(str(FIXTURES / "kibo/xiaoyu_after_combat.webp")), 4)
+        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+            with self.subTest(size=size):
+                frame = np.zeros((1080, 1920, 3), np.uint8)
+                frame[246:334, 720:840] = cv2.imread(str(FIXTURES / "kibo/locked_butterfly.png"))
+                task = SimpleNamespace(frame=cv2.resize(frame, size), active_time=Mock(return_value=0.))
+                team = Mock()
+                team.team_state.return_value = (True, 0, 3)
+                combat = ShinyRouteCombat(task, COMBAT_META, team_manager=team)
+                self.assertTrue(combat.detect_enter_combat())
+                combat.state.active = True
+                frame.fill(0)
+                for now, sample in zip((.2, .5, .7, .9), samples, strict=True):
+                    frame[360:472, 880:992] = sample
+                    task.frame = cv2.resize(frame, size)
+                    task.active_time.return_value = now
+                    self.assertFalse(has_kibo_target_lock(task.frame))
+                    self.assertEqual(combat.detect_in_combat(), now < .8)
+
     def test_shiny_after_lock_on_stops_before_attack(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
@@ -1680,24 +1766,6 @@ class TestHuntSequence(unittest.TestCase):
             scheduler._search_view(np.zeros((540, 960, 3), np.uint8))
         task.click.assert_not_called()
         scheduler.combat.combat_once.assert_not_called()
-
-    def test_attachment_marker_stops_first_frame_and_notifies(self):
-        frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
-        candidates = list(special_kibo_markers(hunt_view(frame)))
-        self.assertTrue(any(math.dist(p, (345, 295)) < 8 for p in candidates))
-        task = RunRouteTask(Mock(), Mock())
-        task.log_info = Mock()
-        task._map_text = Mock()
-        task._map_hud = Mock()
-        task._map_text.return_value = []
-        task._map_hud.return_value = False
-        task.tr = str
-        with self.assertRaises(RoutePause), task.watching("shiny"):
-            task._inspect_frame(frame)
-            self.fail("An input after the first shiny frame must not run")
-        task.executor.pause.assert_called_once()
-        self.assertTrue(task.log_info.call_args.kwargs["notify"])
-        self.assertIs(task.log_info.call_args.kwargs["images"], frame)
 
     def test_live_discovery_halo_stops_the_route_without_distance_ocr(self):
         # At 101 m the animated gold ring filled the gap below the badge's base.

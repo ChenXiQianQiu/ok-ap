@@ -1,6 +1,7 @@
 """Shiny hunting actions and continuous marker checks for recorded routes."""
 
 from src.combat import META as COMBAT_META, Combat
+from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
 from src.image.combat_hud import battle_visible
 from src.image.kibo_hunt import has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
 from src.image.route_navigation import minimap_heading
@@ -27,7 +28,6 @@ class ShinyRouteCombat(Combat):
 
 
 class ShinyScheduler(DefaultScheduler):
-    retry_blocked = True
     inspection_interval = 0.18
 
     def __init__(self, task, route):
@@ -41,6 +41,18 @@ class ShinyScheduler(DefaultScheduler):
         return PointResult.REJOIN if self._clear_site() else PointResult.NEXT
 
     def should_repeat(self, lap):
+        return True
+
+    def _retry_lap(self, exc, moving_segment, retried):
+        if isinstance(exc, (MapLockedError, WaypointLockedError)) or not self.task._can_drive():
+            return False
+        self.combat.reset_combat_state("restarting shiny route")
+        # A failed capture can also break task.sleep(), which inspects frames.
+        self.task.executor.sleep(0.2)
+        if not self.task._can_drive():
+            return False
+        location = f" on segment {moving_segment + 1}" if moving_segment is not None else ""
+        self.task.logger.warning(f"Restarting shiny route from the first segment after {type(exc).__name__}{location}: {exc}")
         return True
 
     def before_input(self):
@@ -68,7 +80,7 @@ class ShinyScheduler(DefaultScheduler):
             # The minimap, party slots and explicit Mount prompt also establish the on-foot HUD.
             if (not self.task._map_hud(frame)
                     and not (party_and_minimap_visible(frame) and self.task._riding(frame) is False)):
-                raise RouteNavigationError(self.task.tr("无法确认本途径点已清空，已停止刷闪。"))
+                raise RouteNavigationError(self.task.tr("无法确认本途径点已清空。"))
             frame = self.combat.acquire_target()
             if not (has_kibo_target_lock(frame) or battle_visible(frame)):
                 return False
@@ -81,7 +93,7 @@ class ShinyScheduler(DefaultScheduler):
             if not has_kibo_target_lock(self.task.next_frame()):
                 return engaged
             if sidestep is None:
-                raise RouteNavigationError(self.task.tr("无法确认本途径点已清空，已停止刷闪。"))
+                raise RouteNavigationError(self.task.tr("无法确认本途径点已清空。"))
             # Melee attacks can keep lunging into the same rock below a flying Kibo.
             # Step clear of its face, then jump towards the still-locked target.
             self.task._pulse(("s", sidestep), 1.1)
@@ -93,7 +105,7 @@ class ShinyScheduler(DefaultScheduler):
         for frame in self.task.loop(time_out=6, raise_if_time_out=False):
             if self.task._map_hud(frame) or party_and_minimap_visible(frame):
                 return frame
-        raise RouteNavigationError(self.task.tr("无法确认本途径点已清空，已停止刷闪。"))
+        raise RouteNavigationError(self.task.tr("无法确认本途径点已清空。"))
 
     def _clear_site(self):
         if not self.task._set_mounted(False):

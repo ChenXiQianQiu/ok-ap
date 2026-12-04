@@ -577,8 +577,8 @@ msgstr "Acércate a un punto de teletransporte desbloqueado antes de crear la ru
 msgid "未能确认骑乘状态。"
 msgstr "No se pudo confirmar el estado de la montura."
 
-msgid "无法确认本途径点已清空，已停止刷闪。"
-msgstr "No se pudo confirmar que este punto estuviera despejado. Se ha detenido la búsqueda."
+msgid "无法确认本途径点已清空。"
+msgstr "No se pudo confirmar que este punto estuviera despejado."
 
 msgid "请先录制至少一个途径点。"
 msgstr "Primero graba al menos un punto de ruta."

@@ -164,7 +164,9 @@ class ClaimDailyTask(BaseGameTask):
             for frame in self.loop(time_out=10, raise_if_time_out=False):
                 if not self.find_one(FeatureList.shop_check, frame=frame):
                     continue
-                if not self.find_one(FeatureList.shop_click_1_check, frame=frame, horizontal_variance=0.01):
+                if not self.find_one(
+                    FeatureList.shop_click_1_check, box=self.box_of_screen(0.05, 0.93, 0.5, 0.99), frame=frame,
+                ):
                     self.click(self.box_of_screen(0.3625, 0.9435, 0.3802, 0.9685))
                     self.sleep(0.3)
                     continue

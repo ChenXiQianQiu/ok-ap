@@ -217,6 +217,10 @@ class CommissionDailyTask(BaseGameTask):
         text = "".join(box.name for box in boxes)
         if match := re.fullmatch(r"\s*(\d+)\s*[/／]\s*\d+\s*", text):
             return int(match[1])
+        # OCR 偶尔把「/300」读成「1300」。缺少明确分隔符时，只接受常规体力范围。
+        if match := re.fullmatch(r"\s*(\d{1,3})\s*1\s*300\s*", text):
+            power = int(match[1])
+            return power if power <= 300 else None
         return None
 
     def _get_power(self):
