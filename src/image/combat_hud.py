@@ -31,15 +31,43 @@ def _has_challenge_timer(frame):
     return False
 
 
+def _has_health_gradient(strip):
+    # 小怪血条上沿浅红、下沿深红，两条色带横贯同一段。
+    # 小玉挥扇的粉色弧光和扇缘都能形成红色横线，但没有这对色带。
+    b, g, r = cv2.split(strip.astype(np.int16))
+    red = (abs(g - b) < 25) & (r - g > 65)
+    light = red & (r > 214) & (g >= 105)
+    dark = red & (r > 182) & (g < 105) & (r - g > 116)
+    light_rows = np.flatnonzero(light.mean(axis=1) > .55)
+    dark_rows = np.flatnonzero(dark.mean(axis=1) > .55)
+    if light_rows.size and dark_rows.size and light_rows[0] < dark_rows[-1]:
+        return True
+    # 镜头随攻击倾斜时，两条色带不再水平。此时要求几乎每列都上浅下深。
+    paired = np.logical_or.accumulate(light, axis=0) & dark
+    return bool(paired.any(axis=0).mean() > .90)
+
+
 def _has_enemy_bar(frame):
     # 小怪头顶、首领画面上方的红色血条。横向开运算去掉角色、伤害数字和粒子。
-    region = hud_crop(frame, 120, 50, 1800, 900)
+    origin_x, origin_y = 120, 50
+    region = hud_crop(frame, origin_x, origin_y, 1800, 900)
     small = cv2.resize(region, (840, 425), interpolation=cv2.INTER_AREA)
     b, g, r = cv2.split(small.astype(np.int16))
     red = ((r > 177) & (r - g > 98) & (r - b > 95) & (abs(g - b) < 34)).astype(np.uint8)
-    bars = cv2.morphologyEx(red, cv2.MORPH_OPEN, np.ones((1, 22), np.uint8))
-    for x, y, w, h, area in cv2.connectedComponentsWithStats(bars)[2][1:]:
-        if 1 <= h <= 8 and w >= max(24, 10 * h) and area >= 0.68 * w * h:
+    # 短横核保留轻微倾斜的细血条，再按整段的宽度、长宽比和填充颜色确认。
+    bars = cv2.morphologyEx(red, cv2.MORPH_OPEN, np.ones((1, 7), np.uint8))
+    for x, y, w, h, _ in cv2.connectedComponentsWithStats(bars)[2][1:]:
+        if w < max(24, 5 * h):
+            continue
+        # 在缩小前的区域核对颜色，保留远处血条仅一像素的亮边。
+        left, top, right, bottom = 2 * x, 2 * y, 2 * (x + w), 2 * (y + h)
+        # 首领血条固定在画面顶部，金红色填充的绿色分量高于蓝色。
+        if 90 <= origin_y + top <= 108 and 640 <= origin_x + left <= 1265:
+            tint = g[y:y+h, x:x+w] - b[y:y+h, x:x+w]
+            if np.median(tint) > 10:
+                return True
+        strip = region[max(0, top - 2):bottom + 2, left:right]
+        if _has_health_gradient(strip):
             return True
     return False
 

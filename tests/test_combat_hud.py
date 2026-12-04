@@ -111,8 +111,15 @@ class TestCombatHud(unittest.TestCase):
         self.assertFalse(battle_visible(None))
 
     def test_enemy_and_boss_health_bars_without_timer(self):
-        for name, x, y in [("enemy_bar.png", 936, 440), ("boss_bar.png", 643, 82)]:
+        for name, x, y in [("enemy_bar.png", 936, 440), ("boss_bar.png", 643, 82),
+                           ("distant_enemy.webp", 862, 444), ("tilted_enemy.webp", 1160, 408)]:
             with self.subTest(name=name):
                 frame, = hud_frames(name, 1, x, y)
-                self.assertTrue(battle_visible(frame))
-                self.assertTrue(battle_visible(cv2.resize(frame, (1280, 720))))
+                for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+                    self.assertTrue(battle_visible(cv2.resize(frame, size)), size)
+
+    def test_xiaoyu_fan_clothing_and_attack_trail_are_not_health_bars(self):
+        for index, frame in enumerate(hud_frames("xiaoyu_attacks.webp", 3, 860, 600)):
+            for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+                with self.subTest(sample=index, size=size):
+                    self.assertFalse(battle_visible(cv2.resize(frame, size)))

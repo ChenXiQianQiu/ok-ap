@@ -14,6 +14,19 @@ _LOCK_HALO = (_LOCK_RADIUS2 >= 9) & (_LOCK_RADIUS2 <= 49)
 _LOCK_OUTSIDE = _LOCK_RADIUS2 >= 100
 
 
+def _has_star_rays(green):
+    # 锁定星标的四条白色尖角比两侧红晕亮。允许一角被特效遮住，
+    # 同时排除小玉花瓣、衣饰上的圆形高光。中心取三列以容忍取整偏移。
+    rays = 0
+    for turns in range(4):
+        tip = np.rot90(green, turns)[6:9]
+        center = tip[:, 10:13].max(axis=1)
+        sides = np.maximum(tip[:, 8:10].mean(axis=1), tip[:, 13:15].mean(axis=1))
+        if np.mean(center - sides) > 20:
+            rays += 1
+    return rays >= 3
+
+
 def has_kibo_target_lock(frame):
     """The white lock-on star has a red glow even on a neutral Kibo with no health bar."""
     if frame is None:
@@ -32,7 +45,7 @@ def has_kibo_target_lock(frame):
         halo = red[_LOCK_HALO]
         if np.mean(halo > 22) < 0.70 or np.median((g - b)[_LOCK_HALO]) > 26:
             continue
-        if np.median(halo) - np.median(red[_LOCK_OUTSIDE]) > 24:
+        if np.median(halo) - np.median(red[_LOCK_OUTSIDE]) > 24 and _has_star_rays(g):
             return True
     return False
 

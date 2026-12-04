@@ -420,8 +420,8 @@ class TestCombatRotations(unittest.TestCase):
         self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=.08), call("space", down_time=.08)])
         task.click.assert_called_once_with(key="right", down_time=.08)
 
-    def test_hold_releases_original_input_on_switch_disconnect_or_exception(self):
-        for interruption in ("switch", "reconnect", "disabled"):
+    def test_hold_releases_original_input_on_interruption(self):
+        for interruption in ("switch", "reconnect", "disabled", "combat_end"):
             with self.subTest(interruption=interruption):
                 combat = make_combat()
                 self.assertTrue(combat.in_combat())
@@ -429,9 +429,11 @@ class TestCombatRotations(unittest.TestCase):
                 task = combat.task
                 original = task.executor.interaction
 
-                def interrupt(key):
+                def interrupt(key, interruption=interruption, task=task):
                     if interruption == "disabled":
                         task.next_frame = Mock(side_effect=TaskDisabledException)
+                    elif interruption == "combat_end":
+                        task.battle_visible = False
                     elif interruption == "switch":
                         task.hud = (True, 1, 3)
                     else:
@@ -440,6 +442,9 @@ class TestCombatRotations(unittest.TestCase):
                 original.mouse_down.side_effect = interrupt
                 if interruption == "disabled":
                     with self.assertRaises(TaskDisabledException):
+                        char.hold_attack(1.4)
+                elif interruption == "combat_end":
+                    with self.assertRaises(NotInCombatException):
                         char.hold_attack(1.4)
                 else:
                     self.assertFalse(char.hold_attack(1.4))

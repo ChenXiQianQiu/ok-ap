@@ -25,6 +25,7 @@ from ok.util.config import Config
 from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtWidgets import QApplication
 
+from src.combat import META as COMBAT_META
 from src.core.base_mixin.map_mixin import MapLocalizationError
 from src.core.game_window import ManualCaptureError
 from src.data.game_map import map_catalog
@@ -1670,6 +1671,27 @@ class TestHuntSequence(unittest.TestCase):
         frame = np.zeros((540, 960, 3), np.uint8)
         frame[98:387, 352:477] = cv2.imread(str(FIXTURES / "kibo/combat_glow.webp"))
         self.assertFalse(has_kibo_target_lock(frame))
+
+    def test_xiaoyu_attacks_after_last_kibo_do_not_extend_combat(self):
+        # 实机清怪后，飞花和发饰轮流出现，间隔短于脱战等待时间。
+        samples = np.vsplit(cv2.imread(str(FIXTURES / "kibo/xiaoyu_after_combat.webp")), 4)
+        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+            with self.subTest(size=size):
+                frame = np.zeros((1080, 1920, 3), np.uint8)
+                frame[246:334, 720:840] = cv2.imread(str(FIXTURES / "kibo/locked_butterfly.png"))
+                task = SimpleNamespace(frame=cv2.resize(frame, size), active_time=Mock(return_value=0.))
+                team = Mock()
+                team.team_state.return_value = (True, 0, 3)
+                combat = ShinyRouteCombat(task, COMBAT_META, team_manager=team)
+                self.assertTrue(combat.detect_enter_combat())
+                combat.state.active = True
+                frame.fill(0)
+                for now, sample in zip((.2, .5, .7, .9), samples, strict=True):
+                    frame[360:472, 880:992] = sample
+                    task.frame = cv2.resize(frame, size)
+                    task.active_time.return_value = now
+                    self.assertFalse(has_kibo_target_lock(task.frame))
+                    self.assertEqual(combat.detect_in_combat(), now < .8)
 
     def test_shiny_after_lock_on_stops_before_attack(self):
         task = Mock(tr=str)
