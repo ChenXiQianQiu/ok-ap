@@ -78,7 +78,16 @@ def make_combat(task=None, *, meta=META):
         task = GameTask()
     manager = TeamManager()
     manager.team_state = lambda frame: task.hud
+    manager.observe = Mock(return_value=(TeamSlot(), TeamSlot(), TeamSlot(char_name="Starborn")))
     return Combat(task, meta, team_manager=manager)
+
+
+def make_rotation_combat(char_cls):
+    """测试单个角色的连招时，让两名队友沿用相同的首发和切人优先级。"""
+    combat = make_combat()
+    combat.team_manager.observe.return_value = (TeamSlot(char_name=char_cls.__name__), TeamSlot(), TeamSlot())
+    combat.team_manager.factory.default_char_cls = char_cls
+    return combat
 
 
 class TestCombatState(unittest.TestCase):
@@ -343,6 +352,22 @@ class TestCombatState(unittest.TestCase):
                     combat.in_combat()
                 self.assertEqual(combat.task.in_sleep_check, previous)
 
+    def test_all_default_team_interrupts_before_dispatch_and_can_retry_after_binding(self):
+        factory = Mock(side_effect=DefaultScheduler)
+        combat = make_combat(meta=META | {"scheduler": factory})
+        combat.team_manager.observe.return_value = (TeamSlot(),) * 3
+        with self.assertRaisesRegex(CombatTeamError, "默认.*任务已停止.*角色管理"):
+            combat.combat_once(raise_if_not_found=False)
+        factory.assert_not_called()
+        self.assertEqual(combat.task.sent_keys, [])
+        self.assertFalse(combat.state.active)
+        self.assertIs(combat.last_result.outcome, CombatOutcome.INTERRUPTED)
+
+        combat.team_manager.observe.return_value = (TeamSlot(), TeamSlot(char_name="Starborn"), TeamSlot())
+        with patch.object(DefaultScheduler, "run") as run:
+            self.assertTrue(combat.combat_once())
+        run.assert_called_once()
+
     def test_load_chars_dynamic_size_reuse_and_identity_reporting(self):
         combat = make_combat()
         combat.task.info_set = Mock()
@@ -500,8 +525,7 @@ class TestCombatRotations(unittest.TestCase):
         self.assertLess(combat.chars[0].last_perform_end, 0)
 
     def test_xiaoyu_charges_through_missing_and_partial_fan_until_a_full_bond(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = TushanXiaoyu
+        combat = make_rotation_combat(TushanXiaoyu)
         self.assertTrue(combat.in_combat())
         task = combat.task
         start = task.now
@@ -535,8 +559,7 @@ class TestCombatRotations(unittest.TestCase):
         self.assertGreater(attacks[-1][0], 28.6)
 
     def test_xiaoyu_waits_for_burst_effect_after_hud_returns(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = TushanXiaoyu
+        combat = make_rotation_combat(TushanXiaoyu)
         self.assertTrue(combat.in_combat())
         task = combat.task
         start = task.now
@@ -557,8 +580,7 @@ class TestCombatRotations(unittest.TestCase):
         self.assertEqual(task.sent_keys, ["2"])
 
     def test_xiaoyu_can_trigger_bond_with_newly_charged_burst_and_finish_under_occlusion(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = TushanXiaoyu
+        combat = make_rotation_combat(TushanXiaoyu)
         self.assertTrue(combat.in_combat())
         task = combat.task
         start = task.now
@@ -580,8 +602,7 @@ class TestCombatRotations(unittest.TestCase):
     def test_unfinished_charge_stops_on_external_switch_or_combat_end(self):
         for end_battle in (False, True):
             with self.subTest(end_battle=end_battle):
-                combat = make_combat()
-                combat.team_manager.factory.default_char_cls = TushanXiaoyu
+                combat = make_rotation_combat(TushanXiaoyu)
                 self.assertTrue(combat.in_combat())
                 task = combat.task
                 def interrupt(**kwargs):
@@ -851,7 +872,7 @@ class TestMetadataDictionary(unittest.TestCase):
         combat = make_combat(meta={"scheduler": factory, "chars": (None, Starborn, None)})
         named = TeamSlot(char_name="Starborn")
         portrait = TeamSlot(template_id="26c91f8d-6b06-48bb-8740-ea7873dc117c")
-        for slots, message in (((TeamSlot(),) * 3, "missing.*Starborn"),
+        for slots, message in (((TeamSlot(char_name="TushanXiaoyu"), TeamSlot(), TeamSlot()), "missing.*Starborn"),
                                ((named, TeamSlot(), named), "Duplicate.*Starborn"),
                                ((portrait, named, portrait), "Duplicate.*26c91f8d")):
             with self.subTest(message=message), self.assertRaisesRegex(CombatTeamError, message):
@@ -936,20 +957,19 @@ class TestCombatScheduling(unittest.TestCase):
         events = []
         schedulers = []
 
-        class RecordingChar(BaseChar):
-            def do_perform(self):
-                schedulers.append(self.combat.scheduler)
-                events.append(self.index)
-                if len(events) == 4:
-                    self.task.battle_visible = False
+        def perform(char):
+            schedulers.append(char.combat.scheduler)
+            events.append(char.index)
+            if len(events) == 4:
+                char.task.battle_visible = False
 
-            def on_combat_end(self, chars):
-                schedulers.append(self.combat.scheduler)
-                events.append(("end", self.index, len(chars)))
+        def end(char, chars):
+            schedulers.append(char.combat.scheduler)
+            events.append(("end", char.index, len(chars)))
 
         combat = make_combat()
-        combat.team_manager.factory.default_char_cls = RecordingChar
-        self.assertTrue(combat.combat_once(wait_combat_time=1))
+        with patch.object(BaseChar, "do_perform", perform), patch.object(BaseChar, "on_combat_end", end):
+            self.assertTrue(combat.combat_once(wait_combat_time=1))
         self.assertIs(type(schedulers[0]), DefaultScheduler)
         self.assertTrue(all(scheduler is schedulers[0] for scheduler in schedulers))
         self.assertIsNone(combat.scheduler)
@@ -1027,15 +1047,14 @@ class TestCombatScheduling(unittest.TestCase):
             def choose_switch_target(self, current):
                 return self.combat.chars[current.index - 1]
 
-        class RecordingChar(BaseChar):
-            def do_perform(self):
-                events.append(self.index)
-                if len(events) == 3:
-                    self.task.battle_visible = False
+        def perform(char):
+            events.append(char.index)
+            if len(events) == 3:
+                char.task.battle_visible = False
 
         combat = make_combat(meta=META | {"scheduler": ReverseScheduler})
-        combat.team_manager.factory.default_char_cls = RecordingChar
-        self.assertTrue(combat.combat_once())
+        with patch.object(BaseChar, "do_perform", perform):
+            self.assertTrue(combat.combat_once())
         self.assertEqual(events, [0, 2, 1])
         self.assertEqual(combat.task.sent_keys, ["3", "2"])
 

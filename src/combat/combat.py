@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 
 class CombatTeamError(ValueError):
-    """识别到的队伍无法为调度器唯一确定所需角色。"""
+    """识别到的队伍不满足战斗要求。"""
 
 
 class NotInCombatException(Exception):
@@ -103,6 +103,10 @@ class Combat:
 
     def validate_team(self, slots: Sequence[TeamSlot]) -> None:
         """在实例化队员前检查实机队伍是否与元数据匹配。"""
+        if len(slots) == SLOT_COUNT and all(slot.char_name == BASE_CHAR_NAME for slot in slots):
+            raise CombatTeamError(
+                self.task.tr("队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。")
+            )
         recognized = set()
         for slot in slots:
             identity = slot.char_name if slot.char_name != BASE_CHAR_NAME else slot.template_id

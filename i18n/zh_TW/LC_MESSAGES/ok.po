@@ -266,6 +266,10 @@ msgstr "無法開啟方案資料夾。"
 msgid "加载战斗方案失败。{error}"
 msgstr "載入戰鬥方案失敗。{error}"
 
+#: src/combat/combat.py
+msgid "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
+msgstr "隊伍中的三名角色均為「預設」，任務已停止。請在「角色管理」中截圖並綁定至少一名角色後重試。"
+
 #: src/gui/combat_tab.py
 msgid "切换战斗方案失败。{error}"
 msgstr "切換戰鬥方案失敗。{error}"
