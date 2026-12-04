@@ -34,7 +34,7 @@ from src.gui.workshop_dialogs import (
 from src.workshop import package
 
 
-def thumbnail(jobs, client, url, label):
+def thumbnail(jobs, client, url, label, *, cached=None):
     """Decode only bounded raster images off the GUI thread. A missing cover does not block browsing."""
     size = label.size()
     label.setAlignment(Qt.AlignCenter)
@@ -43,7 +43,7 @@ def thumbnail(jobs, client, url, label):
     def decode():
         if not isValid(label):
             return None
-        data = client.cover(url)
+        data = cached if cached is not None else client.cover(url)
         if data.startswith(b"\x89PNG\r\n\x1a\n"):
             image_format = b"png"
         elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
@@ -79,6 +79,8 @@ class DetailDialog(WorkshopDialog):
         self.comment_page = 1
         self.comments_generation = 0
         self.reactions = {}
+        self.list_changed = False
+        self.finished.connect(self._refresh_changed_list)
         header = QHBoxLayout()
         header.addWidget(plain(work["name"], "subtitle"), 1)
         header.addWidget(button(self.tr("复制分享码"), self._copy))
@@ -264,12 +266,12 @@ class DetailDialog(WorkshopDialog):
             path = {"liked": "like", "favorited": "favorite", "subscribed": "subscribe"}[key]
             enabled = not self.work[key]
 
-            def changed(_):
-                if key == "liked" and self.work[key] != enabled:
-                    self.work["likes"] += 1 if enabled else -1
-                self.work[key] = enabled
-                self._update_actions()
-                self.page.refresh()
+            def changed(result):
+                if not isinstance(result, dict) or not result.get("reaction"):
+                    if key == "liked" and self.work[key] != enabled:
+                        self.work["likes"] += 1 if enabled else -1
+                    self.work[key] = enabled
+                self._reaction_changed(result)
 
             self.jobs.run(lambda: self.client.post(self.base + "/" + path, {"enabled": enabled}), changed)
 
@@ -280,9 +282,24 @@ class DetailDialog(WorkshopDialog):
         else:
             self._update_actions()
 
-    def _rated(self, _):
-        self._reload()
-        self.page.refresh()
+    def _rated(self, result):
+        if not isinstance(result, dict) or not result.get("reaction"):
+            self._reload()
+        self._reaction_changed(result)
+
+    def _reaction_changed(self, result):
+        if isinstance(result, dict) and result.get("reaction"):
+            self.work.update(result["reaction"])
+        self._update_actions()
+        self.list_changed = True
+        if not self.isVisible():
+            self._refresh_changed_list()
+
+    def _refresh_changed_list(self):
+        # Coalesce interactions while the modal is open. They do not change installed versions.
+        if self.list_changed and isValid(self.page):
+            self.list_changed = False
+            self.page.refresh_catalog()
 
     def _build_comments(self, layout):
         self.comments = QListWidget()

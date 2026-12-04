@@ -26,8 +26,10 @@ class WorkshopClientTest(unittest.TestCase):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-                status, data = respond(self.path, self.headers.get("Authorization"), body)
+                status, data, *headers = respond(self.path, self.headers.get("Authorization"), body)
                 self.send_response(status)
+                for key, value in (headers[0] if headers else {}).items():
+                    self.send_header(key, value)
                 if status == 302:
                     self.send_header("Location", data)
                 self.end_headers()
@@ -152,6 +154,71 @@ class WorkshopClientTest(unittest.TestCase):
         self.response_updates = [{**pair, "revoked": True, "latest": None}]
         self.assertEqual(self.client.updates([pair]), self.response_updates)
         self.assertEqual(json.loads(self.requests[-1][2])["items"], [pair])
+
+    def test_combined_download_checks_pinned_signature_and_hash_in_one_request(self):
+        calls = []
+
+        def serve(path, auth, body):
+            calls.append(path)
+            return 200, self.data, {"X-Workshop-Release": json.dumps(self.release)}
+
+        client = WorkshopClient(self.server(serve), self.folder)
+        with patch.dict(os.environ, OK_AP_WORKSHOP_PUBLIC_KEY=encode(self.key.public_key().public_bytes_raw())):
+            self.assertEqual(client.download(7, 3)[0], self.data)
+            self.assertEqual(calls, ["/api/v1/works/7/download?version_id=3&format=zip"])
+            self.data = b"wrong! release"
+            with self.assertRaisesRegex(WorkshopError, "does not match"):
+                client.download(7, 3)
+            self.key = Ed25519PrivateKey.generate()
+            self.release = self.sign()
+            self.release["public_key"] = encode(self.key.public_key().public_bytes_raw())
+            with self.assertRaisesRegex(WorkshopError, "signature"):
+                client.download(7, 3)
+
+    def test_public_cover_batch_persists_but_private_cover_does_not(self):
+        calls = []
+
+        def serve(path, auth, body):
+            calls.append(path)
+            if "/covers?" in path:
+                return 200, {"items": [{"id": n, "type": "image/png", "data": encode(b"image")} for n in (1, 2)]}
+            policy = "private, no-store" if "/3/" in path else "public, max-age=31536000, immutable"
+            return 200, b"single", {"cache-control": policy}
+
+        origin = self.server(serve)
+        client = WorkshopClient(origin, self.folder)
+        urls = [f"/api/v1/versions/{i}/cover" for i in range(1, 5)]
+        self.assertEqual(len(client.covers(urls[:2])), 2)
+        self.assertEqual(len(calls), 1)
+        for path in urls[2:]:
+            self.assertEqual(client.cover(path), b"single")
+        reopened = WorkshopClient(origin, self.folder)
+        self.assertEqual(len(reopened.covers(urls)), 4)
+        self.assertEqual(calls[1:], [urls[2], urls[3], urls[2]])
+        os.utime(reopened.art / "1.img", (1, 1))
+        self.assertEqual(reopened.cover(urls[0]), b"single")
+        self.assertEqual(calls[-1], urls[0])
+
+    def test_catalog_reuse_expiry_and_write_invalidation(self):
+        calls = []
+
+        def serve(path, auth, body):
+            calls.append(path)
+            return 200, {"items": [], "viewer": None}
+
+        client = WorkshopClient(self.server(serve), self.folder)
+        with patch("src.workshop.client.time.monotonic", return_value=100):
+            client.catalog(scope="all")
+            client.catalog(scope="all")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("include=viewer", calls[0])
+        with patch("src.workshop.client.time.monotonic", return_value=200):
+            client.catalog(scope="all")
+            client.post("/works/7/like", {"enabled": True})
+            client.catalog(scope="all")
+            client.catalog(scope="mine")
+            client.catalog(scope="mine")
+        self.assertEqual(len(calls), 6)
 
     def test_mirror_retries_public_reads_only_and_has_no_login(self):
         received = []

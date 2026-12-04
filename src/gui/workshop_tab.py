@@ -128,7 +128,7 @@ class WorkshopTab(CustomTab):
         self.user = None
         self.updates = {}
         self.checking = False
-        self.started = False
+        self.pending_covers = []
         self.generation = 0
         self.page_number = 1
         self.jobs = Jobs(self, self.error)
@@ -206,8 +206,14 @@ class WorkshopTab(CustomTab):
         # Revocations apply even when the user never opens this tab.
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._check_updates)
-        self.timer.start(30 * 60 * 1000)
+        self.timer.start(2 * 60 * 60 * 1000)
         QTimer.singleShot(0, self, self._check_updates)
+        self.cover_timer = QTimer(self)
+        self.cover_timer.setSingleShot(True)
+        self.cover_timer.setInterval(60)
+        self.cover_timer.timeout.connect(self._visible_covers)
+        self.verticalScrollBar().valueChanged.connect(self._schedule_covers)
+        self.verticalScrollBar().rangeChanged.connect(self._schedule_covers)
 
     def kind_name(self, kind):
         return self.tr("路线") if kind == "route" else self.tr("战斗方案")
@@ -216,10 +222,37 @@ class WorkshopTab(CustomTab):
         super().showEvent(event)
         if not self.client:
             return
-        if not self.started:
-            self.started = True
-            self.jobs.run(lambda: self.client.get("/me"), self.set_user, self.error)
         self._load()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._schedule_covers()
+
+    def _schedule_covers(self):
+        if getattr(self, "pending_covers", None):
+            self.cover_timer.start()
+
+    def _visible_covers(self):
+        if not self.isVisible():
+            return
+        visible, waiting = [], []
+        for url, label in self.pending_covers:
+            if isValid(label):
+                (waiting if label.visibleRegion().isEmpty() else visible).append((url, label))
+        self.pending_covers = waiting
+        if not visible:
+            return
+        generation = self.generation
+
+        def show(images):
+            if generation != self.generation:
+                return
+            for url, label in visible:
+                if isValid(label) and url in images:
+                    thumbnail(self.jobs, self.client, url, label, cached=images[url])
+
+        urls = [url for url, _ in visible]
+        self.jobs.run(lambda: self.client.covers(urls), show, lambda _: None, cover=True)
 
     def set_user(self, user):
         self.user = user if user and user.get("login") else None
@@ -245,8 +278,12 @@ class WorkshopTab(CustomTab):
         self.message(self.tr("操作失败。{error}").format(error=message))
 
     def refresh(self):
-        self._load()
+        self.refresh_catalog()
         self._check_updates()
+
+    def refresh_catalog(self):
+        self.client.invalidate()
+        self._load()
 
     def _check_updates(self):
         if self.checking:
@@ -292,6 +329,7 @@ class WorkshopTab(CustomTab):
         if clear_message:
             self.message("")
         self.count.setText(self.tr("正在读取作品…"))
+        self.pending_covers.clear()
         while self.cards.count():
             card = self.cards.takeAt(0).widget()
             card.hide()
@@ -303,7 +341,7 @@ class WorkshopTab(CustomTab):
 
         def load():
             if not local:
-                return self.client.get("/works", **{k: v for k, v in params.items() if v})
+                return self.client.catalog(**{k: v for k, v in params.items() if v})
             query = params["q"].casefold()
             rows = [row for row in installer.installed()
                     if (not params["type"] or params["type"] == row["type"])
@@ -316,6 +354,8 @@ class WorkshopTab(CustomTab):
         def render(result):
             if self.generation != generation:
                 return
+            if not local:
+                self.set_user(result["viewer"])
             total = result["total"]
             if not result["items"] and self.page_number > 1:
                 self._reset()
@@ -325,6 +365,7 @@ class WorkshopTab(CustomTab):
             self.count.setText(self.tr("第 {page} 页，共 {total} 项").format(page=self.page_number, total=total))
             self.next.setEnabled(self.page_number * self.page_size < total)
             self.verticalScrollBar().setValue(0)
+            self._schedule_covers()
 
         def failed(error):
             if self.generation == generation:
@@ -358,7 +399,7 @@ class WorkshopTab(CustomTab):
             cover = plain()
             cover.setFixedSize(112, 78)
             row.addWidget(cover)
-            thumbnail(self.jobs, self.client, item["cover_url"], cover)
+            self.pending_covers.append((item["cover_url"], cover))
         text = QVBoxLayout()
         text.addWidget(plain(f'{item["name"]}   {item["version"]}', "strong"))
         category = self.kind_name(item["type"])

@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import time
+from contextlib import suppress
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import RLock
@@ -82,6 +84,39 @@ class WorkshopClient:
         self.account = directory / "accounts" / identity
         self.session = self.account / "login.dpapi"
         self.pin = self.account / "ed25519.pub"
+        self.art = directory / "cache" / "covers" / identity
+        self._art_lock = RLock()
+        self._pages = {}
+        self._epoch = 0
+
+    def invalidate(self):
+        with _LOCK:
+            self._epoch += 1
+            self._pages.clear()
+
+    def catalog(self, **params):
+        """Keep only short-lived listing pages in memory. Never cache permission decisions."""
+        try:
+            session = self.session.stat().st_mtime_ns
+        except FileNotFoundError:
+            session = None
+        key = session, tuple(sorted(params.items()))
+        public = params.get("scope", "all") == "all"
+        with _LOCK:
+            epoch = self._epoch
+            hit = self._pages.get(key)
+            if public and hit and time.monotonic() < hit[0]:
+                return hit[1]
+        result = self.get("/works", include="viewer", **params)
+        if "viewer" not in result:  # Older self-hosted servers.
+            viewer = self.get("/me") if session else None
+            result["viewer"] = viewer if viewer and viewer.get("login") else None
+        with _LOCK:
+            if public and epoch == self._epoch:
+                if len(self._pages) >= 16:
+                    self._pages.pop(next(iter(self._pages)))
+                self._pages[key] = time.monotonic() + 90, result
+        return result
 
     def _token(self) -> str | None:
         try:
@@ -95,14 +130,17 @@ class WorkshopClient:
             raise WorkshopError("Invalid workshop login response")
         encrypted = win32crypt.CryptProtectData(token.encode(), "OK-AP", self.origin.encode(), None, None, 1)
         _write(self.session, encrypted)
+        self.invalidate()
 
     def logout(self):
         try:
             self.post("/auth/logout")
         finally:
             self.session.unlink(missing_ok=True)
+            self.invalidate()
 
-    def _request(self, method, url, *, auth=False, params=None, body=None, binary=False, limit=2 * 1024 * 1024):
+    def _request(self, method, url, *, auth=False, params=None, body=None, binary=False, limit=2 * 1024 * 1024,
+                 response_headers=None, signed_ids=None):
         headers = {}
         if auth and (token := self._token()):
             headers["Authorization"] = f"Bearer {token}"
@@ -129,13 +167,23 @@ class WorkshopClient:
                         message = response.reason
                     if response.status_code == 401 and "Authorization" in headers:
                         self.session.unlink(missing_ok=True)
+                        self.invalidate()
                     error = WorkshopUnavailable if response.status_code >= 500 else WorkshopError
                     raise error(f"HTTP {response.status_code} {message}")
+                if response_headers is not None:
+                    response_headers["Cache-Control"] = response.headers.get("Cache-Control", "")
+                release = None
+                if signed_ids and response.headers.get("X-Workshop-Release"):
+                    release = json.loads(response.headers["X-Workshop-Release"])
+                    verify_release(release, self._public_key(), *signed_ids)
+                    limit = release["file_size"]
                 content = bytearray()
                 for chunk in response.iter_content(64 * 1024):
                     if len(content) + len(chunk) > limit:
                         raise WorkshopError("Workshop response exceeds the size limit")
                     content.extend(chunk)
+                if release is not None:
+                    return bytes(content), release
                 if binary:
                     return bytes(content)
                 result = json.loads(content)
@@ -150,10 +198,15 @@ class WorkshopClient:
         except _TRANSIENT:
             if not self.mirror or path == "/me" or params.get("scope", "all") != "all":
                 raise
-            return self._request("GET", self.mirror + "/api/v1" + path, params=params)
+            result = self._request("GET", self.mirror + "/api/v1" + path, params=params)
+            if "viewer" in params.get("include", ""):
+                result["viewer"] = None
+            return result
 
     def post(self, path, body=None):
-        return self._request("POST", self.origin + "/api/v1" + path, auth=True, body=body or {})
+        result = self._request("POST", self.origin + "/api/v1" + path, auth=True, body=body or {})
+        self.invalidate()
+        return result
 
     def delete_comment(self, comment_id: int):
         return self._request("DELETE", self.origin + f"/api/v1/comments/{comment_id}", auth=True)
@@ -184,22 +237,107 @@ class WorkshopClient:
             _write(self.pin, key)
             return key
 
+    def _cached_cover(self, path):
+        with suppress(OSError):
+            stat = path.stat()
+            if stat.st_size <= 2 * 1024 * 1024 and time.time() - stat.st_mtime < 365 * 86400:
+                return path.read_bytes()
+            path.unlink(missing_ok=True)
+        return None
+
+    def _trim_covers(self):
+        with suppress(OSError):
+            files = sorted(self.art.glob("*.img"), key=lambda p: p.stat().st_mtime, reverse=True)
+            total = 0
+            for index, path in enumerate(files):
+                total += path.stat().st_size
+                if index >= 512 or total > 64 * 1024 * 1024:
+                    path.unlink(missing_ok=True)
+
+    def covers(self, urls):
+        """Batch visible public cache misses. Private previews stay in memory only."""
+        with self._art_lock:
+            images, missing = {}, {}
+            for url in urls:
+                match = re.fullmatch(r"/api/v1/versions/([1-9][0-9]*)/cover", url)
+                if not match:
+                    continue
+                key = int(match[1])
+                cached = self._cached_cover(self.art / f"{key}.img")
+                if cached:
+                    images[url] = cached
+                else:
+                    missing[key] = url
+            keys = list(missing)
+            for start in range(0, len(keys), 6):
+                group = keys[start:start + 6]
+                if len(group) < 2:
+                    continue
+                try:
+                    result = self._request("GET", self.origin + "/api/v1/covers",
+                                           params={"ids": ",".join(map(str, group))})
+                    for item in result["items"]:
+                        key = item["id"]
+                        if key not in group or item["type"] not in ("image/png", "image/webp"):
+                            continue
+                        data = base64.b64decode(item["data"], validate=True)
+                        images[missing[key]] = data
+                        with suppress(OSError):
+                            _write(self.art / f"{key}.img", data)
+                except (*_TRANSIENT, ValueError, KeyError, TypeError):
+                    pass  # Oversized images and older services use individual requests.
+            for key, url in missing.items():
+                if url in images:
+                    continue
+                headers = {}
+                try:
+                    data = self._file(url, limit=2 * 1024 * 1024, response_headers=headers)
+                except (*_TRANSIENT, ValueError):
+                    continue
+                images[url] = data
+                policy = headers.get("Cache-Control", "").lower()
+                if "public" in policy and "immutable" in policy:
+                    with suppress(OSError):
+                        _write(self.art / f"{key}.img", data)
+            if missing:
+                self._trim_covers()
+            return images
+
     def cover(self, url: str) -> bytes:
-        return self._file(url, limit=2 * 1024 * 1024)
+        return self.covers([url]).get(url, b"")
 
     def source_archive(self, version_id: int) -> bytes:
         return self._file(f"/api/v1/versions/{version_id}/file", limit=MAX_ARCHIVE)
 
-    def _file(self, path: str, *, limit: int) -> bytes:
+    def _file(self, path: str, *, limit: int, response_headers=None) -> bytes:
         try:
-            return self._request("GET", urljoin(self.origin, path), auth=True, binary=True, limit=limit)
+            return self._request("GET", urljoin(self.origin, path), auth=True, binary=True, limit=limit,
+                                 response_headers=response_headers)
         except _TRANSIENT:
             if not self.mirror or not path.startswith("/api/v1/versions/"):
                 raise
             return self._request("GET", self.mirror + path, binary=True, limit=limit)
 
     def download(self, work_id: int, version_id: int) -> tuple[bytes, dict]:
-        release = self.get(f"/works/{work_id}/download", version_id=version_id)
+        endpoint = f"/works/{work_id}/download"
+        try:
+            result = self._request("GET", self.origin + "/api/v1" + endpoint, auth=True,
+                                   params={"version_id": version_id, "format": "zip"}, signed_ids=(work_id, version_id))
+        except _TRANSIENT:
+            if not self.mirror:
+                raise
+            result = self._request("GET", self.mirror + "/api/v1" + endpoint, params={"version_id": version_id})
+        if isinstance(result, tuple):
+            package, release = result
+        else:
+            release = result
+            package = self._legacy_download(release, work_id, version_id)
+        if len(package) != release["file_size"] or hashlib.sha256(package).hexdigest() != release["sha256"]:
+            raise WorkshopError("Downloaded file does not match the signed release")
+        self.invalidate()
+        return package, {**release, "origin": self.origin}
+
+    def _legacy_download(self, release, work_id, version_id):
         verify_release(release, self._public_key(), work_id, version_id)
         path = f"/api/v1/versions/{version_id}/file"
         if release["url"] == self.origin + path:
@@ -209,9 +347,7 @@ class WorkshopClient:
                 package = self._request("GET", release["url"], binary=True, limit=release["file_size"])
             except _TRANSIENT:
                 package = self._file(path, limit=release["file_size"])
-        if len(package) != release["file_size"] or hashlib.sha256(package).hexdigest() != release["sha256"]:
-            raise WorkshopError("Downloaded file does not match the signed release")
-        return package, {**release, "origin": self.origin}
+        return package
 
     def updates(self, versions: list[dict]) -> list[dict]:
         result = []

@@ -51,6 +51,7 @@ class WorkshopUiTest(unittest.TestCase):
         self.user = {"id": 1, "login": "demo", "admin": False}
         self.client = Mock(origin="https://example.org")
         self.client.get.side_effect = self.get
+        self.client.catalog.side_effect = lambda **params: {**self.get("/works", **params), "viewer": self.user}
         self.client.updates.return_value = []
         self.client.download.return_value = self.data, {
             **self.version, "version_id": 2, "type": "combat", "origin": self.client.origin,
@@ -100,7 +101,7 @@ class WorkshopUiTest(unittest.TestCase):
         self.page.query.setText("AP-13")
         self.page._reset()
         self.wait(lambda: self.page.cards.count() == 1)
-        self.client.get.assert_any_call("/works", scope="all", sort="updated", q="AP-13", page=1, limit=12)
+        self.client.catalog.assert_any_call(scope="all", sort="updated", q="AP-13", page=1, limit=12)
         detail = DetailDialog(self.page, self.work)
         detail.open()
         self.wait(detail.install.isEnabled)
@@ -167,6 +168,23 @@ class WorkshopUiTest(unittest.TestCase):
         self.wait(lambda: not detail.comment.text())
         self.client.post.assert_called_with("/works/13/comments", {"body": "很好用"})
         detail.reject()
+
+    def test_only_visible_covers_load_and_refresh_bypasses_listing_cache(self):
+        self.page.resize(850, 460)
+        rows = [{**self.work, "id": i, "cover_url": f"/api/v1/versions/{i}/cover"} for i in range(1, 13)]
+        self.client.catalog.side_effect = None
+        self.client.catalog.return_value = {"items": rows, "total": len(rows), "viewer": self.user}
+        self.client.covers.return_value = {}
+        self.page.refresh()
+        self.client.invalidate.assert_called_once()
+        self.wait(lambda: self.client.covers.called)
+        first = self.client.covers.call_args.args[0]
+        self.assertIn(rows[0]["cover_url"], first)
+        self.assertNotIn(rows[-1]["cover_url"], first)
+        scroll = self.page.verticalScrollBar()
+        scroll.setValue(scroll.maximum())
+        self.wait(lambda: rows[-1]["cover_url"] in self.client.covers.call_args.args[0])
+        self.assertEqual(self.page.timer.interval(), 2 * 60 * 60 * 1000)
 
     def test_cover_and_version_submission(self):
         buffer = BytesIO()
