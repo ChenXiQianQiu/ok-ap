@@ -276,6 +276,10 @@ msgstr "Could not open the plans folder."
 msgid "加载战斗方案失败。{error}"
 msgstr "Could not load the combat plan. {error}"
 
+#: src/combat/combat.py
+msgid "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
+msgstr "The task stopped because all three team members are set to “Default”. In Character Management, take a screenshot and assign at least one portrait to a character, then try again."
+
 #: src/gui/combat_tab.py
 msgid "切换战斗方案失败。{error}"
 msgstr "Could not switch combat plans. {error}"
@@ -540,8 +544,44 @@ msgstr "Could not verify arrival at {point}."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "Arrived at {point} on {area}. X={x:.2f}, Z={z:.2f}, heading {heading:.0f}°."
 
-msgid "选择已录制的路线，按路线类型执行导航和途径点动作。"
-msgstr "Select a recorded route. Its type determines how to navigate and what to do at each waypoint."
+msgid "按队列顺序运行已录制的路线，同一条路线可以多次添加。"
+msgstr "Run recorded routes in order. You can add the same route more than once."
+
+msgid "路线队列"
+msgstr "Route queue"
+
+msgid "循环运行"
+msgstr "Repeat queue"
+
+msgid "全部路线完成后，从第一条重新开始。"
+msgstr "After the last route finishes, start again from the first."
+
+msgid "新增"
+msgstr "Add"
+
+msgid "上移"
+msgstr "Move up"
+
+msgid "下移"
+msgstr "Move down"
+
+msgid "移除"
+msgstr "Remove"
+
+msgid "不可用 · {route}"
+msgstr "Unavailable · {route}"
+
+msgid "轮次"
+msgstr "Pass"
+
+msgid "请为队列第 {number} 项选择路线。"
+msgstr "Select a route for queue entry {number}."
+
+msgid "无法加载队列第 {number} 项「{route}」。{error}"
+msgstr "Could not load queue entry {number} ({route}). {error}"
+
+msgid "仅运行所选路线一次。多路线和循环请在「运行路线」任务中设置。"
+msgstr "Run the selected route once. Set up multiple routes or repeats in the Run route task."
 
 msgid "选择路线"
 msgstr "Select a route"

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication, QLabel
 from src import char
 from src.char.base_char import BaseChar
 from src.char.starborn import Starborn
-from src.combat.combat import Combat
+from src.combat.combat import Combat, CombatTeamError
 from src.combat.meta import META
 from src.combat import registry
 from src.combat.team_manager import TeamManager
@@ -141,15 +141,17 @@ class TestCharacterManagement(unittest.TestCase):
         self.assertEqual(self.manager.observe(old_frame)[0].char_name, "Starborn")
         # An explicit base binding on this appearance wins over a less similar named portrait.
         self.manager.bind(new_slot.template_id, "BaseChar")
-        self.assertTrue(combat.load_chars())
-        self.assertIs(type(combat.chars[1]), BaseChar)
-        self.assertEqual(combat.chars[1].confidence, 0)
+        with self.assertRaisesRegex(CombatTeamError, "默认"):
+            combat.load_chars()
+        self.assertEqual(manager.current_team[1].template_id, new_slot.template_id)
+        self.assertEqual(manager.current_team[1].confidence, 0)
         self.assertEqual(self.manager.observe(old_frame)[0].char_name, "Starborn")
         for key in (new_slot.template_id, old_slots[0].template_id):
             self.manager.delete(key)
-        self.assertTrue(combat.load_chars())
-        self.assertEqual(combat.chars[1].char_name, "BaseChar")
-        self.assertEqual(combat.chars[1].confidence, 0)
+        with self.assertRaisesRegex(CombatTeamError, "默认"):
+            combat.load_chars()
+        self.assertEqual(manager.current_team[1].char_name, "BaseChar")
+        self.assertEqual(manager.current_team[1].confidence, 0)
 
     def test_unimplemented_legacy_binding_survives_recapture_and_can_be_rebound(self):
         key = self.manager.observe(self.frame, capture=True)[0].template_id
@@ -162,7 +164,7 @@ class TestCharacterManagement(unittest.TestCase):
             manager.bind(key, "RetiredChar")
         task = BaseGameTask(SimpleNamespace(frame=self.frame, scene=None), SimpleNamespace(tr=str))
         combat = Combat(task, META, team_manager=manager)
-        current = manager.instantiate(combat, self.frame, 3, [])[0]
+        current = manager.instantiate(combat, self.frame, 1, [])[0]
         self.assertIs(type(current), BaseChar)
         self.assertEqual((current.char_name, current.confidence), ("BaseChar", 0))
 
@@ -175,8 +177,8 @@ class TestCharacterManagement(unittest.TestCase):
         self.assertEqual((actor.char_name, actor.index), ("RetiredChar", 0))
         self.assertGreaterEqual(actor.confidence, manager.MATCH_THRESHOLD)
         self.assertEqual(manager.current_team[0].char_name, "BaseChar")
-        self.assertTrue(combat.load_chars())
-        self.assertIs(type(combat.chars[0]), BaseChar)
+        with self.assertRaisesRegex(CombatTeamError, "默认"):
+            combat.load_chars()
         slot = manager.observe(self.frame, capture=True)[0]
         self.assertEqual((slot.template_id, slot.char_name, slot.confidence), (key, "BaseChar", 0))
         self.assertEqual(self.store.index.read_bytes(), index)

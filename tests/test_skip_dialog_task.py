@@ -7,8 +7,11 @@ from unittest import mock
 import cv2
 import numpy as np
 from ok.feature.Box import relative_box
+from ok.feature.FeatureSet import FeatureSet
 
+from src.config import config
 from src.core.base_game_task import SKIP_STORY_BOX, SKIP_STORY_BUTTON
+from src.data.feature_list import FeatureList
 from src.image.button_detector import ButtonDetector
 from src.tasks.trigger.skip_dialog_task import SkipDialogTask
 
@@ -135,6 +138,66 @@ class TestSkipDialogTaskSkipStoryIntegration(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result.name, "skip_story")
         task.find_one.assert_not_called()
+
+
+class TestSkipConfirmation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        cls.unchecked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123546.png"))
+        cls.checked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123650.png"))
+
+    def make_task(self, *frames):
+        task = _build_skip_dialog_task(frames[0])
+        task.executor.feature_set = self.features
+        task.loop = mock.Mock(return_value=iter(frames))
+        task.click = mock.Mock()
+        task.sleep = mock.Mock()
+        task.ocr = mock.Mock(return_value=[])
+        return task
+
+    def test_checks_before_confirming_on_fresh_frame(self):
+        story = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_100552.png"))
+        task = self.make_task(story, self.unchecked, self.checked)
+        task.run()
+
+        clicks = [call.args[0] for call in task.click.call_args_list]
+        self.assertEqual([box.name for box in clicks], [
+            FeatureList.skip_dialog, FeatureList.dialog_remember_uncheck, FeatureList.confirm_button_2,
+        ])
+        x, y = clicks[1].center()
+        self.assertTrue(882 <= x <= 896 and 548 <= y <= 562)
+        task.ocr.assert_not_called()
+
+    def test_does_not_toggle_checked_box_or_reuse_previous_check(self):
+        other = self.checked.copy()
+        other[540:570, 870:905] = 255
+        task = self.make_task(self.checked, other)
+        task.handle_dialog()
+
+        task.click.assert_called_once()
+        self.assertEqual(task.click.call_args.args[0].name, FeatureList.confirm_button_2)
+
+    def test_resumes_open_story_popup_only_when_prompt_matches(self):
+        for prompt, expected in (("是否确认跳过本段剧情？", 1), ("是否确认退出游戏？", 0)):
+            with self.subTest(prompt=prompt):
+                task = self.make_task(self.unchecked)
+                task.ocr.side_effect = lambda *, match, **kw: [p for p in match if p.search(prompt)]
+                task.run()
+                self.assertEqual(task.click.call_count, expected)
+                if expected:
+                    self.assertEqual(task.click.call_args.args[0].name, FeatureList.dialog_remember_uncheck)
+
+    def test_scaled_popup_with_longer_label(self):
+        # 文案居中，较长的翻译会把复选框向左推。
+        frame = self.unchecked.copy()
+        frame[540:570, 760:805] = frame[540:570, 870:915]
+        frame[540:570, 870:915] = 255
+        task = self.make_task(cv2.resize(frame, (2560, 1440)))
+        task.handle_dialog()
+
+        task.click.assert_called_once()
+        self.assertAlmostEqual(task.click.call_args.args[0].center()[0], 779 * 4 / 3, delta=2)
 
 
 class TestSkipStoryRealScreenshots(unittest.TestCase):

@@ -267,6 +267,10 @@ msgstr "계획 폴더를 열 수 없습니다."
 msgid "加载战斗方案失败。{error}"
 msgstr "전투 계획을 불러올 수 없습니다. {error}"
 
+#: src/combat/combat.py
+msgid "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
+msgstr "팀원 3명이 모두 ‘기본’으로 설정되어 있어 작업을 중지했습니다. ‘캐릭터 관리’에서 스크린샷을 찍고 초상화에 캐릭터를 한 명 이상 연결한 뒤 다시 시도하세요."
+
 #: src/gui/combat_tab.py
 msgid "切换战斗方案失败。{error}"
 msgstr "전투 계획을 변경할 수 없습니다. {error}"
@@ -531,8 +535,44 @@ msgstr "‘{point}’ 지점 도착을 확인할 수 없습니다."
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
 msgstr "‘{point}’에 도착했습니다. 현재 지도는 {area}이며 X={x:.2f}, Z={z:.2f}, 방향은 {heading:.0f}°입니다."
 
-msgid "选择已录制的路线，按路线类型执行导航和途径点动作。"
-msgstr "기록한 경로를 선택하세요. 경로 유형에 따라 이동하고 각 경유지에서 동작을 수행합니다."
+msgid "按队列顺序运行已录制的路线，同一条路线可以多次添加。"
+msgstr "기록한 경로를 대기열 순서대로 실행합니다. 같은 경로를 여러 번 추가할 수 있습니다."
+
+msgid "路线队列"
+msgstr "경로 대기열"
+
+msgid "循环运行"
+msgstr "반복 실행"
+
+msgid "全部路线完成后，从第一条重新开始。"
+msgstr "모든 경로를 완료하면 첫 번째 경로부터 다시 시작합니다."
+
+msgid "新增"
+msgstr "추가"
+
+msgid "上移"
+msgstr "위로 이동"
+
+msgid "下移"
+msgstr "아래로 이동"
+
+msgid "移除"
+msgstr "목록에서 제거"
+
+msgid "不可用 · {route}"
+msgstr "사용할 수 없음 · {route}"
+
+msgid "轮次"
+msgstr "회차"
+
+msgid "请为队列第 {number} 项选择路线。"
+msgstr "대기열의 {number}번째 경로를 선택하세요."
+
+msgid "无法加载队列第 {number} 项「{route}」。{error}"
+msgstr "대기열의 {number}번째 경로({route})를 불러올 수 없습니다. {error}"
+
+msgid "仅运行所选路线一次。多路线和循环请在「运行路线」任务中设置。"
+msgstr "선택한 경로를 한 번 실행합니다. 여러 경로나 반복 실행은 ‘경로 실행’ 작업에서 설정하세요."
 
 msgid "选择路线"
 msgstr "경로 선택"

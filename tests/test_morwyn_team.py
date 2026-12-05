@@ -8,13 +8,12 @@ from src.char.morwyn import Morwyn
 from src.combat.combat import NotInCombatException
 from src.combat.default_scheduler import DefaultScheduler
 from src.combat.team_manager import TeamSlot
-from tests.test_combat_framework import make_combat
+from tests.test_combat_framework import make_combat, make_rotation_combat
 
 
 class TestMorwynTeam(unittest.TestCase):
     def test_morwyn_burst_rotation_uses_single_e_charges_around_r(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = Morwyn
+        combat = make_rotation_combat(Morwyn)
         self.assertTrue(combat.in_combat())
         task = combat.task
         task.click = Mock()
@@ -34,8 +33,7 @@ class TestMorwynTeam(unittest.TestCase):
             self.assertEqual(call.kwargs.get("down_time"), Morwyn.ATTACK_DOWN_TIME)
 
     def test_morwyn_sustain_rotation_spends_two_e_and_finishes_five_hit_combo(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = Morwyn
+        combat = make_rotation_combat(Morwyn)
         self.assertTrue(combat.in_combat())
         task = combat.task
         task.click = Mock()
@@ -56,8 +54,7 @@ class TestMorwynTeam(unittest.TestCase):
     def test_morwyn_stops_on_external_switch_or_combat_end(self):
         for end_battle in (False, True):
             with self.subTest(end_battle=end_battle):
-                combat = make_combat()
-                combat.team_manager.factory.default_char_cls = Morwyn
+                combat = make_rotation_combat(Morwyn)
                 self.assertTrue(combat.in_combat())
                 task = combat.task
 
@@ -106,8 +103,7 @@ class TestMorwynTeam(unittest.TestCase):
                             self.assertEqual(turns[0], opener)
 
     def test_metsa_casts_rotation_then_heavy_attack(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = Metsa
+        combat = make_rotation_combat(Metsa)
         self.assertTrue(combat.in_combat())
         task = combat.task
         events = []
@@ -134,8 +130,7 @@ class TestMorwynTeam(unittest.TestCase):
         self.assertAlmostEqual(up[1] - down[1], Metsa.HEAVY_DOWN_TIME, delta=.051)
 
     def test_mitty_casts_skills_hold_attack_then_burst(self):
-        combat = make_combat()
-        combat.team_manager.factory.default_char_cls = Mitty
+        combat = make_rotation_combat(Mitty)
         self.assertTrue(combat.in_combat())
         task = combat.task
         events = []
