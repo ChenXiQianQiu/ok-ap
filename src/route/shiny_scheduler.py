@@ -40,10 +40,7 @@ class ShinyScheduler(DefaultScheduler):
     def on_point(self, index, lap):
         return PointResult.REJOIN if self._clear_site() else PointResult.NEXT
 
-    def should_repeat(self, lap):
-        return True
-
-    def _retry_lap(self, exc, moving_segment, retried):
+    def _retry_route(self, exc, moving_segment, retried):
         if isinstance(exc, (MapLockedError, WaypointLockedError, CombatTeamError)) or not self.task._can_drive():
             return False
         self.combat.reset_combat_state("restarting shiny route")
