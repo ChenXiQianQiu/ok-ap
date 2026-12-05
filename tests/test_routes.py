@@ -49,6 +49,7 @@ from src.image.route_navigation import (
     scene_image,
 )
 from src.patches import cascade_dropdown_patch
+from src.route import store as route_storage
 from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import (
@@ -565,10 +566,11 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
             self.store.save_segment(self.route, 0, self.segment)
             self.assertEqual(choices(), {self.route.directory.name: self.route.name})
 
-    def test_queue_editor_adds_reorders_removes_refreshes_and_resets(self):
+    def queue_form(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         self.enterContext(patch.object(og, "app", SimpleNamespace(tr=str)))
         self.enterContext(patch.object(Config, "config_folder", str(self.root)))
+        self.enterContext(patch.object(route_storage, "ROUTE_PLANS_FILE", self.root / "configs" / "route_plans.json"))
         self.enterContext(patch("src.tasks.onetime.run_route_task.route_store", self.store))
         self.enterContext(patch.object(config_form, "config_editor", config_form.config_editor))
         self.enterContext(patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False))
@@ -580,6 +582,10 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         form.resize(480, 100)
         form.show()
         app.processEvents()
+        return app, task, form
+
+    def test_queue_editor_adds_reorders_removes_refreshes_and_resets(self):
+        app, task, form = self.queue_form()
         editor = form.config_widget_by_key["路线队列"]
         repeat = form.config_widget_by_key["循环运行"].switch_button
         self.assertFalse(repeat.isChecked())
@@ -645,6 +651,100 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual(task.config["路线队列"], [])
         self.assertFalse(repeat.isChecked())
         self.assertEqual(changes, [])
+
+    def test_named_plans_restore_queue_and_repeat_after_reopening_task(self):
+        self.store.save_segment(self.route, 0, self.segment)
+        other = self.store.create(self.route.name, self.area, self.waypoint, self.start, type_id="shiny")
+        self.store.save_segment(other, 0, self.segment)
+        a, b = self.route.directory.name, other.directory.name
+        app, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+
+        def choose(form, button, name):
+            def select():
+                dialog = next(d for d in form.findChildren(Dialog) if d.isVisible())
+                choice = dialog.findChild(ComboBox)
+                choice.setCurrentText(name)
+                if choice.currentText() == name and dialog.ok_button.isEnabled():
+                    dialog.ok_button.click()
+                else:
+                    dialog.reject()
+
+            QTimer.singleShot(0, select)
+            button.click()
+            app.processEvents()
+
+        task.config["路线队列"] = [a, b, a]
+        task.config["循环运行"] = True
+        form.update_config()
+        choose(form, editor.save_button, "  循环  ")
+        task.config["路线队列"] = [a]
+        task.config["循环运行"] = False
+        form.update_config()
+        choose(form, editor.save_button, "单次")
+        self.assertCountEqual(route_storage.route_plan_names(), ["循环", "单次"])
+        form.reset_clicked()
+        form.close()
+        other.directory.rename(self.root / "removed")
+
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        repeat = form.config_widget_by_key["循环运行"].switch_button
+        choose(form, editor.load_button, "循环")
+        self.assertTrue(repeat.isChecked())
+        self.assertEqual(task.config["路线队列"], [a, b, a])
+        self.assertEqual(editor.rows.count(), 3)
+        self.assertEqual(editor.rows.itemAt(1).widget().combo.currentText(), f"不可用 · {b}")
+        reopened = RunRouteTask(Mock(), og.app)
+        reopened.load_config()
+        self.assertEqual(reopened.config["路线队列"], [a, b, a])
+        self.assertTrue(reopened.config["循环运行"])
+        choose(form, editor.load_button, "单次")
+        self.assertFalse(repeat.isChecked())
+        self.assertEqual(task.config["路线队列"], [a])
+        self.assertEqual(editor.rows.count(), 1)
+
+    def test_plan_overwrite_requires_confirmation_and_failed_write_preserves_plans(self):
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        editor.load_button.click()
+        self.assertEqual(editor.message.text(), "尚未保存路线方案。")
+        editor.save_button.click()
+        self.assertIn("第 1 项", editor.message.text())
+        self.assertFalse(route_storage.ROUTE_PLANS_FILE.exists())
+        route_storage.save_route_plan("常用", ["old"], True)
+        task.config["路线队列"] = [self.route.directory.name]
+        with patch.object(editor, "_plan_name", return_value="常用"), patch.object(Dialog, "exec", return_value=False):
+            editor.save_button.click()
+        self.assertEqual(route_storage.load_route_plan("常用"), (["old"], True))
+        with patch.object(editor, "_plan_name", return_value="常用"), patch.object(Dialog, "exec", return_value=True):
+            editor.save_button.click()
+        self.assertEqual(route_storage.load_route_plan("常用"), ([self.route.directory.name], False))
+        path = route_storage.ROUTE_PLANS_FILE
+        original = path.read_bytes()
+        with patch("src.route.store.os.replace", side_effect=OSError), self.assertRaises(OSError):
+            route_storage.save_route_plan("其他", ["other"], False)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_invalid_plan_leaves_current_settings_and_file_intact(self):
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        task.config["路线队列"] = [self.route.directory.name]
+        task.config["循环运行"] = True
+        form.update_config()
+        before = dict(task.config)
+        path = route_storage.ROUTE_PLANS_FILE
+        path.parent.mkdir()
+        with patch.object(editor, "_plan_name", return_value="bad"):
+            for data in ('{"bad":{"queue":["../outside"],"repeat":false}}',
+                         '{"bad":{"queue":["valid"],"repeat":"false"}}', '{'):
+                path.write_text(data, encoding="utf-8")
+                editor.load_button.click()
+                self.assertIn("格式有误", editor.message.text())
+                self.assertEqual(task.config, before)
+            editor.save_button.click()
+            self.assertEqual(path.read_text(encoding="utf-8"), "{")
 
     def test_failed_rerecord_keeps_previous_and_following_segments(self):
         route = self.store.save_segment(self.route, 0, self.segment)

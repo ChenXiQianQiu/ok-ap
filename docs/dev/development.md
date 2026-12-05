@@ -21,7 +21,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
-| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、账号覆盖和日常汇总的持久化路径 |
+| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号覆盖和日常汇总的持久化路径 |
 | `src/core/local_meta.py` | 路线与战斗方案共用的静态名称读取、临时 Python 包加载和清理 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
@@ -34,7 +34,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
 | `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
-| `src/route/` | 路线存储、分段录制、导航回放、每条路线的配置加载与调度器（含刷闪） |
+| `src/route/` | 路线与运行方案存储、分段录制、导航回放、每条路线的配置加载与调度器（含刷闪） |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
@@ -110,6 +110,8 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 任务启动时固定「路线队列」和「循环运行」设置。队列按目录名保存顺序，允许重复。每项开始时重新加载路线，创建独立调度器，执行一次。默认在队尾结束，开启循环后才回到第一项。停止、发现闪光或无法恢复的异常会中止整个队列。从路线管理启动时只运行当前选择一次，保留已保存的任务配置。
 
 `RunRouteTask.json` 中原有的「路线」字符串在加载前转换为「路线队列」列表，空选择转换为空列表。循环默认关闭。队列属于本机任务配置，分享路线时无需修改 V3 文件。
+
+「保存方案」将当前设置写入 `user_data/configs/route_plans.json`。每个方案名对应一个对象，`queue` 按顺序保存路线目录名，`repeat` 保存循环开关。「读取方案」将两项写回任务配置并刷新界面。重置任务或删除路线后，已保存的方案仍可读取，缺失的目录在原位置显示为「不可用」。
 
 新建时从内置模板选择类型，目前只有「刷闪」。`RouteStore` 在新建或 V3 路线缺少 `meta.py` 时复制 `src/route/default_meta.py`，保留已有文件。要恢复默认配置，可先将本路线的文件改名备份，再重新打开路线管理。若使用额外的包或资源，请把依赖一起放入路线目录。
 
@@ -217,7 +219,7 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 
 ### 角色模板与账号数据
 
-只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。角色头像和绑定在 `char/`，账号覆盖在
+只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。角色头像和绑定在 `char/`，路线方案在 `configs/route_plans.json`，账号覆盖在
 `configs/account_scoped_overrides.json`，日常任务生成的汇总在 `reports/`。首次访问账号覆盖时，如果新文件尚未建立，
 存储层会迁入原先的 `./configs/account_scoped_overrides.json`。两个文件都存在时优先使用新文件，旧文件保留在原位。
 

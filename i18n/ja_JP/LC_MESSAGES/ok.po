@@ -646,6 +646,42 @@ msgstr "すべてのルートが完了したら、最初のルートから再開
 msgid "新增"
 msgstr "追加"
 
+msgid "保存方案"
+msgstr "プランを保存"
+
+msgid "读取方案"
+msgstr "プランを読み込む"
+
+msgid "方案名称"
+msgstr "プラン名"
+
+msgid "输入新方案名称，或选择要覆盖的方案。"
+msgstr "新しいプラン名を入力するか、上書きするプランを選択してください。"
+
+msgid "读取后将替换当前路线队列和循环设置。"
+msgstr "読み込むと、現在のルートの実行順と繰り返し設定が置き換わります。"
+
+msgid "尚未保存路线方案。"
+msgstr "保存済みのルートプランはありません。"
+
+msgid "覆盖已有方案「{name}」？"
+msgstr "保存済みのプラン「{name}」を上書きしますか？"
+
+msgid "覆盖"
+msgstr "上書き"
+
+msgid "已保存方案「{name}」。"
+msgstr "プラン「{name}」を保存しました。"
+
+msgid "已读取方案「{name}」。"
+msgstr "プラン「{name}」を読み込みました。"
+
+msgid "路线方案格式有误，请检查 {path}。"
+msgstr "ルートプランの形式が正しくありません。{path} を確認してください。"
+
+msgid "无法访问路线方案。{error}"
+msgstr "ルートプランにアクセスできません。{error}"
+
 msgid "上移"
 msgstr "上へ移動"
 

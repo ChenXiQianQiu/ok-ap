@@ -549,6 +549,42 @@ msgstr "所有路線完成後，從第一條重新開始。"
 msgid "新增"
 msgstr "新增"
 
+msgid "保存方案"
+msgstr "儲存方案"
+
+msgid "读取方案"
+msgstr "讀取方案"
+
+msgid "方案名称"
+msgstr "方案名稱"
+
+msgid "输入新方案名称，或选择要覆盖的方案。"
+msgstr "輸入新方案名稱，或選擇要覆寫的方案。"
+
+msgid "读取后将替换当前路线队列和循环设置。"
+msgstr "讀取後將取代目前的路線佇列和循環設定。"
+
+msgid "尚未保存路线方案。"
+msgstr "尚未儲存路線方案。"
+
+msgid "覆盖已有方案「{name}」？"
+msgstr "要覆寫已有的方案「{name}」嗎？"
+
+msgid "覆盖"
+msgstr "覆寫"
+
+msgid "已保存方案「{name}」。"
+msgstr "已儲存方案「{name}」。"
+
+msgid "已读取方案「{name}」。"
+msgstr "已讀取方案「{name}」。"
+
+msgid "路线方案格式有误，请检查 {path}。"
+msgstr "路線方案格式有誤，請檢查 {path}。"
+
+msgid "无法访问路线方案。{error}"
+msgstr "無法存取路線方案。{error}"
+
 msgid "上移"
 msgstr "上移"
 
