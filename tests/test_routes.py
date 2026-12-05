@@ -30,6 +30,7 @@ from src.combat import META as COMBAT_META
 from src.core.base_mixin.map_mixin import MapLocalizationError, MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.config_migration import migrate_config_file_keys
 from src.core.game_window import ManualCaptureError
+from src.data.feature_list import FeatureList
 from src.data.game_map import map_catalog
 from src.data.lang import LangAccessor
 from src.gui.route_tab import RouteTab, _NewRouteDialog
@@ -48,6 +49,7 @@ from src.image.route_navigation import (
     scene_image,
 )
 from src.patches import cascade_dropdown_patch
+from src.route import store as route_storage
 from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import (
@@ -564,10 +566,11 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
             self.store.save_segment(self.route, 0, self.segment)
             self.assertEqual(choices(), {self.route.directory.name: self.route.name})
 
-    def test_queue_editor_adds_reorders_removes_refreshes_and_resets(self):
+    def queue_form(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         self.enterContext(patch.object(og, "app", SimpleNamespace(tr=str)))
         self.enterContext(patch.object(Config, "config_folder", str(self.root)))
+        self.enterContext(patch.object(route_storage, "ROUTE_PLANS_FILE", self.root / "configs" / "route_plans.json"))
         self.enterContext(patch("src.tasks.onetime.run_route_task.route_store", self.store))
         self.enterContext(patch.object(config_form, "config_editor", config_form.config_editor))
         self.enterContext(patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False))
@@ -579,6 +582,10 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         form.resize(480, 100)
         form.show()
         app.processEvents()
+        return app, task, form
+
+    def test_queue_editor_adds_reorders_removes_refreshes_and_resets(self):
+        app, task, form = self.queue_form()
         editor = form.config_widget_by_key["路线队列"]
         repeat = form.config_widget_by_key["循环运行"].switch_button
         self.assertFalse(repeat.isChecked())
@@ -644,6 +651,100 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual(task.config["路线队列"], [])
         self.assertFalse(repeat.isChecked())
         self.assertEqual(changes, [])
+
+    def test_named_plans_restore_queue_and_repeat_after_reopening_task(self):
+        self.store.save_segment(self.route, 0, self.segment)
+        other = self.store.create(self.route.name, self.area, self.waypoint, self.start, type_id="shiny")
+        self.store.save_segment(other, 0, self.segment)
+        a, b = self.route.directory.name, other.directory.name
+        app, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+
+        def choose(form, button, name):
+            def select():
+                dialog = next(d for d in form.findChildren(Dialog) if d.isVisible())
+                choice = dialog.findChild(ComboBox)
+                choice.setCurrentText(name)
+                if choice.currentText() == name and dialog.ok_button.isEnabled():
+                    dialog.ok_button.click()
+                else:
+                    dialog.reject()
+
+            QTimer.singleShot(0, select)
+            button.click()
+            app.processEvents()
+
+        task.config["路线队列"] = [a, b, a]
+        task.config["循环运行"] = True
+        form.update_config()
+        choose(form, editor.save_button, "  循环  ")
+        task.config["路线队列"] = [a]
+        task.config["循环运行"] = False
+        form.update_config()
+        choose(form, editor.save_button, "单次")
+        self.assertCountEqual(route_storage.route_plan_names(), ["循环", "单次"])
+        form.reset_clicked()
+        form.close()
+        other.directory.rename(self.root / "removed")
+
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        repeat = form.config_widget_by_key["循环运行"].switch_button
+        choose(form, editor.load_button, "循环")
+        self.assertTrue(repeat.isChecked())
+        self.assertEqual(task.config["路线队列"], [a, b, a])
+        self.assertEqual(editor.rows.count(), 3)
+        self.assertEqual(editor.rows.itemAt(1).widget().combo.currentText(), f"不可用 · {b}")
+        reopened = RunRouteTask(Mock(), og.app)
+        reopened.load_config()
+        self.assertEqual(reopened.config["路线队列"], [a, b, a])
+        self.assertTrue(reopened.config["循环运行"])
+        choose(form, editor.load_button, "单次")
+        self.assertFalse(repeat.isChecked())
+        self.assertEqual(task.config["路线队列"], [a])
+        self.assertEqual(editor.rows.count(), 1)
+
+    def test_plan_overwrite_requires_confirmation_and_failed_write_preserves_plans(self):
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        editor.load_button.click()
+        self.assertEqual(editor.message.text(), "尚未保存路线方案。")
+        editor.save_button.click()
+        self.assertIn("第 1 项", editor.message.text())
+        self.assertFalse(route_storage.ROUTE_PLANS_FILE.exists())
+        route_storage.save_route_plan("常用", ["old"], True)
+        task.config["路线队列"] = [self.route.directory.name]
+        with patch.object(editor, "_plan_name", return_value="常用"), patch.object(Dialog, "exec", return_value=False):
+            editor.save_button.click()
+        self.assertEqual(route_storage.load_route_plan("常用"), (["old"], True))
+        with patch.object(editor, "_plan_name", return_value="常用"), patch.object(Dialog, "exec", return_value=True):
+            editor.save_button.click()
+        self.assertEqual(route_storage.load_route_plan("常用"), ([self.route.directory.name], False))
+        path = route_storage.ROUTE_PLANS_FILE
+        original = path.read_bytes()
+        with patch("src.route.store.os.replace", side_effect=OSError), self.assertRaises(OSError):
+            route_storage.save_route_plan("其他", ["other"], False)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_invalid_plan_leaves_current_settings_and_file_intact(self):
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        task.config["路线队列"] = [self.route.directory.name]
+        task.config["循环运行"] = True
+        form.update_config()
+        before = dict(task.config)
+        path = route_storage.ROUTE_PLANS_FILE
+        path.parent.mkdir()
+        with patch.object(editor, "_plan_name", return_value="bad"):
+            for data in ('{"bad":{"queue":["../outside"],"repeat":false}}',
+                         '{"bad":{"queue":["valid"],"repeat":"false"}}', '{'):
+                path.write_text(data, encoding="utf-8")
+                editor.load_button.click()
+                self.assertIn("格式有误", editor.message.text())
+                self.assertEqual(task.config, before)
+            editor.save_button.click()
+            self.assertEqual(path.read_text(encoding="utf-8"), "{")
 
     def test_failed_rerecord_keeps_previous_and_following_segments(self):
         route = self.store.save_segment(self.route, 0, self.segment)
@@ -1317,6 +1418,7 @@ class TestMovementObservations(unittest.TestCase):
                 task.loop.return_value = range(10)
                 task.active_time.side_effect = iter(range(20))
                 locator.locate.return_value = fix
+                task.find_one.return_value = None
                 locator.area.projection.rotation_deg = 0
                 with self.assertRaisesRegex(RouteNavigationError, reason) as stopped:
                     BaseRouteTask._follow_line(task, locator, poses, keys)
@@ -1326,6 +1428,54 @@ class TestMovementObservations(unittest.TestCase):
                     self.assertIn("0.0, 12.0", str(stopped.exception))
                 else:
                     self.assertNotIsInstance(stopped.exception, RoutePathBlocked)
+
+    def test_boss_intro_releases_movement_and_resumes_from_a_fresh_fix(self):
+        task, keys, locator = Mock(tr=str), Mock(), Mock(position=(0, 0))
+        locator.area.projection.rotation_deg = 0
+        poses = [RoutePose((0, z), False) for z in (0, 20)]
+        clock = 0.
+        frames = iter([(0.1, (0, 0)), (0.4, None), (3.2, None), (15., None),
+                       (36., (0, 0)), (37., (0, 10)), (38., (0, 20))])
+
+        def next_frame():
+            nonlocal clock
+            clock, position = next(frames)
+            if clock in (15., 36.):
+                self.assertEqual(keys.set.call_args, call())
+            return clock, position
+
+        task.active_time.side_effect = lambda: clock
+        task.next_frame.side_effect = next_frame
+        task.loop = BaseRouteTask.loop.__get__(task)
+        locator.locate.side_effect = lambda frame, **_: frame[1]
+        with patch("src.route.navigation.minimap_heading", return_value=0):
+            BaseRouteTask._follow_line(task, locator, poses, keys)
+        task.find_one.assert_called_once_with(FeatureList.skip_dialog, frame=(3.2, None))
+        task.click.assert_not_called()
+        self.assertEqual(keys.set.call_args, call("w"))
+
+    def test_boss_intro_wait_is_bounded_and_propagates_a_shiny_pause(self):
+        for pause in (False, True):
+            with self.subTest(pause=pause):
+                task, keys, locator = Mock(tr=str), Mock(), Mock(position=(0, 0))
+                task.loop = BaseRouteTask.loop.__get__(task)
+                times = iter((0., 3.1, 65.))
+                task.now = next(times)
+                task.active_time.side_effect = lambda: task.now
+
+                def next_frame():
+                    task.now = next(times)
+                    if pause and task.now > 60:
+                        raise RoutePause("found", None)
+                    return object()
+
+                task.next_frame.side_effect = next_frame
+                locator.locate.return_value = None
+                poses = [RoutePose((0, z), False) for z in (0, 20)]
+                with self.assertRaises(RoutePause if pause else RouteNavigationError):
+                    BaseRouteTask._follow_line(task, locator, poses, keys)
+                keys.set.assert_called_once_with()
+                task.click.assert_not_called()
 
     def test_ground_steering_releases_a_persistent_target_lock_before_rejoining(self):
         poses = [RoutePose((0., z), False) for z in (0., 20.)]
@@ -1463,6 +1613,49 @@ class TestMovementObservations(unittest.TestCase):
             self.assertAlmostEqual(steps, (3-speed)/speed, delta=0.35)
 
 class TestHuntSequence(unittest.TestCase):
+    @staticmethod
+    def boss_on_foot_frame():
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        bar = cv2.imread(str(FIXTURES / "combat/boss_bar.png"))
+        frame[82:82 + bar.shape[0], 643:643 + bar.shape[1]] = bar
+        attack = cv2.imread(str(FIXTURES / "combat/attack_mouse.png"))
+        frame[1028:1057, 1437:1466] = attack
+        return frame
+
+    def test_boss_can_hide_mount_prompt_before_landing_or_site_search(self):
+        frame = self.boss_on_foot_frame()
+        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+            with self.subTest(size=size):
+                task = Mock()
+                task._riding.return_value = None
+                task.loop.return_value = [cv2.resize(frame, size)]
+                self.assertTrue(BaseRouteTask._set_mounted(task, False))
+                task.send_key.assert_not_called()
+                task.sleep.assert_not_called()
+
+    def test_boss_dismount_requires_both_signals_on_one_frame_and_cannot_confirm_takeoff(self):
+        frame = self.boss_on_foot_frame()
+        task = Mock()
+        task._riding.return_value = None
+        task.loop.return_value = [frame]
+        self.assertFalse(BaseRouteTask._set_mounted(task, True))
+        no_bar = frame.copy()
+        no_bar[:900] = 0
+        no_attack = frame.copy()
+        no_attack[900:] = 0
+        task.loop.return_value = [no_bar, no_attack]
+        self.assertFalse(BaseRouteTask._set_mounted(task, False))
+        task.send_key.assert_not_called()
+
+    def test_flight_prompt_takes_precedence_until_boss_hides_mount_controls(self):
+        frame = self.boss_on_foot_frame()
+        task = Mock()
+        task.loop.return_value = [frame, frame]
+        task._riding.side_effect = [True, None]
+        task.active_time.return_value = 10
+        self.assertTrue(BaseRouteTask._set_mounted(task, False))
+        task.send_key.assert_called_once_with("t", down_time=0.09, after_sleep=0.55)
+
     def test_dismount_does_not_remount_when_altitude_hints_linger(self):
         task = Mock(lang=LangAccessor())
         task.loop.return_value = [object(), object()]
@@ -1793,6 +1986,36 @@ class TestHuntSequence(unittest.TestCase):
                 combat.on_combat_check()
         combat.raise_not_in_combat.assert_called_once_with(ShinyRouteCombat.REPOSITION_REASON)
 
+    def test_locked_boss_can_keep_losing_health_beyond_the_reposition_timeout(self):
+        task = Mock()
+        combat = ShinyRouteCombat(task)
+        combat.state.started_at = 10.
+        combat.raise_not_in_combat = Mock(side_effect=RuntimeError("reposition"))
+        bar = self.boss_on_foot_frame()
+
+        def check(now, end):
+            task.active_time.return_value = now
+            task.frame = bar.copy()
+            task.frame[94:103, end:1265] = 0
+            return combat.on_combat_check()
+
+        with patch("src.route.shiny_scheduler.has_kibo_target_lock", return_value=True):
+            self.assertTrue(check(11, 1265))
+            self.assertTrue(check(20, 780))  # One frame obscured by a skill.
+            self.assertTrue(check(21, 1265))
+            self.assertTrue(check(39, 1020))
+            self.assertTrue(check(40, 1020))
+            self.assertTrue(check(56, 1020))
+            self.assertTrue(check(76, 910))
+            self.assertTrue(check(77, 910))
+            self.assertTrue(check(121, 910))
+            with self.assertRaisesRegex(RuntimeError, "reposition"):
+                check(122, 910)
+            combat.state.started_at = 123.
+            self.assertTrue(check(124, 1265))
+            with self.assertRaisesRegex(RuntimeError, "reposition"):
+                check(168, 1265)
+
     def test_obstructed_target_moves_before_retry_and_stops_after_both_flanks(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
@@ -1978,6 +2201,26 @@ class TestHuntSequence(unittest.TestCase):
         task = Mock(tr=str)
         task._map_text.return_value = [object()]
         ShinyScheduler(task, None).on_frame(view)
+
+    def test_quest_distance_over_xiaoyu_during_boss_fight_is_not_a_shiny(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        frame[780:920, 850:1010] = cv2.imread(str(FIXTURES / "kibo/quest_marker.png"))
+        task = Mock(tr=str)
+        task._map_text.return_value = [object()]  # The quest really does say 384 m.
+        scheduler = ShinyScheduler(task, None)
+        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+            with self.subTest(size=size):
+                scheduler.on_frame(cv2.resize(frame, size))
+        task._map_text.assert_not_called()
+
+    def test_companion_wing_against_grass_does_not_trigger_a_shiny_pause(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        frame[444:580, 438:598] = cv2.imread(str(FIXTURES / "kibo/companion_wing.png"))
+        scheduler = ShinyScheduler(Mock(tr=str), None)
+        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+            with self.subTest(size=size):
+                scheduler.on_frame(cv2.resize(frame, size))
+        scheduler.task._map_text.assert_not_called()
 
     def test_cancelled_rerecord_never_replaces_a_saved_segment(self):
         route = SimpleNamespace(type_id="shiny", points=((5, 3),), start=lambda _: (0, 0))

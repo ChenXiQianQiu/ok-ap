@@ -76,6 +76,17 @@ def battle_visible(frame):
     return valid_frame(frame) and (_has_challenge_timer(frame) or _has_enemy_bar(frame))
 
 
+def on_foot_attack_visible(frame):
+    """步行普攻下方的鼠标图标。左键和底部为白色，右键为蓝色。"""
+    if not valid_frame(frame):
+        return False
+    icon = hud_crop(frame, 1444, 1035, 1458, 1050)
+    white = icon.min(axis=2)
+    blue, green, red = icon[2:7, 8:12].mean(axis=(0, 1))
+    return bool(white[3:10, 2:5].mean() > 185 and white[10:13, 3:11].mean() > 185
+                and blue > 175 and blue - red > 45 and green > red + 20)
+
+
 @dataclass(frozen=True)
 class BossState:
     fury: bool = False
@@ -96,9 +107,9 @@ def _shield_prompt(frame):
     return bool(strokes > 177 and strokes - backdrop > 14)
 
 
-def read_boss_state(frame) -> BossState:
+def _boss_bar(frame):
     if not valid_frame(frame):
-        return BossState()
+        return None
     bar = hud_crop(frame, 655, 75, 1265, 150)
     # 血条外框的上下亮线横贯画面，残血、扣血白条和背后的火焰都不改变它们的位置。
     gray = cv2.cvtColor(bar, cv2.COLOR_BGR2GRAY).astype(np.int16)
@@ -107,6 +118,23 @@ def read_boss_state(frame) -> BossState:
     b, g, r = bar[22, :60].astype(np.int16).T
     red_fill = np.mean((r > 180) & (r - g > 80) & (r - b > 90)) > .70
     if np.mean(top > 10) < .42 or (np.mean(bottom > 12) < .64 and not red_fill):
+        return None
+    return bar
+
+
+def boss_health_width(frame):
+    """首领血条中仍为红色的宽度（逻辑像素），遮挡或无法辨认时返回 None。"""
+    bar = _boss_bar(frame)
+    if bar is None:
+        return None
+    b, g, r = cv2.split(bar[20:26].astype(np.int16))
+    filled = (r > 180) & (r - g > 80) & (r - b > 90)
+    return int(np.count_nonzero(filled.mean(axis=0) > .5)) or None
+
+
+def read_boss_state(frame) -> BossState:
+    bar = _boss_bar(frame)
+    if bar is None:
         return BossState()
 
     hue = cv2.cvtColor(bar, cv2.COLOR_BGR2HSV)

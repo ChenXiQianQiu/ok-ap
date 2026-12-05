@@ -30,7 +30,7 @@ class RunRouteTask(BaseRouteTask):
         self.default_config = {self.route_config_key: [], self.repeat_config_key: False}
         self.config_description = {self.repeat_config_key: "全部路线完成后，从第一条重新开始。"}
         self.config_type = {self.route_config_key: {
-            "type": "route_queue", "options_provider": self.route_choices,
+            "type": "route_queue", "options_provider": self.route_choices, "repeat_key": self.repeat_config_key,
         }}
         self.single_route_key = None
 

@@ -562,6 +562,42 @@ msgstr "Al terminar la última ruta, vuelve a empezar por la primera."
 msgid "新增"
 msgstr "Añadir"
 
+msgid "保存方案"
+msgstr "Guardar plan"
+
+msgid "读取方案"
+msgstr "Cargar plan"
+
+msgid "方案名称"
+msgstr "Nombre del plan"
+
+msgid "输入新方案名称，或选择要覆盖的方案。"
+msgstr "Escribe un nombre nuevo o selecciona el plan que quieres sobrescribir."
+
+msgid "读取后将替换当前路线队列和循环设置。"
+msgstr "Al cargar un plan, se sustituirán la cola de rutas y el ajuste de repetición actuales."
+
+msgid "尚未保存路线方案。"
+msgstr "Todavía no hay planes de rutas guardados."
+
+msgid "覆盖已有方案「{name}」？"
+msgstr "¿Sobrescribir el plan guardado «{name}»?"
+
+msgid "覆盖"
+msgstr "Sobrescribir"
+
+msgid "已保存方案「{name}」。"
+msgstr "Se ha guardado el plan «{name}»."
+
+msgid "已读取方案「{name}」。"
+msgstr "Se ha cargado el plan «{name}»."
+
+msgid "路线方案格式有误，请检查 {path}。"
+msgstr "El formato del plan de rutas no es válido. Revisa {path}."
+
+msgid "无法访问路线方案。{error}"
+msgstr "No se pudo acceder a los planes de rutas. {error}"
+
 msgid "上移"
 msgstr "Subir"
 
