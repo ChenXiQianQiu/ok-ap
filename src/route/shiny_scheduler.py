@@ -2,7 +2,7 @@
 
 from src.combat import Combat, CombatTeamError
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
-from src.image.combat_hud import battle_visible
+from src.image.combat_hud import battle_visible, boss_health_width
 from src.image.kibo_hunt import has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
 from src.image.route_navigation import minimap_heading
 from src.image.team_portraits import read_team_hud
@@ -12,7 +12,8 @@ from src.route.navigation import RouteNavigationError, party_and_minimap_visible
 
 
 class ShinyRouteCombat(Combat):
-    REPOSITION_REASON = "route target remained locked for 45 seconds"
+    REPOSITION_REASON = "route target still locked after 45 seconds without boss damage"
+    _tracked_fight = None
 
     def detect_in_combat(self):
         # A neutral Kibo's lock star is visible before any attack reveals its HP.
@@ -22,7 +23,26 @@ class ShinyRouteCombat(Combat):
         return super().detect_in_combat()
 
     def on_combat_check(self):
-        if self.task.active_time() - self.state.started_at >= 45 and has_kibo_target_lock(self.task.frame):
+        now = self.task.active_time()
+        if self._tracked_fight != self.state.started_at:
+            self._tracked_fight = self._last_progress = self.state.started_at
+            self._next_bar_check = now
+            self._lowest_health = self._previous_health = None
+        # Long boss fights also show the lock star. Only renew the timeout
+        # for a measurable drop, ignoring HUD fades, jitter and healing.
+        if now >= self._next_bar_check:
+            self._next_bar_check = now + 1
+            width = boss_health_width(self.task.frame)
+            if width is not None:
+                # A single bright attack can obscure half the bar.
+                confirmed = max(width, self._previous_health or width)
+                self._previous_health = width
+                if self._lowest_health is None:
+                    self._lowest_health = confirmed
+                elif confirmed <= self._lowest_health - 3:
+                    self._lowest_health = confirmed
+                    self._last_progress = now
+        if now - self._last_progress >= 45 and has_kibo_target_lock(self.task.frame):
             self.raise_not_in_combat(self.REPOSITION_REASON)
         return super().on_combat_check()
 
