@@ -1,5 +1,50 @@
 import importlib
+import json
 import unittest
+
+from src.core.base_game_task import BaseGameTask
+
+
+class TestTaskConfig(unittest.TestCase):
+    def setUp(self):
+        self.task = object.__new__(BaseGameTask)
+        self.task.config = {}
+
+    def test_boolean_tokens_and_unknown_values(self):
+        for value in (True, 1, " On ", "YES", "是", "开启"):
+            self.task.config["flag"] = value
+            self.assertIs(self.task.get_config_bool("flag", False), True)
+        for value in (False, 0, " FALSE ", "0", "no", "关闭"):
+            self.task.config["flag"] = value
+            self.assertIs(self.task.get_config_bool("flag", True), False)
+        self.task.config["flag"] = "unknown"
+        self.assertIs(self.task.get_config_bool("flag"), False)
+        self.assertIs(self.task.get_config_bool("flag", True), True)
+
+    def test_numeric_conversions_use_defaults_for_invalid_values(self):
+        for value in ("", "oops", "NaN", "-inf", "1e999", float("inf"), float("nan"), True, None):
+            with self.subTest(value=value):
+                self.task.config["value"] = value
+                self.assertEqual(self.task.get_config_int("value", 7), 7)
+                self.assertEqual(self.task.get_config_float("value", 2.5), 2.5)
+        self.task.config.update({"count": " 12 ", "ratio": "0.25", "whole": 4.0, "fraction": 2.8, "huge": 10**400})
+        self.assertEqual(self.task.get_config_int("count"), 12)
+        self.assertEqual(self.task.get_config_float("ratio"), 0.25)
+        self.assertEqual(self.task.get_config_int("whole"), 4)
+        self.assertEqual(self.task.get_config_int("fraction", 5), 5)
+        self.assertEqual(self.task.get_config_float("huge", 1.5), 1.5)
+
+    def test_string_lists_reject_mixed_items_and_return_independent_copies(self):
+        defaults = ["fallback"]
+        self.task.config.update({"items": ["a", "a"], "pair": ("a", "b"), "empty": []})
+        self.task.config.update(json.loads('{"mixed": ["a", null]}'))
+        self.assertEqual(self.task.get_config_list("pair"), ["a", "b"])
+        self.assertEqual(self.task.get_config_list("empty", defaults), [])
+        self.assertEqual(self.task.get_config_list("mixed", defaults), defaults)
+        self.task.get_config_list("missing", defaults).clear()
+        self.task.get_config_list("items").clear()
+        self.assertEqual(defaults, ["fallback"])
+        self.assertEqual(self.task.config["items"], ["a", "a"])
 
 
 class TestConfig(unittest.TestCase):

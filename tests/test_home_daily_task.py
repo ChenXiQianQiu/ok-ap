@@ -1,15 +1,13 @@
 import unittest
 from pathlib import Path
-from typing import Any, cast
 from unittest.mock import Mock
 
 import cv2
 import numpy as np
-from ok.feature.FeatureSet import FeatureSet
 
-from src.config import config
 from src.data.feature_list import FeatureList
 from src.tasks.onetime.home_daily_task import HomeDailyTask
+from tests.helpers import load_split_features
 
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
 MEDAL = np.s_[160:281, 900:1021]
@@ -24,7 +22,7 @@ def _imread(path: Path) -> np.ndarray:
 class TestHomeHarvest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.templates = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        cls.templates = load_split_features()
         cls.popup = _imread(SCREENSHOTS / "screenshot_20261127_225433.png")
         cls.harvest = _imread(SCREENSHOTS / "screenshot_20260920_180007.png")
         cls.home = _imread(SCREENSHOTS / "screenshot_20261127_220754.png")

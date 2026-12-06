@@ -9,11 +9,11 @@
 """
 
 import unittest
-from typing import Any, cast
+from unittest.mock import patch
 
-from ok import Box
+import numpy as np
+from ok import BaseTask, Box
 
-from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
 from src.core.base_mixin.runtime_mixin import RuntimeMixin
 from src.core.detector import (
@@ -54,15 +54,6 @@ class FakeTask(RuntimeMixin):
         self.find_button_result = None
 
     # ── 框架交互 stub ──
-
-    def loop(self, time_out: float = 10.0, yield_frame: bool = True, raise_if_time_out: Any = True):
-        return BaseGameTask.loop(cast(Any, self), time_out, yield_frame, raise_if_time_out)
-
-    def detect_with_scroll(self, *args, **kwargs):
-        return BaseGameTask.detect_with_scroll(cast(Any, self), *args, **kwargs)
-
-    def _detect_with_scroll(self, *args, **kwargs):
-        return BaseGameTask._detect_with_scroll(cast(Any, self), *args, **kwargs)
 
     def scroll(self, x, y, count):
         self.calls.append(("scroll", (x, y, count)))
@@ -461,6 +452,17 @@ def _sequence(values):
     return PredicateDetector(predicate, name="sequence")
 
 
+class TestFrameStability(unittest.TestCase):
+    def test_capture_gap_resets_stability_and_accepts_fresh_baseline(self):
+        frame = np.zeros((12, 16, 3), np.uint8)
+        for method in ("pixel", "phash"):
+            with self.subTest(method=method):
+                task = FakeTask()
+                task.frames = [None, frame, frame, None, frame, frame, frame]
+                self.assertTrue(task.wait_ui_stable(method=method, box=(0, 0, 8, 8), stable_time=0.5))
+                self.assertEqual(task.frame_index, 7)
+
+
 class TestWaitExpectation(unittest.TestCase):
     def setUp(self):
         self.task = FakeTask()
@@ -486,6 +488,17 @@ class TestWaitActionResult(unittest.TestCase):
         return action
 
     # ── 阶段一：前置条件 ──
+
+    def test_missing_frame_is_skipped_before_evaluating_condition(self):
+        frame = object()
+        self.task.frames = [None, frame]
+
+        def detect(current):
+            self.assertIs(current, frame)
+            return box(4, 4)
+
+        self.task.wait_action_result(action=self._record("main"), condition=PredicateDetector(detect, name="fresh"))
+        self.assertEqual(self.actions, [("main", 4)])
 
     def test_condition_miss_returns_false_without_action(self):
         result = self.task.wait_action_result(
@@ -782,7 +795,7 @@ class TestWaitActionResult(unittest.TestCase):
     def test_zero_arg_action_raising_type_error_not_wrapped(self):
         """0 参数动作内部抛出 TypeError 时，不应被转为 'takes 0 positional arguments but 1 was given'。"""
         def bad_action():
-            return cast(Any, 1) + "a"
+            raise TypeError("unsupported operand type(s) for +: 'int' and 'str'")
 
         with self.assertRaises(TypeError) as ctx:
             self.task.wait_action_result(action=bad_action)
@@ -791,24 +804,25 @@ class TestWaitActionResult(unittest.TestCase):
 
 class TestFrameworkOverrideClick(unittest.TestCase):
     def setUp(self):
-        class MockBaseTask:
+        calls = []
+
+        def fake_click(task, x=-1, y=-1, *args, **kwargs):
+            calls.append(("click", x, y, kwargs))
+            if isinstance(x, Box):
+                return task.click_box(x, *args, **kwargs)
+            return True
+
+        def fake_click_box(task, box=None, *args, **kwargs):
+            calls.append(("click_box", box, kwargs))
+            return True
+
+        self.enterContext(patch.object(BaseTask, "click", fake_click))
+        self.enterContext(patch.object(BaseTask, "click_box", fake_click_box))
+
+        class Task(FrameworkOverrideMixin):
             def __init__(self):
-                self.calls = []
-
-            def click(self, x=-1, y=-1, *args, **kwargs):
-                self.calls.append(("click", x, y, kwargs))
-                if isinstance(x, Box):
-                    return self.click_box(x, *args, **kwargs)
-                return True
-
-            def click_box(self, box=None, *args, **kwargs):
-                self.calls.append(("click_box", box, kwargs))
-                return True
-
-        class Task(FrameworkOverrideMixin, MockBaseTask):
-            def __init__(self):
-                super().__init__()
                 self.logger = None
+                self.calls = calls
 
         self.task = Task()
 

@@ -1,7 +1,6 @@
 from collections import Counter
 from dataclasses import dataclass, field
 
-from src.core.base_game_task import BaseGameTask
 from src.icons import Icons
 from src.tasks.home_orders.interface import Card, Detail, Hop, OrderInterface, OrderReadError, QueueSlot, Route
 from src.tasks.home_orders.planner import Batch, Recipe, allocate_buildings, plan_orders
@@ -39,7 +38,7 @@ class WorkshopCatalog:
             self.locations[detail.name] = MaterialLocation(card, parent, slot, detail)
 
 
-class HomeOrderTask(OrderInterface, BaseGameTask):
+class HomeOrderTask(OrderInterface):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "一键家园订单"

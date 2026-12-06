@@ -4,9 +4,10 @@ ok-script 3.0.13 在 convert_dx_frame 后只保留像素。SystemRelativeTime �
 100ns 单位的 QPC 时间，与 time.perf_counter 使用同一时间轴。升级框架时复核。
 """
 
-from functools import wraps
+from functools import update_wrapper
 from threading import local
-from typing import Any, cast
+
+from src.patches.startup_patches import patch_attr
 
 _INSTALLED = False
 
@@ -21,7 +22,6 @@ def install_capture_timestamp_patch():
     original_get_frame = WindowsGraphicsCaptureMethod.get_frame
     original_capture = WindowsGraphicsCaptureMethod._do_get_frame
 
-    @wraps(original)
     def convert_with_timestamp(self, frame):
         timestamp = frame.SystemRelativeTime / 10_000_000 if frame is not None else None
         image = original(self, frame)
@@ -29,7 +29,6 @@ def install_capture_timestamp_patch():
             self._converted_frame_timestamp = timestamp
         return image
 
-    @wraps(original_capture)
     def capture_with_timestamp(self, frame_deadline=None):
         # Both normal captures and probes enter here with get_frame_lock held.
         image = original_capture(self, frame_deadline=frame_deadline)
@@ -39,7 +38,6 @@ def install_capture_timestamp_patch():
             self._capture_timestamps.value = self._converted_frame_timestamp
         return image
 
-    @wraps(original_get_frame)
     def get_frame_with_timestamp(self, busy_wait=0):
         timestamps = getattr(self, "_capture_timestamps", None)
         if timestamps is not None:
@@ -52,9 +50,12 @@ def install_capture_timestamp_patch():
     def frame_timestamp(self):
         return getattr(getattr(self, "_capture_timestamps", None), "value", None)
 
-    target = cast(Any, WindowsGraphicsCaptureMethod)
-    target.convert_dx_frame = convert_with_timestamp
-    target._do_get_frame = capture_with_timestamp
-    target.get_frame = get_frame_with_timestamp
-    target.frame_timestamp = property(frame_timestamp)
+    update_wrapper(convert_with_timestamp, original)
+    update_wrapper(capture_with_timestamp, original_capture)
+    update_wrapper(get_frame_with_timestamp, original_get_frame)
+
+    WindowsGraphicsCaptureMethod.convert_dx_frame = convert_with_timestamp
+    WindowsGraphicsCaptureMethod._do_get_frame = capture_with_timestamp
+    WindowsGraphicsCaptureMethod.get_frame = get_frame_with_timestamp
+    patch_attr(WindowsGraphicsCaptureMethod, "frame_timestamp", property(frame_timestamp))
     _INSTALLED = True

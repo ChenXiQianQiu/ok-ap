@@ -1,17 +1,15 @@
 from __future__ import annotations
 
-from typing import Any
-
 from ok import Logger, WaitFailedException
 
-from src.core.base_mixin._typing import TaskMixinBase
-from src.data.page import Page, PageNotFoundError
+from src.core.base_mixin.runtime_mixin import RuntimeMixin
+from src.data.page import Page, PageAction, PageCheckKwargs, PageNotFoundError
 from src.image.loading_screen import loading_screen_visible
 
 logger = Logger.get_logger(__name__)
 
 
-class UIMixin(TaskMixinBase):
+class UIMixin(RuntimeMixin):
     """UI 路由导航 Mixin，提供基于 Page 拓扑的状态检测与跳转能力。"""
 
     once_sleep_time = 1.5
@@ -26,7 +24,7 @@ class UIMixin(TaskMixinBase):
         features = target_page.check_feature
         if features is None:
             return False
-        check_kwargs = dict(target_page.check_kwargs)
+        check_kwargs: PageCheckKwargs = {**target_page.check_kwargs}
         if target_page.relative_box is not None:
             # find_one 的 box 使用像素坐标，需按当前画面尺寸转换。
             check_kwargs["box"] = self.box_of_screen(*target_page.relative_box)
@@ -123,7 +121,7 @@ class UIMixin(TaskMixinBase):
         finally:
             Page.clear_connection()
 
-    def _ui_execute_action(self, button: Any) -> None:
+    def _ui_execute_action(self, button: PageAction | None) -> None:
         """执行页面切换动作（以 task 为参数的回调或点击目标）。"""
         if callable(button):
             button(self)

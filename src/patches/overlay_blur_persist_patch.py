@@ -1,7 +1,6 @@
 """Persist UID patches on the consumer only; keep ok's foreground visibility gate."""
 
-from functools import wraps
-from typing import Any, cast
+from functools import update_wrapper
 
 import numpy as np
 from ok import og
@@ -25,8 +24,7 @@ def install_overlay_blur_persist_patch():
     clear = cls.clear_blur_patches
     poll = cls._poll_input
 
-    @wraps(update)
-    def update_overlay(self, visible, x, y, window_width, window_height, width, height, scaling):
+    def update_overlay(self, visible, x, y, _window_width, _window_height, width, height, _scaling):
         with self._lock:
             saved = getattr(self, "_ap_uid_cache", None)
             proc = _processor()
@@ -42,9 +40,8 @@ def install_overlay_blur_persist_patch():
                     self._ap_uid_cache = ((width, height), patches)
                 self.blur_images = patches
             # Upstream hides the window and clears active drawing, not our cache.
-            return update(self, visible, x, y, window_width, window_height, width, height, scaling)
+            return update(self, visible, x, y, _window_width, _window_height, width, height, _scaling)
 
-    @wraps(receive)
     def update_blur_patches(self, patches):
         with self._lock:
             proc = _processor()
@@ -60,7 +57,6 @@ def install_overlay_blur_persist_patch():
             self._ap_uid_cache = ((width, height), list(patches))
             return receive(self, patches)
 
-    @wraps(clear)
     def clear_blur_patches(self):
         with self._lock:
             proc = _processor()
@@ -70,7 +66,6 @@ def install_overlay_blur_persist_patch():
             self._ap_uid_cache = None
             return clear(self)
 
-    @wraps(poll)
     def poll_input(self):
         # No frame/window event is guaranteed while idle. Observe the switch in
         # the overlay's existing input poll, without another thread or capture.
@@ -87,9 +82,13 @@ def install_overlay_blur_persist_patch():
                         proc.last_patches = None
         return poll(self)
 
-    target = cast(Any, cls)
-    target.update_overlay = update_overlay
-    target.update_blur_patches = update_blur_patches
-    target.clear_blur_patches = clear_blur_patches
-    target._poll_input = poll_input
+    update_wrapper(update_overlay, update)
+    update_wrapper(update_blur_patches, receive)
+    update_wrapper(clear_blur_patches, clear)
+    update_wrapper(poll_input, poll)
+
+    cls.update_overlay = update_overlay
+    cls.update_blur_patches = update_blur_patches
+    cls.clear_blur_patches = clear_blur_patches
+    cls._poll_input = poll_input
     _PATCH_INSTALLED = True

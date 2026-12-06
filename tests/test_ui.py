@@ -1,11 +1,9 @@
 import time
 import unittest
-from typing import Any, cast
 from unittest.mock import MagicMock
 
 from ok import WaitFailedException
 
-from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.ui_mixin import UIMixin
 from src.data.page import Page, PageNotFoundError
 
@@ -14,7 +12,7 @@ class MockTask(UIMixin):
     """Mock task for testing UI mixin."""
 
     def __init__(self):
-        cast(Any, self).executor = MagicMock()
+        self._executor = MagicMock()
         self.executor.exit_event = MagicMock()
         self.executor.exit_event.is_set.return_value = False
         self.disabled = False
@@ -45,8 +43,6 @@ class MockTask(UIMixin):
 
     def click(self, x=-1, *args, **kwargs):
         self.clicks.append(x)
-
-    loop = BaseGameTask.loop
 
 
 class TestPage(unittest.TestCase):

@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections.abc import Iterable, Mapping
 from contextlib import nullcontext
 from inspect import isabstract, signature
 from pathlib import Path
@@ -18,19 +19,19 @@ from src.core.user_data import COMBAT_DIR
 from src.image.team_portraits import SLOT_COUNT
 
 
-def validate_meta(meta: dict, factory: CharFactory):
+def validate_meta(meta: Mapping[str, object], factory: CharFactory):
     """Resolve exactly the same character identities for the settings page and the fight."""
-    if not isinstance(meta, dict):
-        raise TypeError("Combat metadata must be a dictionary")
+    if not isinstance(meta, Mapping):
+        raise TypeError("Combat metadata must be a mapping")
+    meta = dict(meta)
     if missing := {"scheduler", "chars"} - meta.keys():
         raise ValueError(f"Missing combat metadata keys: {', '.join(sorted(missing))}")
     if "name" in meta and (not isinstance(meta["name"], str) or not meta["name"].strip()):
         raise ValueError("Combat plan name must be a non-empty string")
-    meta = meta.copy()
-    try:
-        meta["chars"] = tuple(meta["chars"])
-    except TypeError as exc:
-        raise TypeError("Combat metadata 'chars' must be an iterable of character entries") from exc
+    raw_chars = meta["chars"]
+    if not isinstance(raw_chars, Iterable) or isinstance(raw_chars, (str, bytes)):
+        raise TypeError("Combat metadata 'chars' must be an iterable of character entries")
+    meta["chars"] = tuple(raw_chars)
     if len(meta["chars"]) != SLOT_COUNT:
         raise ValueError(f"Combat metadata requires exactly {SLOT_COUNT} character entries")
     overrides = {}

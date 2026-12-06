@@ -1,7 +1,6 @@
 """Extend the native config editor factory for grouped choices, route queues and collapsible text."""
 
-from functools import wraps
-from typing import Any, cast
+from functools import update_wrapper
 
 from ok import og
 from ok.ui.qt.kit.buttons import Button
@@ -11,6 +10,7 @@ from PySide6.QtWidgets import QMenu
 
 from src.gui.collapsible_text_editor import CollapsibleTextEditor
 from src.gui.route_queue_editor import RouteQueueEditor
+from src.patches.startup_patches import patch_attr
 
 _PATCH_INSTALLED = False
 
@@ -52,7 +52,6 @@ def install_cascade_dropdown_patch():
 
     original = config_form.config_editor
 
-    @wraps(original)
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
         if isinstance(spec, dict) and spec.get("type") == "route_queue":
@@ -63,5 +62,6 @@ def install_cascade_dropdown_patch():
             return CollapsibleTextEditor(config_desc, config, key)
         return original(config_type, config_desc, config, key, value, task)
 
-    cast(Any, config_form).config_editor = config_editor
+    update_wrapper(config_editor, original)
+    patch_attr(config_form, "config_editor", config_editor)
     _PATCH_INSTALLED = True

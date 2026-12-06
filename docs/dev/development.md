@@ -14,10 +14,12 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 |------|------|
 | `main.py` / `main_debug.py` | 正式和调试入口。框架通过 `src/globals.py` 的 `my_app` 钩子安装项目补丁，CLI 共用此入口 |
 | `src/config.py` | ok-script 应用配置：窗口、OCR、模板匹配、任务与 Tab 注册 |
-| `src/core/base_game_task.py` | **任务基类**：暂停感知计时、临时睡眠检查、配置迁移、异常处理、配置分组 |
-| `src/core/base_mixin/runtime_mixin.py` | 通用能力库：分辨率映射、点击验证、YOLO 检测、画面稳定判定、键鼠 |
+| `src/core/base_game_task.py` | 业务任务基类，负责配置迁移、配置分组、主界面恢复和异常处理 |
+| `src/core/base_mixin/runtime_mixin.py` | 点击验证、滚动查找、YOLO 检测、画面稳定判定和键鼠操作 |
+| `src/core/base_mixin/ui_mixin.py` | 基于页面拓扑进行界面识别与跳转 |
 | `src/core/base_mixin/map_mixin.py` | 区域地图与世界地图导航、玩家定位、传送和到达验证 |
-| `src/core/base_mixin/framework_override_mixin.py` | 用"同名覆写 + `super()`"扩展框架方法（不复制框架代码） |
+| `src/core/base_mixin/framework_override_mixin.py` | 扩展框架方法，提供暂停感知计时、`loop`、临时睡眠检查、模板分辨率映射和任务配置读取入口 |
+| `src/core/task_config.py` | 共享配置值类型、控件元数据和转换规则，仅依赖 Python 标准库 |
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
@@ -52,6 +54,25 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `i18n/` | gettext 目录（**UI 文案**） |
 | `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成、大地图与传送点提取（`tools/extract_maps.py`）等工具 |
 | `tests/` | unittest 测试 |
+
+## 任务继承与配置读取
+
+业务任务继承 `BaseGameTask`。从框架到业务的继承顺序是
+`BaseTask → FrameworkOverrideMixin → RuntimeMixin → UIMixin → MapMixin → BaseGameTask`。
+新增公共能力时，放在能提供其依赖的那一层。编辑器、测试和运行时共用这些类的实际方法签名。
+
+配置存储和界面从 `src.core.task_config` 导入 `TaskConfigValue` 和 `ConfigTypeSpec`。任务读取配置时传入业务默认值。缺键或转换失败时使用该默认值。
+
+| 方法 | 接受的值 |
+|------|----------|
+| `get_config_bool` | 布尔值、整数 0/1、文本 true/false、yes/no、on/off、1/0、是/否、开启/关闭。文本忽略首尾空白和大小写 |
+| `get_config_int` | 整数、整数文本和数值为整数的有限浮点数 |
+| `get_config_float` | 可转换为有限浮点数的数字或文本。两种数值读取方法都排除布尔值 |
+| `get_config_str` | 字符串，包括空字符串 |
+| `get_config_list` | 元素全是字符串的列表或元组。保留顺序、重复项和显式空列表，返回独立列表。混合类型整项回退 |
+
+账号编辑器和执行中的账号覆盖共用 `coerce_override_value`，以各自的基础值决定转换目标。旧覆盖中的显式空值、文本转换和非字符串列表沿用原有语义。
+`save_overrides` 接受只读或可写的 `Mapping`，将账号注册表和任务覆盖整理为普通字典再原子写入。顶层输入或更新回调结果类型错误时抛出 `TypeError`，保留磁盘文件和缓存。
 
 ## 页面导航与加载
 
@@ -258,7 +279,7 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 
 在触发任务里启用「自动战斗」后，手动进入战斗即可接管。实机可从 F4 的「日常委托」选择「结晶萃取」或「首领挑战」，进入单人挑战，再走到调查点。
 
-自动战斗、委托每日和刷闪通过 `Combat(self)` 或对应子类使用「战斗方案」选中的方案。检测到入战且队伍 HUD 就绪时读取所选方案，本场调度和收尾共用同一份实现。需要固定方案的调用方可直接传入字典 `Combat(self, META)`。
+自动战斗、委托每日和刷闪通过 `Combat(self)` 或对应子类使用「战斗方案」选中的方案。检测到入战且队伍 HUD 就绪时读取所选方案，本场调度和收尾共用同一份实现。固定方案可通过 `Combat(self, META)` 传入任意 `Mapping`。校验器在副本上将 `chars` 转为元组，支持只读映射。
 内置判据识别委托倒计时或敌方血条，入战还需确认队伍 HUD。小怪血条需同时有浅红上沿和深红下沿。首领血条可通过顶部固定外框或金红色填充识别，残血时即使扣血闪光盖住红条也能维持战斗。刷闪还会检查锁定星标的红晕和白色尖角，避免涂山小玉的飞花、发饰和挥扇特效在清怪后反复刷新战斗状态。
 战斗信号消失后，队伍槽位完整可见时等待 0.8 秒确认脱战。星决技演出遮住全部或部分槽位时，从最后一次战斗信号起最多等 6 秒。队伍恢复后重新计满 0.8 秒，期间再次看到战斗信号就继续本场战斗。切人时，无法确认出战槽位的时间最多可额外等待 6 秒。
 宿主可以实现 `detect_in_combat()`，或通过构造函数传入同名回调来覆盖内置判据。
@@ -266,6 +287,7 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 调度和角色收尾期间，`combat.scheduler` 可读取本场实例。退出后该属性恢复为 `None`。同一个 `Combat` 下一次成功入战时会创建新的调度器。
 大世界任务可在下坐骑接近一组敌人后调用一次 `combat.acquire_target()`。它按鼠标中键索敌，返回转向后的新帧。刷闪调度器会先在该帧复核闪光标记，再根据红色锁定星标决定是否交给战斗调度器。
 取帧、暂停感知计时和键鼠输入使用传入的任务。战斗期间，框架的睡眠检查也能中断正在执行的动作。
+`Combat.frames()` 只向调度器交付有效画面。首次空帧后持续缺帧达到 `HUD_HIDE_TIMEOUT` 的活跃时长，会抛出 `WaitFailedException`，由 `combat_once()` 记录中断并清理状态。
 
 `combat_once()` 的布尔返回值表示是否入战。每次调用结束后，`combat.last_result` 保存不可变的 `CombatResult`，
 包含 `entered`、`outcome`、`reason` 和入战后的活跃秒数 `duration`。调用前初始值为 `None`。
@@ -377,6 +399,7 @@ META = {
 ## 小游戏触发任务
 
 祖赞卡之梯、音游和宝箱开锁共用一个触发任务 `AutoMinigameTask`。该任务的 `run()` 读取一帧游戏画面，只检查设置中已开启的玩法。
+三种玩法继承 `src/tasks/trigger/minigame_base.py` 中的 `MinigameTaskBase`，共享前台输入校验、按键锁和卡帧样本。
 识别到对应界面后，任务在本次调用中持续处理后续帧。玩法结束或前台窗口改变时，把执行权交还给框架。
 
 ## 花瓣音游：自动演奏
@@ -716,12 +739,12 @@ hit = self.wait_expectation(TemplateDetector(FeatureList.main_ui), time_out=2.0)
 
 ## 循环与重试规范（`self.loop`）
 
-在任务或 Mixin 中进行**带超时的轮询、重试或多帧检测**时，**严禁裸写** `while self.active_time() - start < time_out:`、`while time.monotonic() < deadline:` 并手动 `self.next_frame()`，**必须统一使用 `self.loop`**（定义于 `BaseGameTask`）：
+在任务或 Mixin 中进行**带超时的轮询、重试或多帧检测**时，**严禁裸写** `while self.active_time() - start < time_out:`、`while time.monotonic() < deadline:` 并手动 `self.next_frame()`，**必须统一使用 `self.loop`**。`BaseGameTask` 从 `FrameworkOverrideMixin` 继承该方法。
 
 ### 为什么使用 `self.loop`
 
 1. **暂停感知（Pause-aware）**：内部基于 `self.active_time()` 计算活跃耗时，任务被用户暂停期间计时自动冻结，避免无谓超时。
-2. **自动取帧驱动**：`yield_frame=True`（默认）时每次迭代自动调用并产出下一帧（`self.next_frame()`），循环体内无需手动写 `self.next_frame()`。若不需要帧（或动作内部自行取帧），传 `yield_frame=False`（产出 `None`）。
+2. **自动取帧驱动**。`yield_frame=True`（默认）时每次迭代调用 `self.next_frame()`。单次取帧超时可能产出 `None`，循环仍按总时限运行。使用画面前先判空。地图定位遇到空帧会重新累计连续观测，路线回放会中止并释放按键。若动作内部自行取帧，传 `yield_frame=False`，每轮产出 `None`。
 3. **超时行为可控**：
    - `raise_if_time_out=True`（默认）：循环超时未提前 `break`/`return` 时抛出 `TimeoutError('Loop time out.')`。
    - `raise_if_time_out=False`：超时后正常退出循环，可在循环后执行兜底逻辑或抛出业务异常（如 `WaitFailedException`）。
@@ -732,6 +755,8 @@ hit = self.wait_expectation(TemplateDetector(FeatureList.main_ui), time_out=2.0)
 - **模式 A（最常用）：默认取帧，找到目标即 break，超时自动抛 TimeoutError**
   ```python
   for frame in self.loop(time_out=10):
+      if frame is None:
+          continue
       if target := self.find_one(FeatureList.some_btn, frame=frame):
           self.click(target)
           break
@@ -740,7 +765,7 @@ hit = self.wait_expectation(TemplateDetector(FeatureList.main_ui), time_out=2.0)
 - **模式 B：超时后执行特定兜底或抛业务异常（WaitFailedException）**
   ```python
   for frame in self.loop(time_out=10, raise_if_time_out=False):
-      if self._check_success(frame):
+      if frame is not None and self._check_success(frame):
           return
   raise WaitFailedException("操作超时")
   ```
@@ -755,7 +780,9 @@ hit = self.wait_expectation(TemplateDetector(FeatureList.main_ui), time_out=2.0)
 - **模式 D：直接指定超时抛出的异常类型或实例**
   ```python
   for frame in self.loop(time_out=5, raise_if_time_out=WaitFailedException("未找到确认按钮")):
-      if confirm := self.find_confirm(frame=frame):
+      if frame is None:
+          continue
+      if confirm := self.find_one(FeatureList.confirm_button, frame=frame):
           self.click(confirm)
           break
   ```

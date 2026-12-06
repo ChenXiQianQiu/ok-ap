@@ -8,8 +8,7 @@
 import unittest
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import Mock, patch
+from unittest.mock import create_autospec, patch
 
 import cv2
 import numpy as np
@@ -84,19 +83,22 @@ class TaskHarness:
             self.features.append(getattr(feature_name, "value", str(feature_name)))
             return Box(0, 0, 1, 1) if self.star_link else None
 
-        cast(Any, task).log_info = lambda message, notify=False: self.logs.append(str(message))
+        task.log_info = create_autospec(task.log_info, side_effect=lambda message, notify=False: self.logs.append(str(message)))
         task.active_time = lambda: self.now
         task.next_frame = lambda: _make_frame(self.glow_color, self.solid)
-        cast(Any, task).click = lambda box, **kwargs: self.clicks.append(box.center())
+        task.click = create_autospec(task.click, side_effect=lambda box, **kwargs: self.clicks.append(box.center()))
         task.draw_boxes = lambda *args, **kwargs: None
-        cast(Any, task).find_feature = _find_feature
+        task.find_feature = create_autospec(task.find_feature, side_effect=_find_feature)
         task.resolution_scale = lambda: 1.0
-        cast(Any, task).box_of_screen = lambda x, y, to_x, to_y, name=None, **kwargs: Box(
-            round(x * FRAME_WIDTH),
-            round(y * FRAME_HEIGHT),
-            round((to_x - x) * FRAME_WIDTH),
-            round((to_y - y) * FRAME_HEIGHT),
-            name=name,
+        task.box_of_screen = create_autospec(
+            task.box_of_screen,
+            side_effect=lambda x, y, to_x, to_y, name=None, **kwargs: Box(
+                round(x * FRAME_WIDTH),
+                round(y * FRAME_HEIGHT),
+                round((to_x - x) * FRAME_WIDTH),
+                round((to_y - y) * FRAME_HEIGHT),
+                name=name,
+            )
         )
 
         self.task = task
@@ -115,7 +117,7 @@ class TestStarLinkAssistTask(unittest.TestCase):
         from ok.util.config import Config
 
         def reload_task():
-            task = StarLinkAssistTask(SimpleNamespace(scene=None), Mock())
+            task = StarLinkAssistTask(SimpleNamespace(scene=None), SimpleNamespace(tr=str))
             task.after_init()
             return task
 

@@ -1,26 +1,14 @@
 import unittest
-from typing import Any, cast
+from typing import assert_type
 
+import numpy as np
 from ok import WaitFailedException
 
-from src.core.base_game_task import BaseGameTask
+from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
 
 
-class DummyLoopTask:
-    """用于测试 BaseGameTask.loop 生成器的轻量任务 stub。"""
-
-    def loop(
-        self,
-        time_out: float = 0,
-        yield_frame: bool = True,
-        raise_if_time_out: bool | Exception | type[Exception] = True,
-    ):
-        return BaseGameTask.loop(
-            cast(Any, self),
-            time_out=time_out,
-            yield_frame=yield_frame,
-            raise_if_time_out=raise_if_time_out,
-        )
+class DummyLoopTask(FrameworkOverrideMixin):
+    """用于测试 FrameworkOverrideMixin.loop 生成器的轻量任务 stub。"""
 
     def __init__(self):
         self.now = 0.0
@@ -65,6 +53,15 @@ class TestLoop(unittest.TestCase):
             if len(yielded) == 2:
                 break
         self.assertEqual(yielded, [None, None])
+
+    def test_capture_timeout_yields_none_and_can_recover(self):
+        frame = np.zeros((2, 3, 3), dtype=np.uint8)
+        self.task.frames = [None, frame]
+        frames = self.task.loop()
+        missing = assert_type(next(frames), np.ndarray | None)
+        self.assertIsNone(missing)
+        self.assertIs(next(frames), frame)
+        self.assertIsNone(assert_type(next(self.task.loop(yield_frame=False)), None))
 
     def test_loop_early_break(self):
         count = 0

@@ -101,8 +101,9 @@
 │   ├── globals.py              全局单例
 │   ├── icons.py                图标（使用 ok-script 内置图标）
 │   ├── core/
-│   │   ├── base_game_task.py   任务通用基类（self.loop、暂停感知、配置迁移）
-│   │   ├── base_mixin/         通用能力 mixin（RuntimeMixin、FrameworkOverrideMixin）
+│   │   ├── base_game_task.py   任务通用基类（配置迁移、主界面恢复、异常处理）
+│   │   ├── base_mixin/         框架覆写、暂停感知的 self.loop、识别与导航
+│   │   ├── task_config.py      任务配置类型与账号覆盖转换规则
 │   │   ├── detector/           Action 生命周期识别层（Hit / Detector 统一判据）
 │   │   ├── config_migration.py 配置键迁移工具
 │   │   ├── game_window.py      按 exe + 窗口类名定位游戏窗口

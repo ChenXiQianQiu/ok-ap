@@ -1,5 +1,4 @@
-from functools import wraps
-from typing import Any, cast
+from functools import update_wrapper
 
 _PATCH_INSTALLED = False
 
@@ -16,8 +15,7 @@ def install_task_config_lock_patch():
 
     original_refresh = TaskDetail.refresh
 
-    @wraps(original_refresh)
-    def refresh(self):
+    def refresh(self) -> None:
         original_refresh(self)
         if self.task is None or self.form is None:
             return
@@ -34,5 +32,6 @@ def install_task_config_lock_patch():
             self.form.setEnabled(not locked)
         self.reset_button.setEnabled(not locked)
 
-    cast(Any, TaskDetail).refresh = refresh
+    update_wrapper(refresh, original_refresh)
+    TaskDetail.refresh = refresh
     _PATCH_INSTALLED = True

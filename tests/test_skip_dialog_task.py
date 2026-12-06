@@ -2,19 +2,17 @@
 
 import unittest
 from pathlib import Path
-from typing import Any, cast
 from unittest import mock
 
 import cv2
 import numpy as np
 from ok.feature.Box import relative_box
-from ok.feature.FeatureSet import FeatureSet
 
-from src.config import config
 from src.core.base_game_task import SKIP_STORY_BOX, SKIP_STORY_BUTTON
 from src.data.feature_list import FeatureList
 from src.image.button_detector import ButtonDetector
 from src.tasks.trigger.skip_dialog_task import SkipDialogTask
+from tests.helpers import load_split_features
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CN_SKIP_STORY_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20260917_105823.png"
@@ -145,7 +143,7 @@ class TestSkipDialogTaskSkipStoryIntegration(unittest.TestCase):
 class TestSkipConfirmation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.features = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        cls.features = load_split_features()
         unchecked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123546.png"))
         checked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123650.png"))
         assert unchecked is not None and checked is not None

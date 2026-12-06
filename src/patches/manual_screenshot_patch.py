@@ -2,7 +2,6 @@
 
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
 
 import cv2
 from ok import og
@@ -18,6 +17,7 @@ from ok.util.blur import apply_blur_areas, get_blur_algorithm
 from PySide6.QtCore import QCoreApplication
 
 from src.core.game_window import ManualCaptureError, capture_manual_frame
+from src.patches.startup_patches import patch_attr
 
 
 def _manual_frame():
@@ -63,7 +63,7 @@ def _capture_ocr(task):
     return task.ocr(frame=_manual_frame(), log=True, screenshot=True)
 
 
-def _diagnosis_ocr(page):
+def _diagnosis_ocr(self) -> None:
     executor = og.executor
     if executor is None:
         return
@@ -74,10 +74,10 @@ def _diagnosis_ocr(page):
         job = submit_call(executor, partial(_capture_ocr, tasks[0]), name="diagnosis_ocr")
     except ExecutorBusyException as exc:
         message = QCoreApplication.translate("JobControls", "The app is controlled by {owner}").format(owner=exc.owner)
-        show_toast(page, message, "OCR", tone="danger")
+        show_toast(self, message, "OCR", tone="danger")
         return
-    page.ocr_button.setEnabled(False)
-    job.future.add_done_callback(lambda _: page.ocr_done.emit(job, None))
+    self.ocr_button.setEnabled(False)
+    job.future.add_done_callback(lambda _: self.ocr_done.emit(job, None))
 
 
 def _connection_ocr():
@@ -101,7 +101,7 @@ def _connection_ocr():
 
 def install_manual_screenshot_patch():
     # 这些函数在按钮、快捷键的工作线程或 OCR 作业中调用。自动截图走独立的框架路径。
-    cast(Any, diagnostics).capture = _capture_diagnostic
-    cast(Any, TemplateTab).save_template_screenshot = _capture_template
-    cast(Any, diagnostics)._ocr_log = _connection_ocr
-    cast(Any, DiagnosisPage).run_ocr = _diagnosis_ocr
+    patch_attr(diagnostics, "capture", _capture_diagnostic)
+    patch_attr(TemplateTab, "save_template_screenshot", _capture_template)
+    patch_attr(diagnostics, "_ocr_log", _connection_ocr)
+    DiagnosisPage.run_ocr = _diagnosis_ocr

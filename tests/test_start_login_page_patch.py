@@ -6,7 +6,6 @@ from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from typing import Any, cast
 from unittest.mock import Mock, patch
 
 import cv2
@@ -15,13 +14,13 @@ from ok import og
 from ok.core import start_controller
 from ok.device.capture import ForegroundBitBltCaptureMethod, WindowsGraphicsCaptureMethod
 from ok.device.capture_methods import bitblt
-from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
 from src.core import game_window
 from src.data.feature_list import FeatureList
 from src.data.page import Page, page_login
 from src.patches import start_login_page_patch
+from tests.helpers import load_split_features
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "ok_templates"
@@ -45,7 +44,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
 
-        cls: Any = start_controller.StartController
+        cls = start_controller.StartController
         self.stack.enter_context(patch.object(cls, "start_device", cls.start_device))
         self.stack.enter_context(patch.object(cls, "_wait_until_device_ready", cls._wait_until_device_ready))
         self.stack.enter_context(patch.object(cls, "check_device_error", cls.check_device_error))
@@ -63,9 +62,9 @@ class TestStartLoginPagePatch(unittest.TestCase):
 
         self.stack.enter_context(patch.object(start_login_page_patch, "_PATCH_INSTALLED", False))
         start_login_page_patch.install_start_login_page_patch()
-        cls.LOGIN_PAGE_POLL_INTERVAL = 0.01
-        cls.LOGIN_PAGE_REFRESH_INTERVAL = 0.01
-        cls.LOGIN_PAGE_CAPTURE_BUSY_WAIT = 0.01
+        self.stack.enter_context(patch.object(cls, "LOGIN_PAGE_POLL_INTERVAL", 0.01))
+        self.stack.enter_context(patch.object(cls, "LOGIN_PAGE_REFRESH_INTERVAL", 0.01))
+        self.stack.enter_context(patch.object(cls, "LOGIN_PAGE_CAPTURE_BUSY_WAIT", 0.01))
 
     def _build_controller_env(self, *, connected: bool, capture_method, feature_set, mock_ready=True):
         directory = self.stack.enter_context(TemporaryDirectory(prefix="Azur Promilia "))
@@ -132,7 +131,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
         method = ForegroundBitBltCaptureMethod(window)
         window.is_foreground.side_effect = lambda: front == window.hwnd and not minimized
         window.bring_to_front.side_effect = restore
-        features = Mock(wraps=FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"]))
+        features = Mock(wraps=load_split_features())
         controller, _, _, exit_event = self._build_controller_env(
             connected=False, capture_method=method, feature_set=features, mock_ready=False,
         )
@@ -161,7 +160,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
             state.minimized = False
 
         method.hwnd_window.bring_to_front.side_effect = restore
-        features = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        features = load_split_features()
         controller, _, _, _ = self._build_controller_env(
             connected=False, capture_method=method, feature_set=features, mock_ready=False,
         )
@@ -192,7 +191,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
     def test_blocks_launched_game_until_real_page_login_appears(self):
         login_frame = _load_login_source_frame()
         splash_frame = np.zeros_like(login_frame)
-        feature_set = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        feature_set = load_split_features()
 
         show_login = threading.Event()
         saw_multiple_non_login = threading.Event()
@@ -238,7 +237,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
     def test_do_start_blocks_task_execution_until_page_login_appears(self):
         login_frame = _load_login_source_frame()
         splash_frame = np.zeros_like(login_frame)
-        feature_set = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        feature_set = load_split_features()
 
         show_login = threading.Event()
         saw_non_login = threading.Event()

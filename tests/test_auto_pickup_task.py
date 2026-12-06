@@ -5,13 +5,11 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
 from unittest import mock
 
 import cv2
 import numpy as np
 from ok import Box
-from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config as app_config
 from src.data.feature_list import FeatureList
@@ -24,6 +22,7 @@ from src.tasks.trigger.auto_pickup_task import (
     AutoPickupTask,
     _blacklist_patterns,
 )
+from tests.helpers import load_split_features
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SINGLE_COLLECT_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261127_005435.png"
@@ -241,7 +240,7 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.feature_set = FeatureSet(debug=False, coco_json=cast(Any, None), **app_config["template_matching"])
+        cls.feature_set = load_split_features()
 
     @unittest.skipUnless(SINGLE_COLLECT_SCREENSHOT.exists(), "本地缺少单目标拾取截图样本")
     def test_collect_stops_and_does_not_restart_when_f_moves_to_another_row(self):

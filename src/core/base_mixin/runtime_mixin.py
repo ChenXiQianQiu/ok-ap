@@ -13,18 +13,18 @@ from enum import Enum
 import cv2
 import numpy as np
 import win32gui
-from ok import Box, WaitFailedException
+from ok import Box, CannotFindException, WaitFailedException
 
 from src.config import config as app_config
-from src.core.base_mixin._typing import TaskMixinBase
+from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
 from src.core.detector.hit import Hit
-from src.data.feature_list import FeatureList as fL
 from src.image.button_detector import (
     DEFAULT_BUTTON_THRESHOLDS,
     ButtonDetection,
     ButtonDetector,
     ButtonThresholds,
 )
+from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.key import move_keys as send_move_keys
 from src.interaction.mouse import (
     active_and_send_mouse_delta as send_mouse_delta,
@@ -37,8 +37,6 @@ from src.interaction.mouse import (
 )
 from src.yolo.loader import YoloModelLoader
 
-feature_values = [f.value for f in fL]
-
 _user32 = ctypes.windll.user32
 
 
@@ -48,7 +46,7 @@ def _find_window_by_class(class_name: str) -> int | None:
     return hwnd if hwnd else None
 
 
-class RuntimeMixin(TaskMixinBase):
+class RuntimeMixin(FrameworkOverrideMixin):
     """视觉识别、按键输入、鼠标控制与模型加载能力（纯工具方法）。"""
 
     BASE_WIDTH = 1920
@@ -267,42 +265,6 @@ class RuntimeMixin(TaskMixinBase):
             int: 缩放后的距离。
         """
         return max(minimum, round(value * self.resolution_scale()))
-
-    def get_feature_by_resolution(self, base_name: str):
-        """
-        根据当前分辨率选择最合适的资源后缀。
-
-        Args:
-            base_name: 资源基础名称。
-
-        Returns:
-            str: 匹配到的资源名称。
-
-        Raises:
-            AttributeError: 当没有任何可用资源时抛出。
-        """
-        cache_key = (base_name, self.width)
-
-        if not hasattr(self, "_feature_cache"):
-            self._feature_cache = {}
-
-        if cache_key in self._feature_cache:
-            return self._feature_cache[cache_key]
-
-        if self.width >= 3800:
-            suffixes = ("_4k", "_2k", "")
-        elif self.width >= 2500:
-            suffixes = ("_2k", "_4k", "")
-        else:
-            suffixes = ("", "_2k", "_4k")
-
-        for suffix in suffixes:
-            feature_name = base_name + suffix
-            if feature_name in feature_values:
-                self._feature_cache[cache_key] = feature_name
-                return feature_name
-
-        raise AttributeError(f"未找到任何可用资源: {base_name}")
 
     # ── 特征等待 / 点击 ────────────────────────────────
 
@@ -805,16 +767,21 @@ class RuntimeMixin(TaskMixinBase):
 
             raise ValueError("box must be None / (x,y,w,h) / object(x,y,width,height)")
 
-        last_frame = parse_box(self.next_frame(), box)
+        last_frame = None
         stable_start = None
         last_hash: int | None = None
-        if method in ("phash", "dhash"):
-            from src.image.stability import hamming_distance, perceptual_hash
-
-            last_hash = perceptual_hash(last_frame, method=method)
 
         for raw_frame in self.loop(max_wait, yield_frame=True, raise_if_time_out=False):
+            if raw_frame is None:
+                last_frame = None
+                stable_start = None
+                continue
             current_frame = parse_box(raw_frame, box)
+            if last_frame is None:
+                last_frame = current_frame
+                if method in ("phash", "dhash"):
+                    last_hash = perceptual_hash(current_frame, method=method)
+                continue
 
             if method in ("phash", "dhash"):
                 h2 = perceptual_hash(current_frame, method=method)
@@ -1193,6 +1160,8 @@ class RuntimeMixin(TaskMixinBase):
         hit = None
         if condition is not None:
             for frame in self.loop(time_out, yield_frame=True, raise_if_time_out=False):
+                if frame is None:
+                    continue
                 hit = condition.detect(frame)
                 if hit:
                     break
@@ -1256,7 +1225,7 @@ class RuntimeMixin(TaskMixinBase):
             return None
 
         for repeat_count, frame in enumerate(self.loop(time_out, yield_frame=True, raise_if_time_out=False)):
-            if max_repeat and repeat_count >= max_repeat:
+            if frame is None or (max_repeat and repeat_count >= max_repeat):
                 break
 
             hit_b = while_condition.detect(frame)
@@ -1281,6 +1250,59 @@ class RuntimeMixin(TaskMixinBase):
                     return result
 
         return None
+
+    def _detect_with_scroll(
+        self,
+        detector,
+        box,
+        scroll_count=-10,
+        max_scrolls=5,
+        delay=0.2,
+    ):
+        detector = self._resolve_detector(detector)
+        frame = self.next_frame()
+
+        if result := detector.detect(frame):
+            return result
+
+        scroll_x, scroll_y = box.center()
+
+        last_hash = None
+        for _ in range(max_scrolls):
+            self.scroll(scroll_x, scroll_y, scroll_count)
+            self.sleep(delay)
+            frame = self.next_frame()
+
+            if result := detector.detect(frame):
+                return result
+
+            current_hash = perceptual_hash(box.crop_frame(frame))
+            if last_hash is not None and hamming_distance(last_hash, current_hash) <= 1:
+                raise CannotFindException("Cannot find with scroll.")
+            last_hash = current_hash
+
+        raise CannotFindException("Cannot find with scroll.")
+
+    def detect_with_scroll(
+        self,
+        detector,
+        box,
+        scroll_count=-10,
+        max_scrolls=5,
+        delay=0.2,
+        max_attempts=3,
+        raise_if_not_found=True,
+    ):
+        detector = self._resolve_detector(detector)
+        for _ in range(max_attempts):
+            try:
+                return self._detect_with_scroll(detector, box, scroll_count, max_scrolls, delay)
+            except CannotFindException:
+                scroll_x, scroll_y = box.center()
+                self.scroll(scroll_x, scroll_y, -scroll_count * max_scrolls)
+                self.sleep(delay)
+        if raise_if_not_found:
+            raise CannotFindException("Cannot find with scroll.")
 
     # ── 组合等待点击 ───────────────────────────────────
 

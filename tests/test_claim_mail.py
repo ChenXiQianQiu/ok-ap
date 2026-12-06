@@ -1,5 +1,4 @@
 import unittest
-from typing import Any, cast
 from unittest.mock import MagicMock, call
 
 from src.data.feature_list import FeatureList
@@ -11,8 +10,8 @@ class TestClaimMail(unittest.TestCase):
         task = object.__new__(ClaimDailyTask)
         task.ui_ensure = MagicMock()
         task.loop = MagicMock(return_value=iter([None, None]))
-        cast(Any, task).find_one = (
-            lambda feature, **_: "claim button" if feature == FeatureList.mail_button_claim_all else None
+        task.find_one = MagicMock(
+            side_effect=lambda feature, **_: "claim button" if feature == FeatureList.mail_button_claim_all else None
         )
         task.click = MagicMock()
         task.sleep = MagicMock()

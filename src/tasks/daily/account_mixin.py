@@ -20,20 +20,15 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
 
 from src.core.account_override_mixin import AccountOverrideMixin
+from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.tasks.account.account_scope_store import (
     resolve_account_id as _store_resolve_account_id,
 )
-
-if TYPE_CHECKING:
-    from src.core.base_game_task import BaseGameTask
-else:
-    BaseGameTask = object
 
 
 class AccountMixin(AccountOverrideMixin, BaseGameTask):
@@ -86,7 +81,7 @@ class AccountMixin(AccountOverrideMixin, BaseGameTask):
 
     def get_account_list(self):
         """解析配置里的账号列表，返回 ``[{"account_id": ..., "username": ...}, ...]``。"""
-        account_str = self.config.get("账号列表", "")
+        account_str = self.get_config_str("账号列表", "")
         account_list = []
         if not account_str:
             return account_list

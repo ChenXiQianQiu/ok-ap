@@ -4,22 +4,11 @@ import logging
 import threading
 import time
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from src.image.rhythm_detector import JUDGE_X, RhythmDetector, RhythmNote
-
-if TYPE_CHECKING:
-    from src.core.base_game_task import BaseGameTask
-
-    class _MinigameBase(BaseGameTask):
-        _key_lock: threading.RLock
-        _stalled_frame: Any
-
-        def _can_input(self, hwnd: Any) -> bool: ...
-else:
-    _MinigameBase = object
+from src.tasks.trigger.minigame_base import MinigameTaskBase
 
 logger = logging.getLogger(f"ok.{__name__}")
 MIN_HIT_INTERVAL = 0.06  # 游戏会把 40ms 内的 A/D 单键输入合成为紫色双键。
@@ -296,7 +285,7 @@ class RhythmPlayer:
         return self.held, hit
 
 
-class RhythmGameplayMixin(_MinigameBase):
+class RhythmGameplayMixin(MinigameTaskBase):
     def _init_rhythm(self):
         self.default_config.update({"输入延迟 (ms)": 50})
         self._rhythm_detector = RhythmDetector()
@@ -378,7 +367,7 @@ class RhythmGameplayMixin(_MinigameBase):
         watcher = threading.Thread(target=self._watch_input, args=(done, hwnd), daemon=True)
         last_band = None
         changed_at = captured
-        input_lead = max(0.0, min(0.15, float(self.config.get("输入延迟 (ms)", 50)) / 1000))
+        input_lead = max(0.0, min(0.15, self.get_config_float("输入延迟 (ms)", 50.0) / 1000))
         logger.info("Rhythm session started frame=%s input_lead_ms=%.1f", frame.shape, input_lead * 1000)
         watcher.start()
         try:

@@ -3,6 +3,11 @@ from __future__ import annotations
 _PATCH_INSTALLED = False
 
 
+def patch_attr(target: object, name: str, value: object) -> None:
+    """Attach a new attribute or replace a module-level symbol on an upstream ok-script object."""
+    setattr(target, name, value)
+
+
 def install_startup_patches():
     global _PATCH_INSTALLED
     if _PATCH_INSTALLED:

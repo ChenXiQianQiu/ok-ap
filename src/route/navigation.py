@@ -4,10 +4,9 @@ import math
 import time
 from bisect import bisect_right
 from collections import deque
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from itertools import accumulate, groupby, pairwise
 from threading import Event, Lock, Thread, Timer
-from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import win32api
@@ -16,6 +15,7 @@ import win32gui
 from ok import TaskDisabledException
 from ok.task.exceptions import CaptureBusyException
 
+from src.core.base_game_task import BaseGameTask
 from src.core.game_window import capture_manual_frame
 from src.data.feature_list import FeatureList
 from src.data.game_map import map_catalog
@@ -24,16 +24,15 @@ from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, mi
 from src.image.team_portraits import read_team_hud
 from src.route.store import POINT_RADIUS, RoutePose
 
-if TYPE_CHECKING:
-    from src.core.base_game_task import BaseGameTask
 
-    class _RouteNavigationBase(BaseGameTask):
-        _control: Any
+@dataclass
+class RecordingControl:
+    save: Event = field(default_factory=Event)
+    cancel: Event = field(default_factory=Event)
 
-        def _inspect_frame(self, frame: Any) -> None: ...
-        def has_target_lock(self, frame: Any) -> bool: ...
-else:
-    _RouteNavigationBase = object
+    def check(self):
+        if self.cancel.is_set():
+            raise TaskDisabledException()
 
 
 class RouteNavigationError(RuntimeError):
@@ -349,7 +348,15 @@ class FlightControl:
         return lift, round(np.clip(0.65*pitch, -70, 70)) if abs(pitch) > 5 else 0
 
 
-class RouteNavigationMixin(_RouteNavigationBase):
+class RouteNavigationMixin(BaseGameTask):
+    _control: RecordingControl | None = None
+
+    def _inspect_frame(self, frame: np.ndarray | None) -> None:
+        pass
+
+    def has_target_lock(self, frame: np.ndarray) -> bool:
+        return False
+
     def _riding(self, frame):
         words = self.ocr(0.79, 0.525, 0.992, 0.79, frame=frame)
         # Altitude hints can remain after dismounting. The explicit Mount action
@@ -634,6 +641,9 @@ class RouteNavigationMixin(_RouteNavigationBase):
         finish_by = now + travel_time
         cutscene_allowance = 60.
         for frame in self.loop(time_out=travel_time + cutscene_allowance, raise_if_time_out=False):
+            if frame is None:
+                keys.set()
+                continue
             here = locator.locate(frame, radius=33)
             now = self.active_time()
             if now >= finish_by:
@@ -649,9 +659,12 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 # Boss introductions hide the minimap and can turn the camera.
                 # Keep keys released and resume only from a fresh position.
                 self.logger.info("Waiting for the minimap after a route cutscene")
-                for frame in self.loop(time_out=cutscene_allowance, raise_if_time_out=lost):
-                    here = locator.locate(frame, radius=33)
+                for candidate in self.loop(time_out=cutscene_allowance, raise_if_time_out=lost):
+                    if candidate is None:
+                        continue
+                    here = locator.locate(candidate, radius=33)
                     if here is not None:
+                        frame = candidate
                         break
                 now = self.active_time()
                 finish_by += now - last_fix
@@ -743,7 +756,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if (not flight and not released_lock and now - last_motion > 0.7 and heading is not None
                     and abs(_angle(bearing - heading)) > 25 and self.has_target_lock(frame)):
                 keys.set()
-                if self._can_drive() and self.has_target_lock(self.next_frame()) and self._can_drive():
+                confirmation = self.next_frame() if self._can_drive() else None
+                if confirmation is not None and self.has_target_lock(confirmation) and self._can_drive():
                     self.middle_click(name="release target lock", down_time=0.05, after_sleep=0.20)
                     released_lock = True
                     self._face_departure(locator, direction=bearing)

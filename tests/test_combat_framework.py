@@ -6,8 +6,7 @@ from itertools import permutations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import dedent
-from types import SimpleNamespace
-from typing import Any, cast
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 from ok import TaskDisabledException, TriggerTask, WaitFailedException
@@ -52,7 +51,7 @@ class GameTask(BaseGameTask):
         self.hud = (True, 0, 3)
         self.battle_visible = True
         self.sent_keys = []
-        self.events: list[Any] = []
+        self.events: list[tuple[str, str]] = []
 
     def active_time(self):
         return self.now
@@ -93,10 +92,38 @@ def make_rotation_combat(char_cls):
 
 
 class TestCombatState(unittest.TestCase):
+    def test_frames_ignore_capture_gaps_before_dispatch(self):
+        task = GameTask()
+        combat = make_combat(task)
+        self.assertTrue(combat.in_combat())
+        with (
+            patch.object(task, "next_frame", autospec=True, side_effect=[None, task.frame]),
+            patch.object(combat, "update_state", autospec=True) as update,
+        ):
+            self.assertIs(next(combat.frames()), task.frame)
+            update.assert_called_once_with(task.frame)
+
+    def test_prolonged_capture_loss_interrupts_combat(self):
+        task = GameTask()
+        combat = make_combat(task)
+
+        def missing_frame():
+            task.now += combat.HUD_HIDE_TIMEOUT
+            return None
+
+        with (
+            patch.object(task, "next_frame", autospec=True, side_effect=missing_frame),
+            self.assertRaisesRegex(WaitFailedException, "combat frame"),
+        ):
+            combat.combat_once()
+        self.assertFalse(combat.state.active)
+        assert combat.last_result is not None
+        self.assertEqual(combat.last_result.outcome, CombatOutcome.INTERRUPTED)
+
     def test_burst_recovery_waits_for_enemy_hud_after_the_full_party_returns(self):
         task = GameTask()
-        cast(Any, task).detect_in_combat = None
-        combat = make_combat(task)
+        with patch.object(task, "detect_in_combat", None):
+            combat = make_combat(task)
         with patch("src.combat.combat.battle_visible", side_effect=lambda frame: task.battle_visible):
             self.assertTrue(combat.in_combat())
             started = combat.state.started_at
@@ -127,8 +154,8 @@ class TestCombatState(unittest.TestCase):
 
     def test_flickering_party_without_any_enemy_signal_still_times_out(self):
         task = GameTask()
-        cast(Any, task).detect_in_combat = None
-        combat = make_combat(task)
+        with patch.object(task, "detect_in_combat", None):
+            combat = make_combat(task)
         with patch("src.combat.combat.battle_visible", side_effect=lambda frame: task.battle_visible):
             self.assertTrue(combat.in_combat())
             task.battle_visible = False
@@ -699,7 +726,7 @@ class TestCharFactory(unittest.TestCase):
         for name, cls in (("", Starborn), ((), Starborn), ("OtherName", Starborn),
                           ("Starborn", BaseChar), ("BaseChar", BaseChar)):
             with self.subTest(name=name, cls=cls), self.assertRaises(ValueError):
-                factory.register(cast(Any, name), cls)
+                factory.register(name, cls)  # ty: ignore[invalid-argument-type]  # intentionally invalid name type
 
     def test_display_msgid_reads_own_class_display_name(self):
         factory = CharFactory()
@@ -799,12 +826,19 @@ class TestMetadataDictionary(unittest.TestCase):
         assert combat.last_result is not None
         self.assertEqual(combat.last_result.outcome, CombatOutcome.INTERRUPTED)
 
+    def test_read_only_metadata_is_normalized_on_a_copy(self):
+        chars = [None, None, None]
+        meta = MappingProxyType({"scheduler": DefaultScheduler, "chars": chars})
+        combat = Combat(GameTask(), meta)
+        self.assertEqual(combat.meta["chars"], tuple(chars))
+        self.assertIs(meta["chars"], chars)
+
     def test_explicit_metadata_validates_its_declarations(self):
         task = GameTask()
         self.assertEqual(META, {"name": "默认战斗方案", "scheduler": DefaultScheduler, "chars": (None, None, None)})
         for invalid in ((), DefaultScheduler):
-            with self.subTest(meta=invalid), self.assertRaisesRegex(TypeError, "dictionary"):
-                Combat(task, meta=cast(Any, invalid))
+            with self.subTest(meta=invalid), self.assertRaisesRegex(TypeError, "mapping"):
+                Combat(task, meta=invalid)  # ty: ignore[invalid-argument-type]  # intentionally non-mapping meta
         for key in ("scheduler", "chars"):
             incomplete = META.copy()
             del incomplete[key]

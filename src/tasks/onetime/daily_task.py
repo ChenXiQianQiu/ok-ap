@@ -10,7 +10,6 @@
 4. 生成执行汇总报告
 """
 
-from src.core.base_game_task import BaseGameTask
 from src.core.user_data import REPORTS_DIR
 from src.icons import Icons
 from src.tasks.daily.account_mixin import AccountMixin
@@ -22,7 +21,7 @@ from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 
 
-class DailyTask(AccountMixin, BaseGameTask):
+class DailyTask(AccountMixin):
     """一键日常任务：多账户 + 任务清单 + 汇总报告。
 
     继承顺序：AccountMixin 在前，确保多账户能力注入。

@@ -2,23 +2,22 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
-from typing import Any
 
 from src.yolo.models import DEFAULT_MODEL_KEY, YOLO_MODELS, YoloModelSpec
 
 
-def _normalize_labels(labels) -> dict[int, str]:
+def _normalize_labels(labels: Mapping[object, object] | None) -> dict[int, str]:
     normalized: dict[int, str] = {}
     for key, value in (labels or {}).items():
         try:
-            class_id = int(key)
+            class_id = int(str(key))
         except (TypeError, ValueError):
             continue
         normalized[class_id] = str(value)
     return normalized
 
 
-def build_yolo_model_settings(yolo_config: dict | None) -> tuple[str, dict[str, YoloModelSpec]]:
+def build_yolo_model_settings(yolo_config: Mapping[str, object] | None) -> tuple[str, dict[str, YoloModelSpec]]:
     config = yolo_config or {}
     settings = deepcopy(YOLO_MODELS)
 
@@ -30,9 +29,10 @@ def build_yolo_model_settings(yolo_config: dict | None) -> tuple[str, dict[str, 
             model_path = str(model_info.get("model_path") or "").strip()
             if not model_path:
                 continue
+            raw_labels = model_info.get("labels")
             settings[str(model_key)] = {
                 "model_path": model_path,
-                "labels": _normalize_labels(model_info.get("labels")),
+                "labels": _normalize_labels(raw_labels if isinstance(raw_labels, Mapping) else None),
             }
 
     legacy_model_path = str(config.get("model_path", "")).strip()
@@ -50,16 +50,16 @@ def build_yolo_model_settings(yolo_config: dict | None) -> tuple[str, dict[str, 
     return default_model, settings
 
 
-def list_target_names(settings: Mapping[str, Mapping[str, Any]], model_key: str) -> list[str]:
-    model_info = settings.get(model_key, {})
-    labels = model_info.get("labels", {})
+def list_target_names(settings: Mapping[str, YoloModelSpec], model_key: str) -> list[str]:
+    model_info = settings.get(model_key)
+    labels = model_info["labels"] if model_info is not None else {}
     return sorted({str(name) for name in labels.values() if name is not None})
 
 
-def build_name_to_model_map(settings: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
+def build_name_to_model_map(settings: Mapping[str, YoloModelSpec]) -> dict[str, str]:
     name_map: dict[str, str] = {}
     for model_key, model_info in settings.items():
-        labels = model_info.get("labels", {})
+        labels = model_info["labels"]
         for label_name in labels.values():
             if label_name is None:
                 continue

@@ -3,37 +3,33 @@
 import math
 import time
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass, field
-from threading import Event
-from typing import Any, cast
 
-from ok import TaskDisabledException, og
-from ok.core.events import communicate
+from ok import og
+from ok.core.events import EventSignal, communicate
 from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
 
-from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.map_mixin import MapUnavailableError
 from src.data.game_map import map_catalog
 from src.image.route_navigation import MinimapLocator
 from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.default_meta import META
-from src.route.navigation import RouteNavigationError, RouteNavigationMixin
+from src.route.navigation import RecordingControl, RouteNavigationError, RouteNavigationMixin
 from src.route.registry import route_scheduler
 from src.route.store import POINT_RADIUS, Route, RouteStore, route_store
 from src.workshop.store import execution_path, managed
 
-
-@dataclass
-class RecordingControl:
-    save: Event = field(default_factory=Event)
-    cancel: Event = field(default_factory=Event)
-
-    def check(self):
-        if self.cancel.is_set():
-            raise TaskDisabledException()
+__all__ = ["BaseRouteTask", "RecordingControl", "task_event_signal"]
 
 
-class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
+def task_event_signal() -> EventSignal:
+    """Return the framework task event signal with runtime validation."""
+    signal = getattr(communicate, "task", None)
+    if not isinstance(signal, EventSignal):
+        raise AttributeError("communicate.task is not an EventSignal")
+    return signal
+
+
+class BaseRouteTask(RouteNavigationMixin):
     # Only new-route capture has no directory yet.
     new_route_types = META
 
@@ -212,7 +208,7 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         with self.watching(route.type_id, route, scheduler=scheduler) as instance:
             self.running_route_key = route.directory.name
             try:
-                cast(Any, communicate).task.emit(self)
+                task_event_signal().emit(self)
                 instance.execute()
             finally:
                 self.running_route_key = None

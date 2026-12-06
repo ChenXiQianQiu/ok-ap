@@ -27,10 +27,11 @@ def install_win32_gdi_point_patch():
     try:
         import ctypes
         import ctypes.wintypes as wintypes
-        from typing import Any, cast
 
         from ok import Logger
         from ok.ui.overlay import win32_gdi
+
+        from src.patches.startup_patches import patch_attr
     except Exception:
         # ok 库不可用，跳过，不影响启动
         return
@@ -45,7 +46,7 @@ def install_win32_gdi_point_patch():
     }
     try:
         point_ptr = ctypes.POINTER(wintypes.POINT)
-        cast(Any, win32_gdi).POINT = wintypes.POINT
+        patch_attr(win32_gdi, "POINT", wintypes.POINT)
         user32.GetCursorPos.argtypes = [point_ptr]
         user32.UpdateLayeredWindow.argtypes = [
             ctypes.c_void_p,
@@ -60,7 +61,7 @@ def install_win32_gdi_point_patch():
         ]
         gdi32.MoveToEx.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, point_ptr]
     except Exception as exc:
-        win32_gdi.POINT = originals["POINT"]
+        patch_attr(win32_gdi, "POINT", originals["POINT"])
         user32.GetCursorPos.argtypes = originals["GetCursorPos.argtypes"]
         user32.UpdateLayeredWindow.argtypes = originals["UpdateLayeredWindow.argtypes"]
         gdi32.MoveToEx.argtypes = originals["MoveToEx.argtypes"]

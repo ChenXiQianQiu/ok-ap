@@ -3,19 +3,14 @@
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 from opencc import OpenCC
 
+from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_order
-
-if TYPE_CHECKING:
-    from src.core.base_game_task import BaseGameTask
-else:
-    BaseGameTask = object
 
 _SIMPLIFY = OpenCC("t2s")
 

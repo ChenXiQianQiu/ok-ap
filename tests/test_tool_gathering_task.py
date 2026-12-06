@@ -3,17 +3,16 @@
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
 from unittest import mock
 
 import cv2
 import numpy as np
 from ok import Box
-from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
 from src.data.feature_list import FeatureList
 from src.tasks.trigger.auto_pickup_task import AutoPickupTask
+from tests.helpers import load_split_features
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORLD_SAMPLE = REPO_ROOT / "ok_templates" / "screenshot_20261127_005435.png"
@@ -30,7 +29,7 @@ class TestToolGatheringTask(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.world = _imread(WORLD_SAMPLE)
-        cls.templates = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        cls.templates = load_split_features()
         cls.double_ore = _imread(GATHERING_FIXTURES / "two_dust_ore.png")
         cls.tree = _imread(GATHERING_FIXTURES / "red_fruit.png")
 

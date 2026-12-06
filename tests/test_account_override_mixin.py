@@ -1,9 +1,33 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import create_autospec, patch
 
 from src.core.account_override_mixin import AccountOverrideMixin
+from src.gui.account_config_tab import AccountConfigTab
 
 
 class TestAccountOverrideMixin(unittest.TestCase):
+
+    def test_editor_and_running_task_apply_the_same_conversions(self):
+        defaults = {"flag": True, "count": 3, "ratio": 0.5, "names": ["default"]}
+        overrides = {"flag": "关闭", "count": "", "ratio": "NaN", "names": ["a", None]}
+        expected = defaults | {"flag": False}
+        task = SimpleNamespace(default_config=defaults)
+        tab = create_autospec(AccountConfigTab, instance=True)
+        tab.overrides_data = {"accounts": {"alice": {"SimpleNamespace": overrides}}}
+        tab.ALWAYS_HIDDEN_CONFIG_KEYS = AccountConfigTab.ALWAYS_HIDDEN_CONFIG_KEYS
+        tab._config_key_set.return_value = set()
+        editor, _ = AccountConfigTab._build_virtual_config(tab, task, "alice", "alice")
+        self.assertEqual(editor, expected)
+
+        runner = AccountOverrideMixin()
+        with (
+            patch.object(runner, "running", True, create=True),
+            patch.object(runner, "current_user", "alice", create=True),
+            patch.object(runner, "config", defaults, create=True),
+            patch("src.core.account_override_mixin.get_account_task_overrides", autospec=True, return_value=overrides),
+        ):
+            self.assertEqual({key: runner.cfg_get(key) for key in defaults}, expected)
 
     def test_coerce_bool_from_string_true(self):
         result = AccountOverrideMixin._coerce_override_value(True, "true")

@@ -1,9 +1,8 @@
 """Save box metadata alongside the original screenshot produced by ok-script."""
 
 import json
-from functools import wraps
+from functools import update_wrapper
 from pathlib import Path
-from typing import Any, cast
 
 from ok import Logger
 from ok.core.screenshot import Screenshot
@@ -21,7 +20,6 @@ def install_screenshot_sidecar_patch():
 
     original = Screenshot.generate_screen_shot
 
-    @wraps(original)
     def generate(self, frame, ui_dict, folder, name, show_box, frame_box, processor=None):
         if not folder or not show_box or not ui_dict:
             return original(self, frame, ui_dict, folder, name, show_box, frame_box, processor)
@@ -39,5 +37,6 @@ def install_screenshot_sidecar_patch():
                 logger.warning(f"write box sidecar failed: {sidecar} ({exc})")
         return filename
 
-    cast(Any, Screenshot).generate_screen_shot = generate
+    update_wrapper(generate, original)
+    Screenshot.generate_screen_shot = generate
     _PATCH_INSTALLED = True

@@ -7,17 +7,16 @@ from itertools import count, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from typing import Any, cast
 from unittest.mock import MagicMock, Mock, call, patch
 
 import cv2
 from ok import CaptureException, TriggerTask, og
 from ok.core.task_manager import TaskManager
-from ok.feature.FeatureSet import FeatureSet
 from ok.util.config import Config
 
 from src.config import config
 from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
+from tests.helpers import load_split_features
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TREASURE_FRAME = FIXTURES.parents[1] / "ok_templates" / "screenshot_20260917_232643.png"
@@ -53,7 +52,7 @@ class TestMinigameTriggers(unittest.TestCase):
         frame = cv2.imread(str(TREASURE_FRAME))
         self.assertIsNotNone(frame)
         assert frame is not None
-        self.executor.feature_set = FeatureSet(debug=False, coco_json=cast(Any, None), **config["template_matching"])
+        self.executor.feature_set = load_split_features()
         self.executor.device_manager.supported_ratio = 16 / 9
         self.executor.method.height, self.executor.method.width = frame.shape[:2]
         self.executor.nullable_frame.return_value = frame

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import copy
 from collections import OrderedDict
-from typing import Any
+from collections.abc import Mapping
 
-from ok import ConfigOption, Icon
+from ok import BaseTask, ConfigOption, Icon
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.cards import SettingRow
 from ok.ui.qt.kit.inputs import ComboBox
@@ -13,7 +13,9 @@ from ok.ui.qt.settings.config_section import ConfigSection
 from ok.ui.qt.widget.CustomTab import CustomTab
 from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
+from src.core.task_config import TaskConfigValue, coerce_override_value
 from src.tasks.account.account_scope_store import (
+    AccountOverrideStore,
     load_overrides,
     parse_account_list_text,
     sync_account_list_text,
@@ -26,7 +28,7 @@ _EDITOR_CARD_CACHE_MAX = 16
 class InMemoryConfig(dict):
     """A lightweight config object used by ConfigSection for account overrides."""
 
-    def __init__(self, initial: dict[str, Any], defaults: dict[str, Any]):
+    def __init__(self, initial: Mapping[str, TaskConfigValue], defaults: Mapping[str, TaskConfigValue]):
         super().__init__(initial)
         self.default = defaults
 
@@ -45,8 +47,12 @@ class AccountConfigTab(CustomTab):
         self._loaded_once = False
         self._building = False
 
-        self.overrides_data: dict[str, Any] = {"accounts": {}}
-        self.task_map: dict[str, Any] = {}
+        self.overrides_data: AccountOverrideStore = {
+            "account_list_text": "",
+            "account_registry": {},
+            "accounts": {},
+        }
+        self.task_map: dict[str, BaseTask] = {}
         self.current_virtual_config: InMemoryConfig | None = None
         self.current_task = None
         self.current_account_key = ""
@@ -302,47 +308,6 @@ class AccountConfigTab(CustomTab):
             return {str(key) for key in value}
         return set()
 
-    @staticmethod
-    def _coerce_like(base_value, override_value):
-        """Coerce override_value to match the type of base_value."""
-        if base_value is None or override_value is None:
-            return override_value
-        if isinstance(base_value, bool):
-            if isinstance(override_value, bool):
-                return override_value
-            if isinstance(override_value, str):
-                v = override_value.strip().lower()
-                if v in {"true", "1", "yes", "on"}:
-                    return True
-                if v in {"false", "0", "no", "off"}:
-                    return False
-            return base_value
-        if isinstance(base_value, int) and not isinstance(base_value, bool):
-            if isinstance(override_value, int):
-                return override_value
-            if isinstance(override_value, str):
-                try:
-                    return int(override_value.strip())
-                except ValueError:
-                    return base_value
-            return base_value
-        if isinstance(base_value, float):
-            if isinstance(override_value, (int, float)):
-                return float(override_value)
-            if isinstance(override_value, str):
-                try:
-                    return float(override_value.strip())
-                except ValueError:
-                    return base_value
-            return base_value
-        if isinstance(base_value, list):
-            if isinstance(override_value, list):
-                return override_value
-            return base_value
-        if isinstance(base_value, str):
-            return str(override_value)
-        return override_value
-
     def _editor_card_key(self, account_key: str, task_class: str) -> str:
         return f"{account_key}::{task_class}"
 
@@ -368,7 +333,7 @@ class AccountConfigTab(CustomTab):
             if key in whitelist or isinstance(default_value, (bool, int, float, str, list)):
                 value = task_override.get(key, default_value)
                 defaults[key] = default_value
-                initial[key] = value
+                initial[key] = coerce_override_value(default_value, value)
                 editable_keys.append(key)
 
         return InMemoryConfig(initial, defaults), editable_keys

@@ -1,10 +1,7 @@
 """按启用开关识别前台的小游戏，并交给对应玩法处理。"""
 
-import threading
+from ok import CaptureException
 
-from ok import CaptureException, TriggerTask
-
-from src.core.base_game_task import BaseGameTask
 from src.core.config_migration import migrate_minigame_config
 from src.core.game_window import matches_window_sample
 from src.icons import Icons
@@ -13,7 +10,7 @@ from src.tasks.trigger.auto_rhythm_task import RhythmGameplayMixin
 from src.tasks.trigger.treasure_unlock_task import TreasureUnlockGameplayMixin
 
 
-class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGameplayMixin, BaseGameTask, TriggerTask):
+class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGameplayMixin):
     games = ("祖赞卡之梯", "音游", "宝箱开锁")
 
     def __init__(self, *args, **kwargs):
@@ -27,11 +24,6 @@ class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGa
             "音游": {"sub_configs": {True: ["输入延迟 (ms)"]}},
             "宝箱开锁": {"sub_configs": {True: ["画调试框"]}},
         })
-        self._active_game = None
-        self._last_game = None
-        self._stalled_frame = None
-        self._destroyed = False
-        self._key_lock = threading.RLock()
         self._init_jenga()
         self._init_rhythm()
         self._init_treasure()
@@ -39,11 +31,6 @@ class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGa
     def load_config(self):
         migrate_minigame_config()
         super().load_config()
-
-    def _can_input(self, hwnd):
-        return (not self._destroyed
-                and (self._active_game is None or self.config[self._active_game])
-                and self.can_input_in_foreground(hwnd))
 
     def run(self):
         if not any(self.config[game] for game in self.games):

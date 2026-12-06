@@ -15,8 +15,7 @@ from __future__ import annotations
 import time
 from contextlib import nullcontext
 from enum import Enum
-from functools import wraps
-from typing import Any, cast
+from functools import update_wrapper
 
 import win32gui
 from ok import Logger, og
@@ -25,6 +24,7 @@ from ok.feature.Box import relative_box
 
 from src.core.game_window import ManualCaptureError, foreground_capture_window
 from src.data.feature_list import FeatureList
+from src.patches.startup_patches import patch_attr
 
 logger = Logger.get_logger(__name__)
 
@@ -188,7 +188,6 @@ def install_start_login_page_patch():
     original_wait_until_device_ready = StartController._wait_until_device_ready
     original_check_device_error = StartController.check_device_error
 
-    @wraps(original_start_device)
     def start_device(self, initial_refresh_done=False):
         dm = og.device_manager
         device = dm.get_preferred_device() if dm is not None else None
@@ -200,7 +199,6 @@ def install_start_login_page_patch():
         finally:
             self._wait_login_page_after_ready = previous
 
-    @wraps(original_wait_until_device_ready)
     def wait_until_device_ready(self, refresh_first=True):
         if not original_wait_until_device_ready(self, refresh_first=refresh_first):
             return False
@@ -209,7 +207,6 @@ def install_start_login_page_patch():
             return self._wait_until_login_page()
         return True
 
-    @wraps(original_check_device_error)
     def check_device_error(self):
         if not getattr(self, "_wait_login_page_after_ready", False):
             return original_check_device_error(self)
@@ -220,15 +217,18 @@ def install_start_login_page_patch():
         except ManualCaptureError:
             return self.tr("Capture failed, please check game window")
 
-    target = cast(Any, StartController)
-    target.LOGIN_PAGE_POLL_INTERVAL = LOGIN_PAGE_POLL_INTERVAL
-    target.LOGIN_PAGE_REFRESH_INTERVAL = LOGIN_PAGE_REFRESH_INTERVAL
-    target.LOGIN_PAGE_ERROR_LOG_INTERVAL = LOGIN_PAGE_ERROR_LOG_INTERVAL
-    target.LOGIN_PAGE_CAPTURE_BUSY_WAIT = LOGIN_PAGE_CAPTURE_BUSY_WAIT
-    target._wait_until_login_page = _wait_until_login_page
-    target._wait_until_device_ready = wait_until_device_ready
-    target.check_device_error = check_device_error
-    target.start_device = start_device
+    update_wrapper(start_device, original_start_device)
+    update_wrapper(wait_until_device_ready, original_wait_until_device_ready)
+    update_wrapper(check_device_error, original_check_device_error)
+
+    patch_attr(StartController, "LOGIN_PAGE_POLL_INTERVAL", LOGIN_PAGE_POLL_INTERVAL)
+    patch_attr(StartController, "LOGIN_PAGE_REFRESH_INTERVAL", LOGIN_PAGE_REFRESH_INTERVAL)
+    patch_attr(StartController, "LOGIN_PAGE_ERROR_LOG_INTERVAL", LOGIN_PAGE_ERROR_LOG_INTERVAL)
+    patch_attr(StartController, "LOGIN_PAGE_CAPTURE_BUSY_WAIT", LOGIN_PAGE_CAPTURE_BUSY_WAIT)
+    patch_attr(StartController, "_wait_until_login_page", _wait_until_login_page)
+    StartController._wait_until_device_ready = wait_until_device_ready
+    StartController.check_device_error = check_device_error
+    StartController.start_device = start_device
 
     _PATCH_INSTALLED = True
     logger.info("start_login_page_patch installed")

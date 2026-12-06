@@ -605,7 +605,7 @@ self.wait_action_result(
 
 ### 计时用 `active_time()`
 
-暂停感知——脚本暂停期间不消耗 `time_out`。这受 `BaseGameTask` 覆写。
+`BaseGameTask` 继承 `FrameworkOverrideMixin` 的暂停计时逻辑。脚本暂停期间，`time_out` 计时冻结。
 
 ### 条件命中与动作之间会重取一帧
 

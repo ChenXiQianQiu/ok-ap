@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack
 from math import inf
 from threading import Lock
-from typing import TYPE_CHECKING, Any, NoReturn, overload
+from typing import TYPE_CHECKING, NoReturn, overload
 
 from ok import BaseScene, TaskDisabledException, WaitFailedException
 
@@ -61,7 +61,7 @@ class Combat:
     def __init__(
         self,
         task: BaseGameTask,
-        meta: dict[str, Any] | None = None,
+        meta: Mapping[str, object] | None = None,
         *,
         team_manager: TeamManager | None = None,
         detect_in_combat: Callable[[], bool] | None = None,
@@ -373,6 +373,9 @@ class Combat:
         visible_since = self.task.active_time()
         # 演出时无法切人，给界面恢复留出有上限的额外时间。
         for frame in self.task.loop(time_out=self.switch_char_time_out + self.HUD_HIDE_TIMEOUT, raise_if_time_out=False):
+            if frame is None:
+                visible_since = None
+                continue
             observed = self.update_state(frame)
             now = self.task.active_time()
             if visible_since is not None:
@@ -399,7 +402,9 @@ class Combat:
         self.raise_not_in_combat(f"failed switch chars {current} -> {target}", error_type=SwitchTimeoutException)
 
     def wait_combat(self, time_out: float = 10.0, raise_if_not_found: bool = True) -> bool:
-        for _ in self.task.loop(time_out=time_out, raise_if_time_out=False):
+        for frame in self.task.loop(time_out=time_out, raise_if_time_out=False):
+            if frame is None:
+                continue
             if self.in_combat():
                 return True
             self.on_wait_combat_tick()
@@ -413,7 +418,16 @@ class Combat:
         """每次调度前提供新帧及更新后的队伍状态，直到本场战斗结束。"""
         if not self.state.active:
             return
+        missing_since = None
         for frame in self.task.loop(time_out=inf):
+            if frame is None:
+                now = self.task.active_time()
+                if missing_since is None:
+                    missing_since = now
+                elif now - missing_since >= self.HUD_HIDE_TIMEOUT:
+                    raise WaitFailedException("Timed out waiting for a combat frame")
+                continue
+            missing_since = None
             self.update_state(frame)
             if not self.in_combat():
                 if self.is_char_dead():

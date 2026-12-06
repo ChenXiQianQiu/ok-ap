@@ -1,15 +1,15 @@
 import json
 import unittest
 from pathlib import Path
-from typing import Any, cast
 
 import cv2
 import numpy as np
-from ok.feature.FeatureSet import FeatureSet, crop_filename
+from ok.feature.FeatureSet import crop_filename
 from PIL import Image
 
 from src.config import config
 from src.data.feature_list import FeatureList
+from tests.helpers import load_split_features
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "ok_templates"
@@ -54,7 +54,7 @@ class TestTemplateSources(unittest.TestCase):
         export_dir = ROOT / matching["template_folder"]
         self.assertEqual(export_dir, ROOT / "assets" / "templates")
         self.assertFalse((export_dir.parent / "coco_annotations.json").exists(), "插件会自动发现旧运行时图集")
-        features = FeatureSet(debug=False, coco_json=cast(Any, None), **matching)
+        features = load_split_features(matching)
         expected_files = set()
         for annotation in annotations:
             name = names[annotation["category_id"]]

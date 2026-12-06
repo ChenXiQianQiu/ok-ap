@@ -1,8 +1,6 @@
 from concurrent.futures import CancelledError
-from typing import Any, cast
 
 from ok import Icon, TaskDisabledException
-from ok.core.events import communicate
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
@@ -18,7 +16,7 @@ from src.interaction.mouse import active_and_send_mouse_delta
 from src.route.base_scheduler import RoutePause
 from src.route.registry import route_labels
 from src.route.store import DisconnectedSegment, route_store
-from src.route.task import RecordingControl
+from src.route.task import RecordingControl, task_event_signal
 from src.tasks.onetime.run_route_task import RunRouteTask
 
 
@@ -171,12 +169,12 @@ class RouteTab(CustomTab):
 
     def showEvent(self, event):
         super().showEvent(event)
-        cast(Any, communicate).task.connect(self._buttons)
+        task_event_signal().connect(self._buttons)
         if self.job is None:
             self._refresh()
 
     def hideEvent(self, event):
-        cast(Any, communicate).task.disconnect(self._buttons)
+        task_event_signal().disconnect(self._buttons)
         super().hideEvent(event)
 
     def changeEvent(self, event):
@@ -306,9 +304,9 @@ class RouteTab(CustomTab):
                     return
                 if not task.single_route_key or (not task.enabled and not start_pending(task)):
                     task.single_route_key = None
-                    cast(Any, communicate).task.disconnect(clear_request)
+                    task_event_signal().disconnect(clear_request)
 
-            cast(Any, communicate).task.connect(clear_request)
+            task_event_signal().connect(clear_request)
             try:
                 start_task(task, self)
             finally:

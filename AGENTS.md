@@ -55,6 +55,7 @@
 - **改动本仓库代码前**：先看[开发指南中的目录职责表](docs/dev/development.md#目录职责)，确认这段逻辑该放哪一层哪个目录；
   不要顺手重构、不要为凑数量拆文件。若本机有 `.claude/skills/azurpromilia-project-architecture`，
   它以更细的粒度记录了目录职责、分层判断与已有能力清单（记得同步更新，见 `AGENTS.md` 顶部说明）。
+- 任务配置的类型和转换规则集中在 `src/core/task_config.py`。存储和界面从这里导入共享类型。读取任务配置时按需使用 `get_config_bool`、`get_config_int`、`get_config_float`、`get_config_str` 或 `get_config_list`，传入业务默认值。
 
 ## 配置键名修改（重要）
 
@@ -87,11 +88,11 @@
 
 ## 循环与重试规范（`self.loop`）
 
-在任务或 Mixin 中进行**带超时的轮询、重试或多帧检测**时，**严禁裸写** `while self.active_time() - start < time_out:`、`while time.monotonic() < deadline:` 并手动 `self.next_frame()`，**必须统一使用 `self.loop`**（定义于 `BaseGameTask`）：
+在任务或 Mixin 中进行**带超时的轮询、重试或多帧检测**时，**严禁裸写** `while self.active_time() - start < time_out:`、`while time.monotonic() < deadline:` 并手动 `self.next_frame()`，**必须统一使用 `self.loop`**。`BaseGameTask` 从 `src/core/base_mixin/framework_override_mixin.py` 的 `FrameworkOverrideMixin` 继承该方法。
 
 - **特性保障**：
   1. **暂停感知（Pause-aware）**：基于 `self.active_time()` 计算活跃耗时，任务被用户暂停期间计时自动冻结，避免无谓超时。
-  2. **自动取帧驱动**：`yield_frame=True`（默认）时每次迭代自动调用并产出下一帧（`self.next_frame()`），循环体内无需手动取帧。若不需要帧（或动作内部自行取帧），传 `yield_frame=False`（产出 `None`）。
+  2. **自动取帧驱动**。`yield_frame=True`（默认）时每次迭代调用 `self.next_frame()`。框架取帧超时可能返回 `None`，使用画面前先判空，按业务跳过、重置连续观测或停止操作。若动作内部自行取帧，传 `yield_frame=False`，每轮产出 `None`。
   3. **超时行为可控**：
      - `raise_if_time_out=True`（默认）：循环超时未提前 `break`/`return` 时抛出 `TimeoutError('Loop time out.')`。
      - `raise_if_time_out=False`：超时后正常退出循环，可在循环后执行兜底逻辑或抛出业务异常（如 `WaitFailedException`）。
@@ -101,13 +102,15 @@
   ```python
   # 模式 A（最常用）：默认取帧，找到目标即 break，超时自动抛 TimeoutError
   for frame in self.loop(time_out=10):
+      if frame is None:
+          continue
       if target := self.find_one(FeatureList.some_btn, frame=frame):
           self.click(target)
           break
 
   # 模式 B：超时后执行特定兜底或抛业务异常（WaitFailedException）
   for frame in self.loop(time_out=10, raise_if_time_out=False):
-      if self._check_success(frame):
+      if frame is not None and self._check_success(frame):
           return
   raise WaitFailedException("操作超时")
 

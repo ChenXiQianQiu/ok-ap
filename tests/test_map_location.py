@@ -41,7 +41,7 @@ class TestMapLocation(unittest.TestCase):
         assert button is not None
         view = locate_map_view(centered)
         self.assertIsNone(locate_player(edge, view))
-        task = Mock()
+        task = Mock(spec=MapMixin)
         task.loop.return_value = [edge, centered, centered]
         with patch("src.core.base_mixin.map_mixin.locate_map_view", return_value=view):
             position = MapMixin._read_map_position(task)
@@ -96,9 +96,32 @@ class TestMapLocation(unittest.TestCase):
 
 
 class TestMapDecisions(unittest.TestCase):
+    def test_missing_frame_breaks_position_confirmation(self):
+        task = Mock(spec=MapMixin)
+        frame = np.zeros((36, 64, 3), np.uint8)
+        task.loop.return_value = [frame, None, frame, frame]
+        task.active_time.return_value = 0.0
+        pose = SimpleNamespace(area_id=100000, x=2, z=3, heading_deg=0)
+        with (
+            patch("src.core.base_mixin.map_mixin.locate_map_view", autospec=True) as locate,
+            patch("src.core.base_mixin.map_mixin.locate_player", autospec=True, return_value=pose),
+        ):
+            self.assertIs(MapMixin._read_map_position(task), pose)
+        self.assertEqual(locate.call_count, 3)
+        self.assertTrue(all(call.args[0] is frame for call in locate.call_args_list))
+
+    def test_missing_frames_never_trigger_map_input(self):
+        task = Mock(spec=MapMixin)
+        task.loop.return_value = [None, None]
+        with self.assertRaises(MapUnavailableError):
+            MapMixin._return_map_hud(task)
+        task._map_hud.assert_not_called()
+        task._map_text.assert_not_called()
+        task.send_key.assert_not_called()
+
     @patch("src.core.base_mixin.map_mixin.locate_map_view")
     def test_blocked_pan_changes_origin_before_zoom_and_resets_after_motion(self, locate):
-        task = Mock()
+        task = Mock(spec=MapMixin)
         frame = SimpleNamespace(shape=(1080, 1920, 3))
         task.loop.return_value = [frame] * 5
         area = map_catalog()[100000]
@@ -128,7 +151,7 @@ class TestMapDecisions(unittest.TestCase):
         visible = MapView(area, 1.03, px - 1600 * 1.03, py - 540 * 1.03, 50, 0.1)
         for zoom_works in (True, False):
             with self.subTest(zoom_works=zoom_works):
-                task = Mock()
+                task = Mock(spec=MapMixin)
                 task.loop.return_value = [SimpleNamespace(shape=(1080, 1920, 3))] * 20
                 locate.side_effect = [blocked] * 4 + [visible if zoom_works else blocked]
                 if zoom_works:
@@ -141,7 +164,7 @@ class TestMapDecisions(unittest.TestCase):
                 task.click_relative.assert_called_once_with(0.393, 0.933, after_sleep=0.45)
 
     def test_position_retries_blocked_pan_even_without_terrain_registration(self):
-        task = Mock()
+        task = Mock(spec=MapMixin)
         frame = np.zeros((36, 64, 3), np.uint8)
         task.loop.return_value = [frame] * 4
         task.active_time.side_effect = [0, 4, 8]
@@ -157,7 +180,7 @@ class TestMapDecisions(unittest.TestCase):
         task.click_relative.assert_not_called()
 
     def test_remeasure_after_occlusion_needs_two_consistent_frames(self):
-        task = Mock()
+        task = Mock(spec=MapMixin)
         frame = np.zeros((36, 64, 3), np.uint8)
         shifted = frame.copy()
         shifted[5:20, 10:35] = 255
@@ -178,7 +201,7 @@ class TestMapDecisions(unittest.TestCase):
     @patch("src.core.base_mixin.map_mixin.locate_map_view")
     def test_only_explicit_region_lock_is_classified_as_locked(self, locate):
         area = map_catalog()[101000]
-        task = Mock()
+        task = Mock(spec=MapMixin)
         task.loop.side_effect = lambda **kwargs: iter([object()])
         lock = Box(700, 500, 80, 24, name="未解锁")
         task._map_text.return_value = [lock]
@@ -196,7 +219,7 @@ class TestMapDecisions(unittest.TestCase):
 
     def test_confirm_identity_before_travel_or_lock(self):
         point = map_catalog()[101000].waypoint(1010007)
-        task = Mock()
+        task = Mock(spec=MapMixin)
         task._map_names.side_effect = lambda kind, entry: [entry.name]
         task._reveal_waypoint.return_value = (400, 400)
         task.loop.side_effect = lambda **kwargs: iter([object(), object()])
@@ -238,7 +261,7 @@ class TestMapDecisions(unittest.TestCase):
     def test_disabled_travel_label_does_not_trigger_travel(self):
         area = map_catalog()[101000]
         point = area.waypoint(1010007)
-        task = Mock()
+        task = Mock(spec=MapMixin)
         task._map_names.side_effect = lambda kind, entry: [entry.name]
         task._reveal_waypoint.return_value = (400, 400)
         frame = np.zeros((1080, 1920, 3), np.uint8)
@@ -258,7 +281,7 @@ class TestMapDecisions(unittest.TestCase):
         assert point.spawn_xz is not None
         for observed_area, dx in [(100000, 0), (200000, 5), (200000, 0)]:
             with self.subTest(observed_area=observed_area, displacement=dx):
-                task = Mock()
+                task = Mock(spec=MapMixin)
                 pos = SimpleNamespace(area_id=observed_area, x=point.spawn_xz[0] + dx, z=point.spawn_xz[1])
                 task.get_player_position.return_value = pos
                 if observed_area == 200000 and dx == 0:
