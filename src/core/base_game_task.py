@@ -1,10 +1,8 @@
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
-import cv2
-
-from ok import BaseTask, TaskDisabledException, TriggerTask, WaitFailedException, CannotFindException
+from ok import BaseTask, CannotFindException, TaskDisabledException, TriggerTask, WaitFailedException
 
 from src.config import config as app_config
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
@@ -14,12 +12,12 @@ from src.core.base_mixin.ui_mixin import UIMixin
 from src.core.config_migration import migrate_config_file_keys, migrate_config_values, migrate_trigger_task_config
 from src.core.game_window import find_game_hwnd
 from src.data.feature_list import FeatureList
-from src.data.page import PageNotFoundError, page_main
 from src.data.lang import get_lang_accessor
+from src.data.page import PageNotFoundError, page_main
 from src.image.button_detector import ButtonThresholds
-from src.image.hsv_config import HSVRange
 from src.image.frame_processes import make_hsv_isolator
-from src.image.stability import perceptual_hash, hamming_distance
+from src.image.hsv_config import HSVRange
+from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.screen_position import ScreenPosition
 
 # 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
@@ -232,7 +230,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
             return None
         if hasattr(locale_obj, "name"):
             try:
-                name_attr = getattr(locale_obj, "name")
+                name_attr = locale_obj.name
                 value = name_attr() if callable(name_attr) else name_attr
                 if value:
                     return str(value)
@@ -269,10 +267,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         - 根据配置 `发生异常时终止游戏` 决定是继续（记录日志）还是终止（记录并不抛出）
         - 对于 `TaskDisabledException` 总是重新抛出以便上层处理
         """
-        try:
+        with suppress(Exception):
             self.screenshot(prefix)
-        except Exception:
-            pass
 
         if not self.config.get("发生异常时终止游戏", False):
             self.log_info("发生异常，继续游戏", notify=True)
@@ -287,10 +283,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
     def mark_task_failure(self, message: str, task_name: str | None = None):
         """统一标记任务失败消息，并截图（包含时间和任务名称）。"""
         name = task_name or getattr(self, "current_task", None) or "UnknownTask"
-        try:
+        with suppress(Exception):
             self.screenshot(f"fail_{name}")
-        except Exception:
-            pass
         self.log_info(str(message))
 
     def _ensure_main(self, esc, time_out=30.0):
@@ -422,10 +416,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         # 3. 为所有配置项补充默认值（安全处理）
         for group_items in groups.values():
             for item in group_items:
-                if isinstance(item, str):
-                    key = item
-                else:
-                    key = str(item)
+                key = item if isinstance(item, str) else str(item)
 
                 if key not in self.default_config:
                     if hasattr(self, "config") and self.config is not None and key in self.config:

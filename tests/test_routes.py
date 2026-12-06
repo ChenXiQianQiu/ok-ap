@@ -441,9 +441,11 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
         task.config = {"路线队列": [key, "next"], "循环运行": True}
         task.run_route = Mock(side_effect=lambda _: setattr(task, "_paused", True))
         task.executor.sleep.side_effect = TaskDisabledException()
-        with patch("src.tasks.onetime.run_route_task.route_store", self.store):
-            with self.assertRaises(TaskDisabledException):
-                task.run()
+        with (
+            patch("src.tasks.onetime.run_route_task.route_store", self.store),
+            self.assertRaises(TaskDisabledException),
+        ):
+            task.run()
         task.run_route.assert_called_once()
         task.executor.sleep.assert_called_once()
 

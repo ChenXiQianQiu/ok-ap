@@ -27,7 +27,7 @@ def _has_challenge_timer(frame):
     stats = cv2.connectedComponentsWithStats(white)[2][1:]
     digits = sorted((x, x + w) for x, y, w, h, area in stats
                     if 14 <= y <= 21 and 3 <= w <= 14 and 13 <= h <= 20 and area >= 16)
-    for a, b, c, d in zip(digits, digits[1:], digits[2:], digits[3:]):
+    for a, b, c, d in zip(digits, digits[1:], digits[2:], digits[3:], strict=False):
         if 1 <= b[0] - a[1] <= 8 and 7 <= c[0] - b[1] <= 17 and 1 <= d[0] - c[1] <= 8:
             return True
     return False

@@ -14,9 +14,9 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLineEdit, QListWidget
 
 from src.data.game_map import map_catalog
 from src.interaction.mouse import active_and_send_mouse_delta
-from src.route.store import DisconnectedSegment, route_store
 from src.route.base_scheduler import RoutePause
 from src.route.registry import route_labels
+from src.route.store import DisconnectedSegment, route_store
 from src.route.task import RecordingControl
 from src.tasks.onetime.run_route_task import RunRouteTask
 

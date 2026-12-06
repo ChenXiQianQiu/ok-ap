@@ -31,8 +31,8 @@ from src.combat import (
     SlotState,
     SwitchPriority,
     TeamManager,
+    registry,
 )
-from src.combat import registry
 from src.combat.team_manager import TeamSlot
 from src.core.base_game_task import BaseGameTask
 from src.image.combat_hud import BossState
