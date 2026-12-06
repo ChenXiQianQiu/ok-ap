@@ -7,6 +7,8 @@ import numpy as np
 
 from src.image.team_portraits import valid_frame
 
+BOSS_BAR_WIDTH = 610
+
 
 def hud_crop(frame, left, top, right, bottom):
     height, width = frame.shape[:2]
@@ -73,7 +75,8 @@ def _has_enemy_bar(frame):
 
 
 def battle_visible(frame):
-    return valid_frame(frame) and (_has_challenge_timer(frame) or _has_enemy_bar(frame))
+    # 残血首领的红条可能只剩几个像素，扣血闪光还会把它完全盖住。此时外框仍然可见。
+    return valid_frame(frame) and (_boss_bar(frame) is not None or _has_challenge_timer(frame) or _has_enemy_bar(frame))
 
 
 def on_foot_attack_visible(frame):
@@ -107,17 +110,24 @@ def _shield_prompt(frame):
     return bool(strokes > 177 and strokes - backdrop > 14)
 
 
+def _bar_edge_coverage(rim, inside, contrast):
+    # 整条边使用同一对扫描行。逐列挑亮暗像素会把草地等细碎纹理拼成横线。
+    bright = rim[rim.mean(axis=1).argmax()]
+    dark = inside[inside.mean(axis=1).argmin()]
+    return np.mean(bright - dark > contrast)
+
+
 def _boss_bar(frame):
     if not valid_frame(frame):
         return None
-    bar = hud_crop(frame, 655, 75, 1265, 150)
+    bar = hud_crop(frame, 655, 75, 655 + BOSS_BAR_WIDTH, 150)
     # 血条外框的上下亮线横贯画面，残血、扣血白条和背后的火焰都不改变它们的位置。
     gray = cv2.cvtColor(bar, cv2.COLOR_BGR2GRAY).astype(np.int16)
-    top = gray[13:16].max(axis=0) - gray[16:18].min(axis=0)
-    bottom = gray[31:34].max(axis=0) - gray[28:31].min(axis=0)
+    if _bar_edge_coverage(gray[13:16], gray[16:18], 10) < .42:
+        return None
     b, g, r = bar[22, :60].astype(np.int16).T
     red_fill = np.mean((r > 180) & (r - g > 80) & (r - b > 90)) > .70
-    if np.mean(top > 10) < .42 or (np.mean(bottom > 12) < .64 and not red_fill):
+    if not red_fill and _bar_edge_coverage(gray[31:34], gray[28:31], 12) < .64:
         return None
     return bar
 

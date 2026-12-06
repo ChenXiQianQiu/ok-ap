@@ -55,6 +55,8 @@ class Combat:
     """管理一支队伍的战斗。默认在入战时读取所选方案，显式传入 meta 可固定打法。"""
 
     FREEZE_HISTORY_WINDOW = 60.0
+    HUD_HIDE_TIMEOUT = 6.0
+    COMBAT_EXIT_DELAY = 0.8
 
     def __init__(
         self,
@@ -77,6 +79,7 @@ class Combat:
         self.chars: list[BaseChar] = []
         self._detector = detect_in_combat if detect_in_combat is not None else getattr(task, "detect_in_combat", None)
         self._last_battle_hud = -inf
+        self._exit_check_since: float | None = None
         self.combat_end_condition: Callable[[], bool] | None = None
         self.sleep_check_interval = 0.4
         self.switch_char_time_out = 5.0
@@ -119,20 +122,30 @@ class Combat:
         if missing:
             raise CombatTeamError(f"Required character missing from detected team: {', '.join(sorted(missing))}")
 
+    def _record_battle_hud(self) -> None:
+        self._last_battle_hud = self.task.active_time()
+        self._exit_check_since = self._last_battle_hud
+
     def detect_in_combat(self) -> bool:
         """场景可覆盖默认的委托倒计时与敌方血条判据。"""
         if self._detector is not None:
             return self._detector()
         frame = self.task.frame
-        now = self.task.active_time()
         if battle_visible(frame):
-            self._last_battle_hud = now
+            self._record_battle_hud()
             return True
         if not self.state.active:
             return False
-        # 星决技演出隐藏整个 HUD。队伍仍可见时只容忍短暂的转镜头和换波。
-        hud_visible, _, _ = self.team_manager.team_state(frame)
-        return now - self._last_battle_hud < (0.8 if hud_visible else 6.0)
+        now = self.task.active_time()
+        hud_visible, _, count = self.team_manager.team_state(frame)
+        if not hud_visible or count < len(self.chars):
+            # 演出中偶尔能读到单个槽位。始终从最后一次看到敌人计时，避免闪烁无限续期。
+            self._exit_check_since = None
+            return now - self._last_battle_hud < self.HUD_HIDE_TIMEOUT
+        # 队伍可能先于首领血条恢复，演出时间不能算进正常画面的脱战确认时间。
+        if self._exit_check_since is None:
+            self._exit_check_since = now
+        return now - self._exit_check_since < self.COMBAT_EXIT_DELAY
 
     def detect_enter_combat(self) -> bool:
         return self.detect_in_combat()
@@ -356,8 +369,17 @@ class Combat:
         self.slot_state(target)
         current = self.get_current_char()
         last_send = -1.0
-        for frame in self.task.loop(time_out=self.switch_char_time_out, raise_if_time_out=False):
+        remaining = self.switch_char_time_out
+        visible_since = self.task.active_time()
+        # 演出时无法切人，给界面恢复留出有上限的额外时间。
+        for frame in self.task.loop(time_out=self.switch_char_time_out + self.HUD_HIDE_TIMEOUT, raise_if_time_out=False):
             observed = self.update_state(frame)
+            now = self.task.active_time()
+            if visible_since is not None:
+                remaining -= now - visible_since
+            visible_since = now if observed is not None else None
+            if remaining <= 0 and observed is not target:
+                break
             if self.handle_frame_action():
                 self.check_combat()
                 continue
@@ -371,7 +393,6 @@ class Combat:
             if target.wait_switch():
                 self.sleep(self.switch_poll_interval)
                 continue
-            now = self.task.active_time()
             if last_send < 0 or now - last_send >= self.switch_key_interval:
                 self.send_switch_char_key(target)
                 last_send = now

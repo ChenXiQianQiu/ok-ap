@@ -2,7 +2,7 @@
 
 from src.combat import Combat, CombatTeamError
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
-from src.image.combat_hud import battle_visible, boss_health_width
+from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
 from src.image.kibo_hunt import has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
 from src.image.route_navigation import minimap_heading
 from src.image.team_portraits import read_team_hud
@@ -18,7 +18,7 @@ class ShinyRouteCombat(Combat):
     def detect_in_combat(self):
         # A neutral Kibo's lock star is visible before any attack reveals its HP.
         if has_kibo_target_lock(self.task.frame):
-            self._last_battle_hud = self.task.active_time()
+            self._record_battle_hud()
             return True
         return super().detect_in_combat()
 
@@ -35,9 +35,12 @@ class ShinyRouteCombat(Combat):
             width = boss_health_width(self.task.frame)
             if width is not None:
                 # A single bright attack can obscure half the bar.
-                confirmed = max(width, self._previous_health or width)
+                previous = self._previous_health or width
+                confirmed = max(width, previous)
                 self._previous_health = width
-                if self._lowest_health is None:
+                # A multi-bar boss refills the bar between phases. Require two
+                # readings over half a bar higher. Only subsequent damage buys time.
+                if self._lowest_health is None or min(width, previous) - self._lowest_health > BOSS_BAR_WIDTH / 2:
                     self._lowest_health = confirmed
                 elif confirmed <= self._lowest_health - 3:
                     self._lowest_health = confirmed
