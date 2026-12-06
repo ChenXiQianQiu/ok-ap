@@ -2016,6 +2016,30 @@ class TestHuntSequence(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "reposition"):
                 check(168, 1265)
 
+    def test_next_boss_bar_counts_damage_but_a_refill_alone_does_not_buy_time(self):
+        for widths, still_fighting in [
+            ([19, 3, 1, 594, 566, 535, 494], True),  # 柯瑞夏换血条后持续掉血。
+            ([19, 3, 1, 594, 594, 594, 594], False),
+            ([19, 3, 1, 594, 3, 3, 3], False),  # 单帧误读。
+            ([19, 3, 1, 35, 35, 19, 19], False),  # 少量回血。
+        ]:
+            with self.subTest(widths=widths):
+                task = Mock()
+                combat = ShinyRouteCombat(task)
+                combat.state.started_at = 0.
+                combat.raise_not_in_combat = Mock(side_effect=RuntimeError("reposition"))
+                with (patch("src.route.shiny_scheduler.boss_health_width", side_effect=widths),
+                      patch("src.route.shiny_scheduler.has_kibo_target_lock", return_value=True)):
+                    for now in (1., 2., 3., 4., 5., 6.):
+                        task.active_time.return_value = now
+                        self.assertTrue(combat.on_combat_check())
+                    task.active_time.return_value = 48.
+                    if still_fighting:
+                        self.assertTrue(combat.on_combat_check())
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "reposition"):
+                            combat.on_combat_check()
+
     def test_obstructed_target_moves_before_retry_and_stops_after_both_flanks(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
