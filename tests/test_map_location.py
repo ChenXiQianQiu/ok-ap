@@ -143,11 +143,26 @@ class TestMapDecisions(unittest.TestCase):
             MapMixin._select_waypoint(task, map_catalog()[101000], point)
         self.assertNotIsInstance(exc.exception, WaypointLockedError)
 
+    def test_waypoint_titles_accept_traditional_and_mixed_ocr(self):
+        area = map_catalog()[100000]
+        for point_id, text in (
+            (1000004, "緣岩山地·星脈節點"),
+            (1000013, "沐風小徑·簡易節點"),
+            (1000013, "沐风小徑・简易節點"),
+        ):
+            with self.subTest(text=text):
+                point = area.waypoint(point_id)
+                title = Box(0, 0, 200, 24, name=text)
+                others = [p.name for p in area.waypoints if p.id != point_id]
+                self.assertIs(_named_box([title], [point.name], others), title)
+
     def test_overlapping_rows_require_unique_target(self):
         labels = [Mock(), Mock()]
         labels[0].name, labels[1].name = "追踪目标", "缤纷巡游团·简易节点"
         self.assertIs(_named_box(labels, [labels[1].name]), labels[1])
         self.assertIsNone(_named_box([labels[1], labels[1]], [labels[1].name]))
+        labels[0].name = "繽紛巡遊團·簡易節點"
+        self.assertIsNone(_named_box(labels, [labels[1].name]))
         labels[0].name, labels[1].name = "委托·夏露露村", "夏露露村"
         self.assertIsNone(_named_box([labels[0]], ["夏露露村"], ["委托·夏露露村"]))
         self.assertIs(_named_box(labels, ["夏露露村"], ["委托·夏露露村"]), labels[1])
