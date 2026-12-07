@@ -148,6 +148,11 @@ class ShinyScheduler(DefaultScheduler):
             engaged |= fought
             if fought:
                 frame = self._wait_for_field_after_combat()
+                # Handle a visible follow-up before turning, even on the last view.
+                # Leave obstacle recovery to the initial search so a blocked follow-up cannot restart the route.
+                has_follow_up = self.has_target_lock(frame) or battle_visible(frame)
+                if has_follow_up and self.combat.combat_once(raise_if_not_found=False):
+                    frame = self._wait_for_field_after_combat()
             if side == 3:
                 break
             if fought:
