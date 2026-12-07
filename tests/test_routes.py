@@ -2120,6 +2120,17 @@ class TestHuntSequence(unittest.TestCase):
         frame[98:387, 352:477] = cv2.imread(str(FIXTURES / "kibo/combat_glow.webp"))
         self.assertFalse(has_kibo_target_lock(frame))
 
+    def test_airborne_lock_at_top_edge_excludes_side_hud(self):
+        sample = cv2.imread(str(FIXTURES / "kibo/upper_lock.png"))
+        assert sample is not None, "Missing upper-edge lock fixture"
+        height, width = sample.shape[:2]
+        for left, expected in ((700, True), (300, False), (1300, False)):
+            frame = np.zeros((1080, 1920, 3), np.uint8)
+            frame[:height, left:left+width] = sample
+            for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+                with self.subTest(left=left, size=size):
+                    self.assertEqual(has_kibo_target_lock(cv2.resize(frame, size)), expected)
+
     def test_xiaoyu_attacks_after_last_kibo_do_not_extend_combat(self):
         # 实机清怪后，飞花和发饰轮流出现，间隔短于脱战等待时间。
         sheet = cv2.imread(str(FIXTURES / "kibo/xiaoyu_after_combat.webp"))
