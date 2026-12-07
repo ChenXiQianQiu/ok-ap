@@ -3,10 +3,70 @@
 import logging
 import math
 import time
+from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
 
-from src.image.jenga_detector import JengaDetector
+from src.image.jenga_detector import JengaDetector, JengaPiece
+
+if TYPE_CHECKING:
+    import threading
+
+    from src.core.base_game_task import BaseGameTask
+
+    class _MinigameBase(BaseGameTask):
+        _key_lock: threading.RLock
+        _stalled_frame: tuple[int | None, np.ndarray] | None
+
+        def _can_input(self, hwnd: int | None) -> bool: ...
+else:
+    _MinigameBase = object
+
+
+class JengaPieceDict(TypedDict):
+    x: float
+    top: float
+    bottom: float
+    width: float
+    confidence: float
+    kind: str
+
+
+def _piece_dict(piece: JengaPiece) -> JengaPieceDict:
+    return {
+        "x": piece.x,
+        "top": piece.top,
+        "bottom": piece.bottom,
+        "width": piece.width,
+        "confidence": piece.confidence,
+        "kind": piece.kind,
+    }
+
+
+class JengaPrediction(TypedDict):
+    scale: float
+    flight_time: float
+    fit_errors: tuple[float, float, float]
+    coefficients: list[list[float]]
+    at: float
+    now: float
+    held: JengaPieceDict
+    target: JengaPieceDict
+    delay: float
+    relative_velocity: float
+    landing_error: float
+    timing_uncertainty: float
+    flight_uncertainty: float
+    flight_interval: tuple[float, float]
+    landing_margin: float
+    short_observation: bool
+    nominal_offset: float
+    desired_offset: float
+    handoff_direction: float | None
+    target_velocity: float
+    greedy: bool
+    measured_contact: bool
+    contact_top: float
 
 logger = logging.getLogger(__name__)
 
@@ -98,11 +158,11 @@ class JengaPlayer:
         self.saw_absence = False
         self.placement_confirmed = False
         self.last_seen = -math.inf
-        self.prediction = None
-        self.horizontal_geometry = None
-        self.handoff_direction = None
-        self.handoff_target_at = None
-        self.handoff_window = None
+        self.prediction: JengaPrediction | None = None
+        self.horizontal_geometry: tuple[float, float] | None = None
+        self.handoff_direction: float | None = None
+        self.handoff_target_at: float | None = None
+        self.handoff_window: tuple[float, float] | None = None
         self.handoff_waited = False
 
     def mark_released(self, now, piece):
@@ -207,8 +267,10 @@ class JengaPlayer:
         if self.released_at is not None:
             if now - self.released_at < 0.8:
                 return False
-            if not (self.saw_absence or self.placement_confirmed) and abs(carried.x - self.released_piece.x) < max(
-                120, carried.width
+            if (
+                not (self.saw_absence or self.placement_confirmed)
+                and self.released_piece is not None
+                and abs(carried.x - self.released_piece.x) < max(120, carried.width)
             ):
                 return False
             # BeginMovement resets the new bird's phase. Observe its first
@@ -751,8 +813,8 @@ class JengaPlayer:
             "coefficients": [bird_x.tolist(), bird_y.tolist(), tower_x.tolist()],
             "at": observed_at,
             "now": now,
-            "held": carried.__dict__,
-            "target": tower.__dict__,
+            "held": _piece_dict(carried),
+            "target": _piece_dict(tower),
             "delay": self.release_delay,
             "relative_velocity": velocity - target_velocity,
             "landing_error": landing_error,
@@ -772,7 +834,7 @@ class JengaPlayer:
         return True
 
 
-class JengaGameplayMixin:
+class JengaGameplayMixin(_MinigameBase):
     def _init_jenga(self):
         self.default_config.update({"_input_lead_ms": 45, "_fall_time_ms": 500, "_drift_time_ms": 340})
         self._jenga_detector = JengaDetector()
@@ -873,7 +935,7 @@ class JengaGameplayMixin:
             # Keep legacy config keys intact; native gravity determines flight
             # time. Every future candidate retains the full contact budget.
             player = self._new_player()
-            input_lead = max(0, min(0.15, float(self.config.get("_input_lead_ms", 45)) / 1000))
+            input_lead = max(0, min(0.15, self.config_float("_input_lead_ms", 45) / 1000))
             capture_context = self._capture_context()
             frame_shape = frame.shape
             self.info_set("current task", self.tr("正在对准图腾"))

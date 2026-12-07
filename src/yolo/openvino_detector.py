@@ -29,29 +29,29 @@ class OpenVinoYolo8Detect:
             model = self.core.read_model(model=self.openfile_name_model)
 
             device_used = "CPU"
-            is_compiled = False
+            compiled_model = None
 
             if "NPU" in self.core.available_devices:
                 try:
-                    self.compiled_model = self.core.compile_model(
+                    compiled_model = self.core.compile_model(
                         model=model,
                         device_name="NPU",
                         config={"PERFORMANCE_HINT": "LATENCY"},
                     )
                     device_used = "NPU"
-                    is_compiled = True
                 except Exception:
                     pass
 
-            if not is_compiled:
-                self.compiled_model = self.core.compile_model(
+            if compiled_model is None:
+                compiled_model = self.core.compile_model(
                     model=model,
                     device_name="CPU",
                     config={"PERFORMANCE_HINT": "LATENCY"},
                 )
 
-            self.input_layer = self.compiled_model.input(0)
-            self.output_layer = self.compiled_model.output(0)
+            self.compiled_model = compiled_model
+            self.input_layer = compiled_model.input(0)
+            self.output_layer = compiled_model.output(0)
             self.input_width = self.input_layer.shape[2]
             self.input_height = self.input_layer.shape[3]
             logger.info(
@@ -66,13 +66,13 @@ class OpenVinoYolo8Detect:
 
         r = min(new_shape[0] / shape[0], new_shape[1] / shape[1])
 
-        new_unpad = int(round(shape[1] * r)), int(round(shape[0] * r))
+        new_unpad = round(shape[1] * r), round(shape[0] * r)
         dw, dh = (new_shape[1] - new_unpad[0]) / 2, (new_shape[0] - new_unpad[1]) / 2
 
         if shape[::-1] != new_unpad:
             img = cv2.resize(img, new_unpad, interpolation=cv2.INTER_LINEAR)
-        top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
-        left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
+        top, bottom = round(dh - 0.1), round(dh + 0.1)
+        left, right = round(dw - 0.1), round(dw + 0.1)
         img = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
 
         return img, (top, left)
@@ -135,11 +135,16 @@ class OpenVinoYolo8Detect:
 
     def detect(self, image, threshold=0.7, label=-1):
         try:
+            compiled_model = self.compiled_model
+            input_layer = self.input_layer
+            output_layer = self.output_layer
+            if compiled_model is None or input_layer is None or output_layer is None:
+                return []
             h, w = image.shape[:2]
             img_data, pad = self._preprocess(image)
 
-            results = self.compiled_model({self.input_layer: img_data})
-            outputs = results[self.output_layer]
+            results = compiled_model({input_layer: img_data})
+            outputs = results[output_layer]
 
             boxes = self._postprocess(outputs, pad, (h, w), threshold, label)
 

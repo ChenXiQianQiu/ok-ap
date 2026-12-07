@@ -33,6 +33,7 @@ def draw_button(frame, rect, face, ink, glyphs):
 class TestClaimShop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
     def setUp(self):
@@ -52,7 +53,7 @@ class TestClaimShop(unittest.TestCase):
     def replay(self, scenes, click_results=None, after_escape=None):
         task = object.__new__(ClaimDailyTask)
         task.ui_ensure = Mock(return_value=True)
-        task.box_of_screen = lambda *coords: relative_box(1920, 1080, *coords)
+        task.box_of_screen = Mock(side_effect=lambda *coords: relative_box(1920, 1080, *coords))
         now = 0.0
         task.active_time = lambda: now
         task.sleep = Mock()
@@ -78,8 +79,8 @@ class TestClaimShop(unittest.TestCase):
             frames = itertools.repeat(after_escape or (SHOP, self.shop))
 
         task.next_frame = next_frame
-        task.find_one = find_one
-        task.is_loading_screen = lambda frame: "loading" in features
+        task.find_one = Mock(side_effect=find_one)
+        task.is_loading_screen = Mock(side_effect=lambda frame: "loading" in features)
         task.send_key = Mock(side_effect=close_detail)
         task.claim_shop()
         return task

@@ -10,7 +10,6 @@ on_point(index, lap)，然后把 scheduler 换成自己的类。兼容参数 lap
 此文件会作为 Python 代码执行，只使用可信代码。
 """
 
-from src.route import DefaultScheduler
 from src.route.shiny_scheduler import ShinyScheduler
 
 META = {

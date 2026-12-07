@@ -25,9 +25,9 @@ DEFAULT_KEEP_DAYS = 7
 def get_software_name() -> str:
     """从应用启动配置读取软件名（gui_title），应用未启动时使用默认名称。"""
     try:
-        from ok import og  # type: ignore
+        from ok import og
 
-        return og.config.get("gui_title", "ok-ap")
+        return (og.config or {}).get("gui_title", "ok-ap")
     except Exception:
         return "ok-ap"
 
@@ -220,7 +220,7 @@ def open_local_path_with_default_app(path: Path):
     normalized = Path(path).resolve()
     if os.name == "nt":
         try:
-            os.startfile(str(normalized))  # noqa: S606
+            os.startfile(str(normalized))
             return
         except OSError:
             pass

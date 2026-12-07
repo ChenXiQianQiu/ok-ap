@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from typing import Protocol, cast
 from unittest.mock import Mock, patch
 
 import cv2
@@ -39,6 +40,12 @@ def _load_login_source_frame():
     raise AssertionError("login_out annotation not found in ok_templates/coco_annotations.json")
 
 
+class _PatchedStartController(Protocol):
+    LOGIN_PAGE_POLL_INTERVAL: float
+    LOGIN_PAGE_REFRESH_INTERVAL: float
+    LOGIN_PAGE_CAPTURE_BUSY_WAIT: float
+
+
 class TestStartLoginPagePatch(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
@@ -62,9 +69,10 @@ class TestStartLoginPagePatch(unittest.TestCase):
 
         self.stack.enter_context(patch.object(start_login_page_patch, "_PATCH_INSTALLED", False))
         start_login_page_patch.install_start_login_page_patch()
-        cls.LOGIN_PAGE_POLL_INTERVAL = 0.01
-        cls.LOGIN_PAGE_REFRESH_INTERVAL = 0.01
-        cls.LOGIN_PAGE_CAPTURE_BUSY_WAIT = 0.01
+        patched = cast(_PatchedStartController, cls)
+        patched.LOGIN_PAGE_POLL_INTERVAL = 0.01
+        patched.LOGIN_PAGE_REFRESH_INTERVAL = 0.01
+        patched.LOGIN_PAGE_CAPTURE_BUSY_WAIT = 0.01
 
     def _build_controller_env(self, *, connected: bool, capture_method, feature_set, mock_ready=True):
         directory = self.stack.enter_context(TemporaryDirectory(prefix="Azur Promilia "))
@@ -131,6 +139,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
         method = ForegroundBitBltCaptureMethod(window)
         window.is_foreground.side_effect = lambda: front == window.hwnd and not minimized
         window.bring_to_front.side_effect = restore
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
         features = Mock(wraps=FeatureSet(debug=False, coco_json=None, **config["template_matching"]))
         controller, _, _, exit_event = self._build_controller_env(
             connected=False, capture_method=method, feature_set=features, mock_ready=False,
@@ -160,6 +169,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
             state.minimized = False
 
         method.hwnd_window.bring_to_front.side_effect = restore
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
         features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         controller, _, _, _ = self._build_controller_env(
             connected=False, capture_method=method, feature_set=features, mock_ready=False,
@@ -191,6 +201,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
     def test_blocks_launched_game_until_real_page_login_appears(self):
         login_frame = _load_login_source_frame()
         splash_frame = np.zeros_like(login_frame)
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
         feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
         show_login = threading.Event()
@@ -237,6 +248,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
     def test_do_start_blocks_task_execution_until_page_login_appears(self):
         login_frame = _load_login_source_frame()
         splash_frame = np.zeros_like(login_frame)
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
         feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
         show_login = threading.Event()

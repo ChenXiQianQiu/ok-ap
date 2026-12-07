@@ -1,10 +1,11 @@
+import threading
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager, suppress
+from typing import Literal, TypedDict, overload
 
-import cv2
-
-from ok import BaseTask, TaskDisabledException, TriggerTask, WaitFailedException, CannotFindException
+import numpy as np
+from ok import BaseTask, CannotFindException, TaskDisabledException, TriggerTask, WaitFailedException
 
 from src.config import config as app_config
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
@@ -14,12 +15,12 @@ from src.core.base_mixin.ui_mixin import UIMixin
 from src.core.config_migration import migrate_config_file_keys, migrate_config_values, migrate_trigger_task_config
 from src.core.game_window import find_game_hwnd
 from src.data.feature_list import FeatureList
-from src.data.page import PageNotFoundError, page_main
 from src.data.lang import get_lang_accessor
+from src.data.page import PageNotFoundError, page_main
 from src.image.button_detector import ButtonThresholds
-from src.image.hsv_config import HSVRange
 from src.image.frame_processes import make_hsv_isolator
-from src.image.stability import perceptual_hash, hamming_distance
+from src.image.hsv_config import HSVRange
+from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.screen_position import ScreenPosition
 
 # 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
@@ -33,6 +34,23 @@ SKIP_STORY_BUTTON = ButtonThresholds.for_button(
     center_x_range=(0.15, 0.85),
     min_backdrop_ratio=0.70,
 )
+
+type TaskConfigValue = bool | int | float | str | list[str] | None
+
+
+class ConfigTypeSpec(TypedDict, total=False):
+    type: str
+    options: Sequence[str]
+    sub_configs: Mapping[str | bool, list[str]]
+    option_groups: Mapping[str, Sequence[str]]
+    option_labels: Mapping[str, str]
+    options_provider: Callable[[], Mapping[str, str]]
+    repeat_key: str
+    collapsible: bool
+    min: int | float
+    max: int | float
+    step: int | float
+
 
 def _round_ratio(value):
     try:
@@ -49,6 +67,25 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
     """
 
     previous_trigger_config: str | None = None
+    config: dict[str, TaskConfigValue]
+    default_config: dict[str, TaskConfigValue]
+    config_type: dict[str, ConfigTypeSpec]
+
+    def config_int(self, key: str, default: int = 0) -> int:
+        value = self.config.get(key) if self.config is not None else self.default_config.get(key)
+        if isinstance(value, (int, float, str)):
+            return int(value)
+        return default
+
+    def config_float(self, key: str, default: float = 0.0) -> float:
+        value = self.config.get(key) if self.config is not None else self.default_config.get(key)
+        if isinstance(value, (int, float, str)):
+            return float(value)
+        return default
+
+    def config_str(self, key: str, default: str = "") -> str:
+        value = self.config.get(key) if self.config is not None else self.default_config.get(key)
+        return value if isinstance(value, str) else default
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -66,6 +103,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         self._task_pause_started_at = None
         self._active_time_paused_total = 0.0
         self._seen_executor_pause_start = getattr(self.executor, "pause_start", None)
+        self._active_time_lock = threading.Lock()
         self._logged_in = False
         self._sleep_checks: tuple[Callable[[], None], ...] = ()
 
@@ -81,19 +119,22 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         executor_pause_start = getattr(executor, "pause_start", None)
         current_executor_pause = 0.0
 
-        if executor_pause_start != self._seen_executor_pause_start:
-            pause_duration = max(0.0, time.time() - executor_pause_start)
-            if executor.paused:
-                current_executor_pause = pause_duration
-            else:
-                self._active_time_paused_total += pause_duration
-                self._seen_executor_pause_start = executor_pause_start
+        with self._active_time_lock:
+            if executor_pause_start is not None and executor_pause_start != self._seen_executor_pause_start:
+                pause_duration = max(0.0, time.time() - executor_pause_start)
+                if executor.paused:
+                    current_executor_pause = pause_duration
+                else:
+                    self._active_time_paused_total += pause_duration
+                    self._seen_executor_pause_start = executor_pause_start
+            elif executor_pause_start is None:
+                self._seen_executor_pause_start = None
 
-        current_task_pause = 0.0
-        if self._task_pause_started_at is not None:
-            current_task_pause = max(0.0, now - self._task_pause_started_at)
+            current_task_pause = 0.0
+            if self._task_pause_started_at is not None:
+                current_task_pause = max(0.0, now - self._task_pause_started_at)
 
-        return now - self._active_time_paused_total - current_executor_pause - current_task_pause
+            return now - self._active_time_paused_total - current_executor_pause - current_task_pause
 
     def sleep(self, timeout):
         """Sleep for active task time, keeping the deadline across pauses."""
@@ -108,7 +149,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
             super().sleep(min(remaining, 0.1))
 
     @contextmanager
-    def use_sleep_check(self, check: Callable[[], None], interval: float) -> Iterator[None]:
+    def use_sleep_check(self, check: Callable[[], None], interval: float) -> Generator[None, None, None]:
         """在一段任务流程内接入框架的睡眠检查，退出时恢复宿主原有检查。"""
         if interval < 0:
             yield
@@ -232,7 +273,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
             return None
         if hasattr(locale_obj, "name"):
             try:
-                name_attr = getattr(locale_obj, "name")
+                name_attr = locale_obj.name
                 value = name_attr() if callable(name_attr) else name_attr
                 if value:
                     return str(value)
@@ -269,10 +310,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         - 根据配置 `发生异常时终止游戏` 决定是继续（记录日志）还是终止（记录并不抛出）
         - 对于 `TaskDisabledException` 总是重新抛出以便上层处理
         """
-        try:
+        with suppress(Exception):
             self.screenshot(prefix)
-        except Exception:
-            pass
 
         if not self.config.get("发生异常时终止游戏", False):
             self.log_info("发生异常，继续游戏", notify=True)
@@ -287,10 +326,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
     def mark_task_failure(self, message: str, task_name: str | None = None):
         """统一标记任务失败消息，并截图（包含时间和任务名称）。"""
         name = task_name or getattr(self, "current_task", None) or "UnknownTask"
-        try:
+        with suppress(Exception):
             self.screenshot(f"fail_{name}")
-        except Exception:
-            pass
         self.log_info(str(message))
 
     def _ensure_main(self, esc, time_out=30.0):
@@ -422,10 +459,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         # 3. 为所有配置项补充默认值（安全处理）
         for group_items in groups.values():
             for item in group_items:
-                if isinstance(item, str):
-                    key = item
-                else:
-                    key = str(item)
+                key = item if isinstance(item, str) else str(item)
 
                 if key not in self.default_config:
                     if hasattr(self, "config") and self.config is not None and key in self.config:
@@ -513,12 +547,37 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         if raise_if_not_found:
             raise CannotFindException('Cannot find with scroll.')
 
+    @overload
+    def loop(
+        self,
+        time_out: float = 10.0,
+        *,
+        yield_frame: Literal[False],
+        raise_if_time_out: bool | Exception | type[Exception] = True,
+    ) -> Generator[None, None, None]: ...
+
+    @overload
+    def loop(
+        self,
+        time_out: float,
+        yield_frame: Literal[False],
+        raise_if_time_out: bool | Exception | type[Exception] = True,
+    ) -> Generator[None, None, None]: ...
+
+    @overload
     def loop(
         self,
         time_out: float = 10.0,
         yield_frame: bool = True,
         raise_if_time_out: bool | Exception | type[Exception] = True,
-    ):
+    ) -> Generator[np.ndarray | None, None, None]: ...
+
+    def loop(
+        self,
+        time_out: float = 10.0,
+        yield_frame: bool = True,
+        raise_if_time_out: bool | Exception | type[Exception] = True,
+    ) -> Generator[np.ndarray | None, None, None]:
         """在超时时间内循环，每次迭代获取新帧并检查超时。
 
         基于 self.active_time() 计算活跃时长（自动排除任务暂停时间）。
@@ -534,7 +593,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
                 - Exception 子类：raise 该异常类('Loop time out.')。
 
         Yields:
-            Frame | None: yield_frame 为 True 时返回图像帧，为 False 时返回 None。
+            Frame | None: 取帧超时或 yield_frame 为 False 时产出 None，否则产出图像帧。
 
         Raises:
             TimeoutError: 当 raise_if_time_out 为 True 且循环超时未中断时抛出。

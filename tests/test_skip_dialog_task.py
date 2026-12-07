@@ -81,6 +81,7 @@ class TestSkipStoryButtonThresholds(unittest.TestCase):
                 frame, box = _make_skip_story_frame(text_width_ratio=ratio)
                 detection = self.detector.analyze(frame, box)
                 self.assertTrue(detection.matched, f"ratio={ratio} 未命中: {detection.failed} {detection.metrics}")
+                assert detection.box is not None
                 self.assertEqual(detection.box.name, "skip_story")
                 self.assertGreater(detection.metrics["center_ratio"], 0.80)
 
@@ -143,9 +144,13 @@ class TestSkipDialogTaskSkipStoryIntegration(unittest.TestCase):
 class TestSkipConfirmation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
         cls.features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
-        cls.unchecked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123546.png"))
-        cls.checked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123650.png"))
+        unchecked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123546.png"))
+        checked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123650.png"))
+        assert unchecked is not None and checked is not None
+        cls.unchecked = unchecked
+        cls.checked = checked
 
     def make_task(self, *frames):
         task = _build_skip_dialog_task(frames[0])

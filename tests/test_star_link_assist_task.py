@@ -40,6 +40,7 @@ DEFAULT_CONFIG = {
     "_点击后等待(秒)": 0.0,
     "记录点击日志": True,
     "画调试框": False,
+    "按 E 开关星结": True,
 }
 
 
@@ -77,25 +78,29 @@ class TaskHarness:
         task._detector_cache = None
         task._detector_key = None
         task._roi_cache = None
+        # 这些测试只验证“星结界面 → 检测 → 点击”链路，默认按已武装处理。
+        task._armed = True
 
         def _find_feature(feature_name, frame=None, **kwargs):
             # FeatureList 是 str Enum，取 .value 才是 'star_link_icon'
             self.features.append(getattr(feature_name, "value", str(feature_name)))
             return Box(0, 0, 1, 1) if self.star_link else None
 
-        task.log_info = lambda message, notify=False: self.logs.append(str(message))
+        task.log_info = Mock(side_effect=lambda message, notify=False: self.logs.append(str(message)))
         task.active_time = lambda: self.now
         task.next_frame = lambda: _make_frame(self.glow_color, self.solid)
-        task.click = lambda box, **kwargs: self.clicks.append(box.center())
+        task.click = Mock(side_effect=lambda box, **kwargs: self.clicks.append(box.center()))
         task.draw_boxes = lambda *args, **kwargs: None
-        task.find_feature = _find_feature
+        task.find_feature = Mock(side_effect=_find_feature)
         task.resolution_scale = lambda: 1.0
-        task.box_of_screen = lambda x, y, to_x, to_y, name=None, **kwargs: Box(
-            round(x * FRAME_WIDTH),
-            round(y * FRAME_HEIGHT),
-            round((to_x - x) * FRAME_WIDTH),
-            round((to_y - y) * FRAME_HEIGHT),
-            name=name,
+        task.box_of_screen = Mock(
+            side_effect=lambda x, y, to_x, to_y, name=None, **kwargs: Box(
+                round(x * FRAME_WIDTH),
+                round(y * FRAME_HEIGHT),
+                round((to_x - x) * FRAME_WIDTH),
+                round((to_y - y) * FRAME_HEIGHT),
+                name=name,
+            )
         )
 
         self.task = task

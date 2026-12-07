@@ -27,6 +27,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from ok import Box
 
 from src.core.detector import PredicateDetector
@@ -37,6 +39,21 @@ from src.image.treasure_band_detector import (
     TreasureBandDetector,
 )
 
+if TYPE_CHECKING:
+    import threading
+
+    import numpy as np
+
+    from src.core.base_game_task import BaseGameTask
+
+    class _MinigameBase(BaseGameTask):
+        _key_lock: threading.RLock
+        _stalled_frame: tuple[int | None, np.ndarray] | None
+
+        def _can_input(self, hwnd: int | None) -> bool: ...
+else:
+    _MinigameBase = object
+
 # ── 区域（比例坐标，取自 1920x1080 实测） ────────────────────────
 # 颜色带轨道：x 1305~1348, y 251~840
 BAND_X, BAND_Y, BAND_TO_X, BAND_TO_Y = 0.6797, 0.2324, 0.7021, 0.7778
@@ -46,7 +63,7 @@ BAND_X, BAND_Y, BAND_TO_X, BAND_TO_Y = 0.6797, 0.2324, 0.7021, 0.7778
 KEY_X, KEY_Y, KEY_TO_X, KEY_TO_Y = 0.630, 0.200, 0.700, 0.820
 
 
-class TreasureUnlockGameplayMixin:
+class TreasureUnlockGameplayMixin(_MinigameBase):
     """宝箱开锁任务：校准颜色条带后按钥匙位置逐个点击。"""
 
     # ── 状态 ──
@@ -97,8 +114,8 @@ class TreasureUnlockGameplayMixin:
         return bool(self._find_treasure_key(frame) and self._detector().find(frame, self._roi()))
 
     def _unlock_chest(self, hwnd):
-        budget = float(self.config.get("_单次运行时长上限(秒)", 25.0))
-        interval = max(0.02, float(self.config.get("_检测间隔(秒)", 0.08)))
+        budget = self.config_float("_单次运行时长上限(秒)", 25.0)
+        interval = max(0.02, self.config_float("_检测间隔(秒)", 0.08))
 
         try:
             for frame in self.loop(budget, raise_if_time_out=False):
@@ -141,7 +158,7 @@ class TreasureUnlockGameplayMixin:
     # ── CALIBRATING_BANDS ───────────────────────────────────
 
     def _step_calibrate(self, frame):
-        if self.active_time() - self._calib_started_at > float(self.config.get("_校准超时(秒)", 8.0)):
+        if self.active_time() - self._calib_started_at > self.config_float("_校准超时(秒)", 8.0):
             self.log_info("条带校准超时，回到等待宝箱")
             self._reset()
             return
@@ -160,7 +177,7 @@ class TreasureUnlockGameplayMixin:
             self._calib_streak = 1
             self._calib_prev = bands
 
-        if self._calib_streak >= int(self.config.get("_校准稳定帧数", 5)):
+        if self._calib_streak >= self.config_int("_校准稳定帧数", 5):
             self._calibrated_bands = list(bands)
             self._active_bands = list(bands)
             self._click_failures = {}
@@ -194,7 +211,7 @@ class TreasureUnlockGameplayMixin:
             self._draw()
             if self._key_missing_since is None:
                 self._key_missing_since = self.active_time()
-            elif self.active_time() - self._key_missing_since > float(self.config.get("_钥匙丢失超时(秒)", 3.0)):
+            elif self.active_time() - self._key_missing_since > self.config_float("_钥匙丢失超时(秒)", 3.0):
                 # 钥匙长时间不见：可能是已完成，也可能是界面关了
                 if not self._find_treasure_icon(frame):
                     self.log_info("开锁界面已关闭，回到等待宝箱")
@@ -226,8 +243,8 @@ class TreasureUnlockGameplayMixin:
                 box=band,
                 name=f"band_gone_y{band.y}",
             ),
-            time_out=float(self.config.get("_消失确认超时(秒)", 3.0)),
-            settle_time=float(self.config.get("_消失确认时长(秒)", 0.35)),
+            time_out=self.config_float("_消失确认超时(秒)", 3.0),
+            settle_time=self.config_float("_消失确认时长(秒)", 0.35),
         )
         if not gone:
             self._on_click_failed(band)
@@ -240,7 +257,7 @@ class TreasureUnlockGameplayMixin:
         index = self._band_index(band)
         count = self._click_failures.get(index, 0) + 1
         self._click_failures[index] = count
-        limit = int(self.config.get("_点击重试上限", 3))
+        limit = self.config_int("_点击重试上限", 3)
         if count < limit:
             self.log_info(f"条带 y={band.y} 点击后仍存在（{count}/{limit}）")
             return
@@ -275,7 +292,7 @@ class TreasureUnlockGameplayMixin:
             return
 
         clean = now - self._completion_clean_since
-        needed = float(self.config.get("_完成确认时长(秒)", 2.5))
+        needed = self.config_float("_完成确认时长(秒)", 2.5)
         if clean < needed:
             return
 
@@ -290,7 +307,7 @@ class TreasureUnlockGameplayMixin:
 
     def _band_present(self, frame, band: Box) -> bool:
         """缓存 bbox 区域里是否还有条带（抗钥匙遮挡，只看颜色像素占比）。"""
-        threshold = float(self.config.get("_条带存在阈值", 0.15))
+        threshold = self.config_float("_条带存在阈值", 0.15)
         return self._detector().presence(frame, band) >= threshold
 
     # ── 工具 ────────────────────────────────────────────────
@@ -331,7 +348,7 @@ class TreasureUnlockGameplayMixin:
 
     def _tolerance(self) -> int:
         """位置容差（像素），按当前分辨率缩放。"""
-        return self.scale_distance(int(self.config.get("_校准位置容差", 3)), minimum=1)
+        return self.scale_distance(self.config_int("_校准位置容差", 3), minimum=1)
 
     def _roi(self) -> Box:
         if self._roi_cache is None:

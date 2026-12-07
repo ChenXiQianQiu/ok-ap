@@ -18,18 +18,25 @@
 """
 
 from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING
 
 from src.core.account_override_mixin import AccountOverrideMixin
 from src.data.feature_list import FeatureList
-from src.image.hsv_config import HSVRange
 from src.image.frame_processes import make_hsv_isolator
+from src.image.hsv_config import HSVRange
 from src.tasks.account.account_scope_store import (
     resolve_account_id as _store_resolve_account_id,
 )
 
+if TYPE_CHECKING:
+    from src.core.base_game_task import BaseGameTask
+else:
+    BaseGameTask = object
 
-class AccountMixin(AccountOverrideMixin):
+
+class AccountMixin(AccountOverrideMixin, BaseGameTask):
     """为任务提供多账户轮次执行能力与账号级配置覆盖。
 
     使用方式：任务类继承本 mixin 并在 ``__init__`` 中调用 ``_init_account_config()``，
@@ -79,7 +86,7 @@ class AccountMixin(AccountOverrideMixin):
 
     def get_account_list(self):
         """解析配置里的账号列表，返回 ``[{"account_id": ..., "username": ...}, ...]``。"""
-        account_str = self.config.get("账号列表", "")
+        account_str = self.config_str("账号列表", "")
         account_list = []
         if not account_str:
             return account_list

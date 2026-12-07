@@ -14,7 +14,9 @@ class TestLoadingScreen(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # 两张实机加载图中同一位置的原始裁片，徽标填充和装饰线亮度不同。
-        cls.strips = np.vsplit(cv2.imread(str(FIXTURE)), 2)
+        image = cv2.imread(str(FIXTURE))
+        assert image is not None
+        cls.strips = np.vsplit(image, 2)
 
     def loading_frame(self, index=0):
         frame = np.zeros((1080, 1920, 3), np.uint8)
@@ -48,7 +50,10 @@ class TestLoadingScreen(unittest.TestCase):
         self.assertFalse(loading_screen_visible(frame))
 
     def test_task_can_check_current_or_supplied_frame(self):
-        task = UIMixin()
+        class _Task(UIMixin):
+            frame: np.ndarray
+
+        task = _Task()
         task.frame = self.loading_frame()
         self.assertTrue(task.is_loading_screen())
         self.assertFalse(task.is_loading_screen(np.zeros_like(task.frame)))

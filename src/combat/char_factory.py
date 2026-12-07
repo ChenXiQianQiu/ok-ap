@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from inspect import getmembers, isabstract, isclass
 from pkgutil import walk_packages
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from src import char
 from src.char import BASE_CHAR_NAME, normalize_binding_name
@@ -20,7 +20,7 @@ def _char_classes() -> Iterator[type[BaseChar]]:
     prefix = char.__name__ + "."
     for module_info in sorted(walk_packages(char.__path__, prefix), key=lambda info: info.name):
         parts = module_info.name.removeprefix(prefix).split(".")
-        if module_info.name == BaseChar.__module__ or any(part.startswith("_") for part in parts):
+        if module_info.name in (BaseChar.__module__, f"{prefix}roles") or any(part.startswith("_") for part in parts):
             continue
         module = import_module(module_info.name)
         for name, cls in getmembers(module, isclass):
@@ -40,7 +40,7 @@ class CharSpec:
     canonical_name: str
     display_msgid: str
     cls: type[BaseChar]
-    kwargs: dict[str, Any]
+    kwargs: dict[str, object]
 
 
 class CharFactory:
@@ -56,7 +56,7 @@ class CharFactory:
             self._entries[name] = CharSpec(name, _display_msgid(cls), cls, {})
 
     def register(self, name: str, cls: type[BaseChar], *, display_msgid: str | None = None,
-                 **kwargs: Any) -> CharSpec:
+                 **kwargs: object) -> CharSpec:
         """为已发现的专属类配置显示名或构造参数。"""
         previous = self.get_spec(name) if isinstance(name, str) else None
         if previous is None or previous.cls is not cls:

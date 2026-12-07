@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import ctypes
 import gc
 import inspect
 import threading
@@ -10,11 +12,12 @@ from enum import Enum
 
 import cv2
 import numpy as np
+import win32gui
 from ok import Box, WaitFailedException
 
-from src.core.detector.hit import Hit
-
 from src.config import config as app_config
+from src.core.base_mixin._typing import TaskMixinBase
+from src.core.detector.hit import Hit
 from src.data.feature_list import FeatureList as fL
 from src.image.button_detector import (
     DEFAULT_BUTTON_THRESHOLDS,
@@ -22,7 +25,6 @@ from src.image.button_detector import (
     ButtonDetector,
     ButtonThresholds,
 )
-from src.image.frame_processes import isolate_by_hsv_ranges
 from src.interaction.key import move_keys as send_move_keys
 from src.interaction.mouse import (
     active_and_send_mouse_delta as send_mouse_delta,
@@ -37,10 +39,6 @@ from src.yolo.loader import YoloModelLoader
 
 feature_values = [f.value for f in fL]
 
-import ctypes
-
-import win32gui
-
 _user32 = ctypes.windll.user32
 
 
@@ -50,7 +48,7 @@ def _find_window_by_class(class_name: str) -> int | None:
     return hwnd if hwnd else None
 
 
-class RuntimeMixin:
+class RuntimeMixin(TaskMixinBase):
     """视觉识别、按键输入、鼠标控制与模型加载能力（纯工具方法）。"""
 
     BASE_WIDTH = 1920
@@ -92,10 +90,8 @@ class RuntimeMixin:
                 result[0] = hwnd
                 return False
             return True
-        try:
+        with contextlib.suppress(Exception):
             win32gui.EnumChildWindows(game_hwnd, enum_child, None)
-        except Exception:
-            pass
         return result[0]
 
     # ── 坐标 / 窗口 ────────────────────────────────────
@@ -270,7 +266,7 @@ class RuntimeMixin:
         Returns:
             int: 缩放后的距离。
         """
-        return max(minimum, int(round(value * self.resolution_scale())))
+        return max(minimum, round(value * self.resolution_scale()))
 
     def get_feature_by_resolution(self, base_name: str):
         """
@@ -340,14 +336,7 @@ class RuntimeMixin:
             def target_visible():
                 if match is not None and self.ocr(match=match, box=box):
                     return True
-                if feature is not None and self.find_one(
-                    feature,
-                    vertical_variance=0.05,
-                    horizontal_variance=0.05,
-                    box=box,
-                ):
-                    return True
-                return False
+                return bool(feature is not None and self.find_one(feature, vertical_variance=0.05, horizontal_variance=0.05, box=box))
 
             if self.wait_until(
                 target_visible,
@@ -453,14 +442,14 @@ class RuntimeMixin:
 
     def _release_yolo_detector_unlocked(self):
         loader = getattr(self, "_yolo_loader", None)
-        detector = getattr(self, "_detector", None)
+        detector = getattr(self, "_yolo_detector", None)
 
         if loader is not None and hasattr(loader, "release"):
             loader.release()
         elif detector is not None and hasattr(detector, "release"):
             detector.release()
 
-        self._detector = None
+        self._yolo_detector = None
         self._yolo_loader = None
         self._yolo_model_key = None
         gc.collect()
@@ -471,9 +460,9 @@ class RuntimeMixin:
     def set_yolo_model(self, model_key: str):
         loader = self.yolo_loader()
         key = model_key or loader.default_model_key
-        self._detector = loader.get_detector(key)
+        self._yolo_detector = loader.get_detector(key)
         self._yolo_model_key = key
-        return self._detector
+        return self._yolo_detector
 
     # ── 按钮检测：固定 Box + 中央文本带（无 OCR） ───────────────
 
@@ -701,7 +690,7 @@ class RuntimeMixin:
             raise ValueError("yolo_detect 至少需要传入一个 name")
         raw_names = [name] if isinstance(name, str) else name
         ordered_target_names = [str(n.value) if isinstance(n, Enum) else str(n) for n in raw_names if n is not None]
-        target_names = {n for n in ordered_target_names}
+        target_names = set(ordered_target_names)
         if not ordered_target_names:
             raise ValueError("yolo_detect 至少需要一个有效 name")
 
@@ -724,7 +713,7 @@ class RuntimeMixin:
                 first_name = ordered_target_names[0]
                 resolved_model_key, detector = loader.get_detector_for_name(first_name)
                 self._yolo_model_key = resolved_model_key
-                self._detector = detector
+                self._yolo_detector = detector
             else:
                 detector = self.set_yolo_model(model_key)
             if detector is None:
@@ -801,6 +790,12 @@ class RuntimeMixin:
             if box is None:
                 return frame
 
+            if isinstance(box, (tuple, list)):
+                if len(box) == 4:
+                    x, y, w, h = map(int, box)
+                    return frame[y : y + h, x : x + w]
+                raise ValueError("box must be None / (x,y,w,h) / object(x,y,width,height)")
+
             if hasattr(box, "x"):
                 x = int(box.x)
                 y = int(box.y)
@@ -808,15 +803,11 @@ class RuntimeMixin:
                 h = int(box.height)
                 return frame[y : y + h, x : x + w]
 
-            if isinstance(box, (tuple, list)) and len(box) == 4:
-                x, y, w, h = map(int, box)
-                return frame[y : y + h, x : x + w]
-
             raise ValueError("box must be None / (x,y,w,h) / object(x,y,width,height)")
 
         last_frame = parse_box(self.next_frame(), box)
         stable_start = None
-        last_hash = None
+        last_hash: int | None = None
         if method in ("phash", "dhash"):
             from src.image.stability import hamming_distance, perceptual_hash
 
@@ -827,7 +818,7 @@ class RuntimeMixin:
 
             if method in ("phash", "dhash"):
                 h2 = perceptual_hash(current_frame, method=method)
-                is_stable = hamming_distance(last_hash, h2) <= threshold
+                is_stable = last_hash is not None and hamming_distance(last_hash, h2) <= threshold
                 last_hash = h2
 
             elif method == "pixel":
@@ -874,7 +865,7 @@ class RuntimeMixin:
             interval: 按键间隔。
 
         Returns:
-            Any: send_key 的返回值。
+            bool: send_key 的返回值。
         """
         return self.send_key(key, interval=interval, down_time=down_time, after_sleep=after_sleep)
 
@@ -889,7 +880,7 @@ class RuntimeMixin:
             interval: 按键间隔。
 
         Returns:
-            Any: send_key 的返回值。
+            bool: send_key 的返回值。
         """
         return self.send_key(key, interval=interval, down_time=down_time, after_sleep=after_sleep)
 
@@ -965,7 +956,7 @@ class RuntimeMixin:
             deadzone: 误差死区。
 
         Returns:
-            Any: move_to_target_once_impl 的返回值。
+            tuple[int, int] | None: move_to_target_once_impl 的返回值。
         """
         scaled_max_step = self.scale_distance(max_step)
         scaled_min_step = min(scaled_max_step, self.scale_distance(min_step))
@@ -1055,7 +1046,7 @@ class RuntimeMixin:
             for item in inner:
                 self._resolve_detector(item)
         elif hasattr(detector, "_detector"):
-            self._resolve_detector(getattr(detector, "_detector"))
+            self._resolve_detector(detector._detector)
 
         if not hasattr(detector, "detect"):
             raise TypeError(
@@ -1232,7 +1223,7 @@ class RuntimeMixin:
         if max_attempts < 1:
             max_attempts = 1
 
-        for attempt in range(max_attempts):
+        for _attempt in range(max_attempts):
             # 条件在 t0 命中，但若 settle_time > 0，动作发生在 t0 + settle_time，
             # 此时目标可能已位移（会动的图标）。重取一帧；取不到则沿用旧值，
             # 不因单帧抖动放弃。
@@ -1264,8 +1255,7 @@ class RuntimeMixin:
         if while_condition is None or repeat_action is None:
             return None
 
-        repeat_count = 0
-        for frame in self.loop(time_out, yield_frame=True, raise_if_time_out=False):
+        for repeat_count, frame in enumerate(self.loop(time_out, yield_frame=True, raise_if_time_out=False)):
             if max_repeat and repeat_count >= max_repeat:
                 break
 
@@ -1280,7 +1270,6 @@ class RuntimeMixin:
             if repeat_interval > 0:
                 self.sleep(repeat_interval)
             self._invoke_action(repeat_action, hit_b)
-            repeat_count += 1
 
             if expect is not None:
                 result = self.wait_expectation(
@@ -1399,7 +1388,7 @@ class RuntimeMixin:
             alt: 是否使用 alt+click。
 
         Returns:
-            Any: 命中时返回 OCR 结果，否则返回 None。
+            list[Box] | None: 命中时返回 OCR 结果，否则返回 None。
         """
         result = self.wait_ocr(
             x,

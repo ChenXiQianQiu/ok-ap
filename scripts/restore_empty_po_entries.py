@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """从 git 历史 po 恢复空翻译。
 
 对 i18n/*/LC_MESSAGES/ok.po 的每个条目：
@@ -11,10 +10,16 @@
     python scripts/restore_empty_po_entries.py --ref <commit>   # 指定历史版本
 """
 
+from __future__ import annotations
+
 import argparse
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from polib import POFile
 
 try:
     import polib
@@ -26,8 +31,10 @@ I18N_DIR = ROOT / "i18n"
 LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR", "es_ES")
 
 
-def load_history(loc: str, ref: str) -> polib.POFile | None:
+def load_history(loc: str, ref: str) -> POFile | None:
     """从 git 读取历史 ok.po 内容并解析。"""
+    if polib is None:
+        return None
     rel = f"i18n/{loc}/LC_MESSAGES/ok.po"
     proc = subprocess.run(
         ["git", "show", f"{ref}:{rel}"],
@@ -44,6 +51,8 @@ def load_history(loc: str, ref: str) -> polib.POFile | None:
 
 def restore_locale(loc: str, ref: str, quiet: bool = False) -> int:
     """恢复单个 locale 的空翻译，返回补回条数。"""
+    if polib is None:
+        return 0
     po_path = I18N_DIR / loc / "LC_MESSAGES" / "ok.po"
     if not po_path.exists():
         if not quiet:

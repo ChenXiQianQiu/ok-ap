@@ -1,8 +1,10 @@
 import time
 import unittest
-from unittest.mock import MagicMock
+from typing import cast
+from unittest.mock import MagicMock, patch
 
 from ok import WaitFailedException
+from ok.task.TaskExecutor import TaskExecutor
 
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.ui_mixin import UIMixin
@@ -13,13 +15,17 @@ class MockTask(UIMixin):
     """Mock task for testing UI mixin."""
 
     def __init__(self):
-        self.executor = MagicMock()
-        self.executor.exit_event = MagicMock()
-        self.executor.exit_event.is_set.return_value = False
+        self.exit_event = MagicMock()
+        self.exit_event.is_set.return_value = False
+        self._executor = cast(TaskExecutor, MagicMock(exit_event=self.exit_event))
         self.disabled = False
         self.once_sleep_time = 0.0
         self.clicks = []
         self.current_features = set()
+
+    @property
+    def executor(self) -> TaskExecutor:
+        return self._executor
 
     def active_time(self):
         """模拟 BaseGameTask 的暂停感知时钟（ui_goto 超时预算使用）。"""
@@ -34,16 +40,16 @@ class MockTask(UIMixin):
     def is_loading_screen(self, frame=None):
         return "loading" in (self.current_features if frame is None else frame)
 
-    def sleep(self, seconds):
+    def sleep(self, timeout):
         pass
 
-    def find_one(self, feature):
-        if feature in self.current_features:
+    def find_one(self, feature_name=None, *args, **kwargs):
+        if feature_name in self.current_features:
             return {"box": [10, 10, 50, 50]}
         return None
 
-    def click(self, button):
-        self.clicks.append(button)
+    def click(self, x=-1, *args, **kwargs):
+        self.clicks.append(x)
 
     loop = BaseGameTask.loop
 
@@ -51,10 +57,8 @@ class MockTask(UIMixin):
 class TestPage(unittest.TestCase):
 
     def setUp(self):
-        Page.clear_all_pages()
-
-    def tearDown(self):
-        Page.clear_all_pages()
+        # clear_all_pages 也会清掉真实页面的导航边，测试使用独立注册表。
+        self.enterContext(patch.object(Page, "all_pages", {}))
 
     def test_page_explicit_name(self):
         p = Page(check_feature="feat_main", name="page_main")
@@ -200,11 +204,8 @@ class TestPage(unittest.TestCase):
 class TestUIMixin(unittest.TestCase):
 
     def setUp(self):
-        Page.clear_all_pages()
+        self.enterContext(patch.object(Page, "all_pages", {}))
         self.task = MockTask()
-
-    def tearDown(self):
-        Page.clear_all_pages()
 
     def replay_frames(self, timeline):
         frames = iter(timeline)
@@ -259,11 +260,11 @@ class TestUIMixin(unittest.TestCase):
 
         self.task.current_features = {"feat_a"}
 
-        def mock_click(button):
-            self.task.clicks.append(button)
-            if button == "click_btn_b":
+        def mock_click(x=-1, *args, **kwargs):
+            self.task.clicks.append(x)
+            if x == "click_btn_b":
                 self.task.current_features = {"feat_b"}
-            elif button == "click_btn_dest":
+            elif x == "click_btn_dest":
                 self.task.current_features = {"feat_dest"}
 
         self.task.click = mock_click
@@ -356,7 +357,7 @@ class TestUIMixin(unittest.TestCase):
         Page.build()
 
         self.task.current_features = {"feat_start"}
-        self.task.executor.exit_event.is_set.return_value = True
+        self.task.exit_event.is_set.return_value = True
 
         result = self.task.ui_goto("dest", time_out=5.0)
         self.assertFalse(result)
@@ -375,8 +376,8 @@ class TestUIMixin(unittest.TestCase):
         Page.build()
         self.task.current_features = {"feat_start"}
 
-        def mock_click(button):
-            self.task.clicks.append(button)
+        def mock_click(x=-1, *args, **kwargs):
+            self.task.clicks.append(x)
             self.task.current_features = {"feat_dest"}
 
         self.task.click = mock_click

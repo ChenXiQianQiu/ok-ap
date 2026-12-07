@@ -29,6 +29,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "home_orders"
 def fixture_frame(filename, x, y):
     frame = np.zeros((1080, 1920, 3), np.uint8)
     section = cv2.imread(str(FIXTURES / filename))
+    assert section is not None
     h, w = section.shape[:2]
     frame[y : y + h, x : x + w] = section
     return frame
@@ -137,7 +138,7 @@ class OrderInterfaceTests(unittest.TestCase):
             ({"提交普通订单": True}, [normal, intermediate, advanced]),
         ):
             with self.subTest(settings=settings):
-                self.task.config = settings
+                self.task.config = dict(settings)
                 self.task._scan_board = Mock(side_effect=[board, [card for card in board if card not in expected]])
                 self.task._submit = Mock(return_value=True)
                 self.task.run()
@@ -346,7 +347,7 @@ class OrderInterfaceTests(unittest.TestCase):
                         raise OrderReadError("Unavailable source")
                     return (("copper", 3),)
 
-                self.task._inspect_workshop_recipe = read_recipe
+                self.task._inspect_workshop_recipe = Mock(side_effect=read_recipe)
                 self.task._board = Mock()
                 self.task._back_to_parent = Mock()
                 self.task.log_warning = Mock()

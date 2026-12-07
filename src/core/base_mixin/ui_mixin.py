@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-from typing import Any
-
 from ok import Logger, WaitFailedException
 
-from src.data.page import Page, PageNotFoundError
+from src.core.base_mixin._typing import TaskMixinBase
+from src.data.page import Page, PageAction, PageNotFoundError
 from src.image.loading_screen import loading_screen_visible
 
 logger = Logger.get_logger(__name__)
 
 
-class UIMixin:
+class UIMixin(TaskMixinBase):
     """UI 路由导航 Mixin，提供基于 Page 拓扑的状态检测与跳转能力。"""
 
     once_sleep_time = 1.5
@@ -76,7 +75,8 @@ class UIMixin:
                 ):
                     logger.info("UI goto aborted: task exit event is set")
                     return False
-                if hasattr(self, "is_task_disabled") and self.is_task_disabled():
+                is_disabled = getattr(self, "is_task_disabled", None)
+                if callable(is_disabled) and is_disabled():
                     logger.info("UI goto aborted: task is disabled")
                     return False
 
@@ -121,7 +121,7 @@ class UIMixin:
         finally:
             Page.clear_connection()
 
-    def _ui_execute_action(self, button: Any) -> None:
+    def _ui_execute_action(self, button: PageAction | None) -> None:
         """执行页面切换动作（以 task 为参数的回调或点击目标）。"""
         if callable(button):
             button(self)
