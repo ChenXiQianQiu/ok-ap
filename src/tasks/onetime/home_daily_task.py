@@ -8,10 +8,12 @@ from src.data.feature_list import FeatureList
 from src.data.page import page_home, page_home_building_pot, page_home_restaurant, page_main
 from src.icons import Icons
 from src.image.frame_processes import local_contrast_map
+from src.tasks.daily.daily_feature import DailyFeature
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
 
 
 class HomeDailyTask(BaseGameTask):
-    """家园每日任务：收菜 → 做饭 → 喂饭 → 回主界面。
+    """家园每日任务：收菜 → 收取孵化 → 回主界面。
 
     独立运行；也可由 ``DailyFeature`` 包装后接入一键日常（日常不继承本类）。
     """
@@ -187,6 +189,10 @@ class HomeDailyTask(BaseGameTask):
         """家园每日完整流程，独立运行与被日常执行共用。"""
         # 收菜
         self.claim()
+
+        # 收取孵化完成的奇波
+        if DailyFeature(self, HomeHatchTask, switch_key="自动孵化").run() is False:
+            raise RuntimeError("未找到自动孵化任务")
 
         # 做饭
         # self.make_food()

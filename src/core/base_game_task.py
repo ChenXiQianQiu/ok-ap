@@ -512,8 +512,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
 
         last_hash = None
         for _ in range(max_scrolls):
-            self.scroll(scroll_x, scroll_y, scroll_count)
-            self.sleep(delay)
+            self.scroll(scroll_x, scroll_y, scroll_count, after_sleep=delay)
             frame = self.next_frame()
 
             if result := detector.detect(frame):
@@ -542,8 +541,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
                 return self._detect_with_scroll(detector, box, scroll_count, max_scrolls, delay)
             except CannotFindException:
                 scroll_x, scroll_y = box.center()
-                self.scroll(scroll_x, scroll_y, -scroll_count * max_scrolls)
-                self.sleep(delay)
+                self.scroll(scroll_x, scroll_y, -scroll_count * max_scrolls, after_sleep=delay)
         if raise_if_not_found:
             raise CannotFindException('Cannot find with scroll.')
 

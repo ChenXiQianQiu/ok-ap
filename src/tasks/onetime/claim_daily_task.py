@@ -207,8 +207,7 @@ class ClaimDailyTask(BaseGameTask):
                 if last_scroll_hash is not None and hamming_distance(strip_hash, last_scroll_hash) <= 1:
                     break
                 last_scroll_hash = strip_hash
-                self.scroll(*bar.center(), scroll_count)
-                self.sleep(0.3)
+                self.scroll(*bar.center(), scroll_count, after_sleep=0.3)
         return False
 
     def claim_shop(self):
