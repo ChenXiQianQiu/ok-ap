@@ -111,7 +111,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
             RED_THRESHOLD: 100,
             BAR_FILL: 55,
             DETECT_TIMER: True,
-            FORCE_ON_KEY: True,
+            FORCE_ON_KEY: False,
             EXIT_RED_THRESHOLD: 70,
             EXIT_BAR_FILL: 55,
         })
@@ -126,8 +126,9 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
                 "关闭后不再通过战斗倒计时数字进入战斗，可减少倒计时残留画面导致的误触发。"
             ),
             FORCE_ON_KEY: self.tr(
-                "按下 E/R 任一技能键时强制进入自动战斗：任务未启用会先自动启用，"
-                "并在技能演出遮挡 HUD 期间保持战斗状态，避免因为看不清血条而过早退出战斗。"
+                "默认关闭。开启后，按下 E/R 任一技能键会强制进入自动战斗："
+                "任务未启用时会先自动启用，并在技能演出遮挡 HUD 期间保持战斗状态。"
+                "注意这会在你没主动开启任务时也接管按键。"
             ),
             EXIT_RED_THRESHOLD: self.tr(
                 "脱战判定时红条检测灵敏度。数值越低越宽松，血条更暗淡也算仍在战斗；70 为默认，调到 100 与入战同样严格。"
@@ -236,7 +237,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         self.disable()
 
     def force_on_key_enabled(self) -> bool:
-        return bool((self.config or self.default_config).get(FORCE_ON_KEY, True))
+        return bool((self.config or self.default_config).get(FORCE_ON_KEY, False))
 
     def can_force_combat(self) -> bool:
         """只要快捷键开关开启、未暂停且游戏窗口在前台就响应技能键。
