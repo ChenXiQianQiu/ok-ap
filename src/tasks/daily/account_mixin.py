@@ -212,6 +212,7 @@ class AccountMixin(AccountOverrideMixin, BaseGameTask):
                         log_suffix=account_log_suffix,
                     )
                 )
+                self._logged_in = False
                 self.login_flow(username)
             else:
                 self.set_current_account("", "")

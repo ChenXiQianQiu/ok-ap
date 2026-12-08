@@ -13,7 +13,7 @@ from enum import Enum
 import cv2
 import numpy as np
 import win32gui
-from ok import Box, WaitFailedException
+from ok import Box, FinishedException, TaskDisabledException, WaitFailedException
 
 from src.config import config as app_config
 from src.core.base_mixin._typing import TaskMixinBase
@@ -213,6 +213,8 @@ class RuntimeMixin(TaskMixinBase):
                 frame = next_frame()
                 if frame is not None and getattr(frame, "ndim", 0) >= 2:
                     resolution = (int(frame.shape[1]), int(frame.shape[0]))
+            except (TaskDisabledException, FinishedException):
+                raise
             except Exception:
                 pass
 

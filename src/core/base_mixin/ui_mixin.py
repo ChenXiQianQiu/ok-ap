@@ -29,8 +29,7 @@ class UIMixin(TaskMixinBase):
         """判断游戏是否处于加载界面，可传入已有帧。"""
         return loading_screen_visible(self.frame if frame is None else frame)
 
-    def ui_page_appear(self, page: Page | str) -> bool:
-        """检查当前帧是否匹配指定页面的特征。"""
+    def _ui_page_appear_in_frame(self, page: Page | str, frame=None) -> bool:
         target_page = Page.get(page)
         features = target_page.check_feature
         if features is None:
@@ -39,9 +38,15 @@ class UIMixin(TaskMixinBase):
         if target_page.relative_box is not None:
             # find_one 的 box 使用像素坐标，需按当前画面尺寸转换。
             check_kwargs["box"] = self.box_of_screen(*target_page.relative_box)
+        if frame is not None:
+            check_kwargs["frame"] = frame
         if isinstance(features, (list, tuple)):
             return any(self.find_one(feature, **check_kwargs) is not None for feature in features)
         return self.find_one(features, **check_kwargs) is not None
+
+    def ui_page_appear(self, page: Page | str) -> bool:
+        """检查当前帧是否匹配指定页面的特征。"""
+        return self._ui_page_appear_in_frame(page)
 
     def _ui_route_page(self, destination: Page) -> Page | None:
         if self.ui_page_appear(destination):

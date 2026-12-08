@@ -77,6 +77,12 @@ class DailyTask(AccountMixin, BaseGameTask):
 
     # ── 任务清单 ──────────────────────────────────────────
 
+    def should_ensure_main_on_start(self) -> bool:
+        """多账户需先在登录页切号；有启用子任务时由 DailyTaskRunner 归位并记入汇总。"""
+        if self.config.get("多账户模式", False):
+            return False
+        return not any(self.config.get(key, False) for key, _ in self.build_task_plan())
+
     def build_task_plan(self):
         """声明日常任务执行清单。
 
