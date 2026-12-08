@@ -31,7 +31,7 @@ class RunRouteTask(BaseRouteTask):
         for key in route_store.folders():
             try:
                 route = route_store.load(key)
-                if route.points and route.type_id in route_labels(route):
+                if route.runnable and route.type_id in route_labels(route):
                     choices[key] = route.name
             except (OSError, ValueError, KeyError, SyntaxError) as exc:
                 self.logger.warning(f"Cannot load route {key}: {exc}")

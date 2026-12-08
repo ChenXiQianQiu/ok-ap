@@ -28,7 +28,7 @@ class RunPatrolTask(BaseRouteTask):
         for key in patrol_store.folders():
             try:
                 plan = patrol_store.load(key)
-                if plan.points:
+                if plan.runnable:
                     choices[key] = plan.name
             except (OSError, ValueError) as exc:
                 self.logger.warning(f"Cannot load patrol {key}: {exc}")

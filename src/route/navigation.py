@@ -22,7 +22,7 @@ from src.image.combat_hud import battle_visible, on_foot_attack_visible
 from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, minimap_heading, scene_image
 from src.image.team_portraits import read_team_hud
 from src.interaction.key_mapping import key_mapping
-from src.route.store import POINT_RADIUS, RoutePose
+from src.route.store import POINT_RADIUS, Route, RoutePose
 
 if TYPE_CHECKING:
     from src.core.base_game_task import BaseGameTask
@@ -386,6 +386,14 @@ class FlightControl:
                 pitch = -2 * match.rotation_and_parallax()[0][1]
         self.lift = lift
         return lift, round(np.clip(0.65*pitch, -70, 70)) if abs(pitch) > 5 else 0
+
+
+def _segment_target(route, index):
+    if isinstance(route, Route) and len(route.subroutes) > 1:
+        sub_index, local_index = route.subroute_of(index)
+        target = route.subroutes[sub_index]
+        return target, target.start(local_index)
+    return route, route.start(index)
 
 
 class RouteNavigationMixin(_RouteNavigationBase):
@@ -1056,7 +1064,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
 
     def replay_segment(self, route, index, path, *, locator=None, take_off=None):
         if locator is None:
-            locator = self._position_at(route, route.start(index))
+            target, origin = _segment_target(route, index)
+            locator = self._position_at(target, origin)
         first = path[0]
         if not self._set_mounted(first.flying):
             raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
@@ -1135,7 +1144,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
 
     def rejoin_segment(self, route, index, path):
         # A point action can end far from the recorded departure, even below its ledge.
-        locator = MinimapLocator(map_catalog()[route.area_id], route.start(index))
+        target, origin = _segment_target(route, index)
+        locator = MinimapLocator(map_catalog()[target.area_id], origin)
         for frame in self.loop(time_out=3, raise_if_time_out=False):
             here = locator.locate(frame, radius=100)
             if here is not None:

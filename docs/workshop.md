@@ -68,8 +68,12 @@
 ### 包格式与作者自检
 
 ZIP 根目录必须包含 UTF-8 的 `manifest.json` 和 `meta.py`。分享表单会生成清单。
-路线还需要 V3 `route.json` 和从 `0001.jsonl` 开始连续编号的录制。
-巡游使用 `patrol` 类型，需包含至少一个途径点的 `patrol.json`。在「巡游管理」点击「分享」即可导出。运行报告单独保存在作品目录外。[巡游格式与调度接口](dev/development.md#巡游调度器)
+路线还需要 V3 `route.json` 和非空分段录制：单起点路线在根目录从 `0001.jsonl` 开始连续编号；
+包含多条子路线的合集在 `route.json` 的 `subroutes` 中声明各子路线，
+并将每条子路线的连续分段放在 `subroutes/<id>/0001.jsonl` 下（每条子路线至少一段）。
+旧的单起点工坊路线完全兼容。
+巡游使用 `patrol` 类型，支持单起点或含 `subroutes` 的 `patrol.json`（每条子路线至少一个途径点）。
+在「巡游管理」点击「分享」即可导出。运行报告单独保存在作品目录外。[巡游格式与调度接口](dev/development.md#巡游调度器)
 支持 Python、JSON、JSONL、Markdown、TXT、PNG 和 WebP 文件。
 压缩后上限 32 MiB，解压后总计 96 MiB，最多 1000 个文件。封面限 2 MiB。
 

@@ -2440,3 +2440,164 @@ class TestHuntSequence(unittest.TestCase):
             timer.side_effect = lambda seconds, callback: Mock(start=callback)
             BaseRouteTask._pulse(task, ("w", "space"), 1)
         self.assertEqual(device.send_key_up.call_args_list, [call("space"), call("w"), call("space")])
+
+
+class TestRouteSubroutes(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.store = RouteStore(self.root / "route")
+        self.area1 = map_catalog()[100000]
+        self.wp1 = self.area1.waypoint(1000003)
+        self.area2 = map_catalog()[200000]
+        self.wp2 = self.area2.waypoint(2000001)
+        self.r1 = self.store.create("北线", self.area1, self.wp1, self.wp1.spawn_xz, type_id="shiny", options={"tag": "a"})
+        s1 = self.r1.origin
+        self.seg1 = (RoutePose(s1, False), RoutePose((s1[0] + 20, s1[1]), False))
+        self.r1 = self.store.save_segment(self.r1, 0, self.seg1, options={"wait_seconds": 1})
+        self.r2 = self.store.create("南线", self.area2, self.wp2, self.wp2.spawn_xz, type_id="shiny", options={"tag": "b"})
+        s2 = self.r2.origin
+        self.seg2a = (RoutePose(s2, False), RoutePose((s2[0] + 15, s2[1]), False))
+        self.seg2b = (RoutePose((s2[0] + 15, s2[1]), False), RoutePose((s2[0] + 15, s2[1] + 12), False))
+        self.r2 = self.store.save_segment(self.r2, 0, self.seg2a, options={"wait_seconds": 2})
+        self.r2 = self.store.save_segment(self.r2, 1, self.seg2b, options={"wait_seconds": 3})
+
+    def test_merge_add_import_reorder_rename_and_remove_subroutes(self):
+        merged = self.store.merge("双图合集", [self.r1.directory.name, self.r2.directory.name], type_id="shiny")
+        self.assertTrue(merged.is_multi)
+        self.assertTrue(merged.runnable)
+        self.assertEqual(len(merged.subroutes), 2)
+        self.assertEqual([s.name for s in merged.subroutes], ["北线", "南线"])
+        self.assertEqual(merged.areas, (100000, 200000))
+        self.assertEqual(len(merged.points), 3)
+        self.assertEqual(merged.segment(0), self.seg1)
+        self.assertEqual(merged.segment(1), self.seg2a)
+        self.assertEqual(merged.segment(2), self.seg2b)
+        self.assertEqual(merged.subroutes[0].options, {"tag": "a"})
+        self.assertEqual(merged.subroutes[1].options, {"tag": "b"})
+        self.assertEqual(self.store.load(merged.directory.name), merged)
+        # Originals remain untouched in legacy flat V3 format.
+        self.assertFalse(self.store.load(self.r1.directory.name).is_multi)
+        self.assertTrue((self.r1.directory / "0001.jsonl").is_file())
+
+        # Adding a subroute to a legacy single route migrates its segments cleanly.
+        extended = self.store.add_subroute(self.r1, self.area2, self.wp2, self.wp2.spawn_xz, name="新段")
+        self.assertTrue(extended.is_multi)
+        self.assertFalse(extended.runnable)
+        self.assertFalse((extended.directory / "0001.jsonl").exists())
+        self.assertEqual(extended.segment(0, subroute=0), self.seg1)
+        extended = self.store.save_segment(extended, 0, self.seg2a, subroute=1)
+        self.assertTrue(extended.runnable)
+        self.assertEqual(extended.segment(0, subroute=1), self.seg2a)
+
+        # Reorder, rename, import, and remove subroutes.
+        reordered = self.store.reorder_subroutes(merged, [1, 0])
+        self.assertEqual([s.name for s in reordered.subroutes], ["南线", "北线"])
+        self.assertEqual(reordered.segment(0), self.seg2a)
+        self.assertEqual(reordered.segment(2), self.seg1)
+        renamed = self.store.rename_subroute(reordered, 0, "重命名南线")
+        self.assertEqual(renamed.subroutes[0].name, "重命名南线")
+        imported = self.store.import_subroutes(renamed, [self.r1.directory.name])
+        self.assertEqual(len(imported.subroutes), 4)
+        removed = self.store.remove_subroute(imported, 1)
+        self.assertEqual(len(removed.subroutes), 3)
+        self.assertFalse((imported.directory / "subroutes" / imported.subroutes[1].id).exists())
+
+    def test_multi_subroute_scheduler_teleports_retries_only_active_subroute_and_runs_custom_meta(self):
+        merged = self.store.merge("双图合集", [self.r1.directory.name, self.r2.directory.name], type_id="shiny")
+        task = Mock(tr=str)
+        task._can_drive.return_value = True
+        task.loop.side_effect = lambda **_: range(3)
+        scheduler = ShinyScheduler(task, merged)
+        scheduler._clear_site = Mock(side_effect=[True, False, False, False])
+        # Second subroute fails once on its second segment; retry must only teleport to subroute 2!
+        task.replay_segment.side_effect = [None, None, RoutePathBlocked("rock"), None, None]
+        scheduler.execute()
+        self.assertEqual(
+            task.teleport_to.call_args_list,
+            [call(100000, 1000003), call(200000, 2000001), call(200000, 2000001)],
+        )
+        # Rejoin from subroute 0's fight must NOT leak into subroute 1's first segment.
+        task.rejoin_segment.assert_not_called()
+        self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1, 2, 1, 2])
+
+        # Custom DefaultScheduler subclass reading self.route.points[index].options works seamlessly.
+        merged.meta_file.write_text(
+            "from src.route import DefaultScheduler, PointResult\n"
+            "class Wait(DefaultScheduler):\n"
+            "    def on_point(self, index, lap):\n"
+            "        self.task.events.append(self.route.points[index].options['wait_seconds'])\n"
+            "        return PointResult.NEXT\n"
+            "META = {'shiny': {'name': '等待', 'scheduler': Wait}}\n",
+            encoding="utf-8",
+        )
+        runner: _EventRouteTask[int] = _EventRouteTask(Mock(), SimpleNamespace(tr=str))
+        runner.events = []
+        runner.teleport_to = Mock()
+        runner.replay_segment = Mock()
+        runner.rejoin_segment = Mock()
+        runner.loop = Mock(return_value=range(2))
+        runner.run_route(merged)
+        self.assertEqual(runner.events, [1, 2, 3])
+        self.assertEqual(runner.teleport_to.call_args_list, [call(100000, 1000003), call(200000, 2000001)])
+
+    def test_route_tab_switches_reorders_and_records_specific_subroute(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        merged = self.store.merge("双图合集", [self.r1.directory.name, self.r2.directory.name], type_id="shiny")
+        tab = RouteTab(self.store)
+        task = RunRouteTask(Mock(), Mock())
+        task.config = task.default_config.copy()
+        tab.executor = cast(
+            TaskExecutor,
+            SimpleNamespace(
+                device_manager=SimpleNamespace(capture_method=object()),
+                current_task=None,
+                current_job=None,
+                exclusive_owner=None,
+                onetime_tasks=[task],
+                get_task_by_class=lambda cls: task if isinstance(task, cls) else None,
+            ),
+        )
+        self.addCleanup(tab.close)
+        tab.show()
+        tab._refresh(merged.directory.name)
+        app.processEvents()
+        self.assertEqual(tab.subroutes.count(), 2)
+        self.assertEqual(tab.segments.count(), 1)
+        tab.subroutes.setCurrentIndex(1)
+        app.processEvents()
+        self.assertEqual(tab.segments.count(), 2)
+        mock_task = Mock()
+        with patch.object(tab, "_launch", side_effect=lambda action, _: action(mock_task, RecordingControl())):
+            tab.preview.click()
+        self.assertEqual(mock_task.preview_segment.call_args.args, (tab.route, 1))
+        self.assertEqual(mock_task.preview_segment.call_args.kwargs["subroute"], 1)
+        with patch.object(tab, "_launch", side_effect=lambda action, _: action(mock_task, RecordingControl())):
+            tab.append.click()
+        self.assertEqual(mock_task.edit_segment.call_args.args[:2], (tab.route, 2))
+        self.assertEqual(mock_task.edit_segment.call_args.kwargs["subroute"], 1)
+        tab.subroute_up.click()
+        app.processEvents()
+        self.assertEqual(tab.subroute_index, 0)
+        self.assertEqual(self.store.load(merged.directory.name).subroutes[0].name, "南线")
+
+        # Exercise the real MergeRoutesDialog through RouteTab._merge.
+        def accept_merge():
+            from src.gui.route_tab import MergeRoutesDialog
+            dialog = next(d for d in tab.findChildren(MergeRoutesDialog) if d.isVisible())
+            assert dialog.name_edit is not None
+            dialog.name_edit.setText("对话框合并")
+            dialog.source.setCurrentIndex(0)
+            dialog.append_button.click()
+            dialog.source.setCurrentIndex(1)
+            dialog.append_button.click()
+            self.assertTrue(dialog.ok_button.isEnabled())
+            dialog.ok_button.click()
+
+        QTimer.singleShot(0, accept_merge)
+        tab.merge.click()
+        app.processEvents()
+        assert tab.route is not None
+        self.assertEqual(tab.route.name, "对话框合并")
+        self.assertGreaterEqual(len(tab.route.subroutes), 2)

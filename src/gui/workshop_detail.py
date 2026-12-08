@@ -174,11 +174,38 @@ class DetailDialog(WorkshopDialog):
         chars = manifest.get("requires", {}).get("characters", [])
         route = manifest.get("route")
         if isinstance(route, dict) and "waypoint_name" in route:
-            fields.append(f'{route.get("area_name", "")}  ·  {route["waypoint_name"]}')
-            fields.append(self.tr("{segments} 段，约 {distance} 米").format(
-                segments=route.get("segments", "–"), distance=route.get("length_m", "–")))
-            if route.get("flying"):
-                fields.append(self.tr("包含飞行路段"))
+            subroutes = route.get("subroutes")
+            if isinstance(subroutes, list) and len(subroutes) > 1:
+                fields.append(f'{route.get("area_name", "")}  ·  '
+                              + self.tr("{count} 条子路线").format(count=len(subroutes)))
+                fields.append(self.tr("{segments} 段，约 {distance} 米").format(
+                    segments=route.get("segments", "–"), distance=route.get("length_m", "–")))
+                if route.get("flying"):
+                    fields.append(self.tr("包含飞行路段"))
+                lines = []
+                for idx, sub in enumerate(subroutes, 1):
+                    if not isinstance(sub, dict):
+                        continue
+                    title = sub.get("name") or sub.get("waypoint_name") or ""
+                    area_name = sub.get("area_name") or ""
+                    wp_name = sub.get("waypoint_name") or ""
+                    header = f"{idx}. {title}" if title else f"{idx}."
+                    loc = (
+                        f"{area_name} · {wp_name}" if area_name and wp_name and wp_name != title
+                        else (area_name or wp_name)
+                    )
+                    if loc:
+                        header += f"（{loc}）"
+                    lines.append(header + "  " + self.tr("{segments} 段，约 {distance} 米").format(
+                        segments=sub.get("segments", "–"), distance=sub.get("length_m", "–")))
+                if lines:
+                    fields.append(self.tr("子路线列表") + "\n" + "\n".join(lines))
+            else:
+                fields.append(f'{route.get("area_name", "")}  ·  {route["waypoint_name"]}')
+                fields.append(self.tr("{segments} 段，约 {distance} 米").format(
+                    segments=route.get("segments", "–"), distance=route.get("length_m", "–")))
+                if route.get("flying"):
+                    fields.append(self.tr("包含飞行路段"))
         if chars:
             fields.append(self.tr("所需角色") + "   " + ", ".join(chars))
         if manifest.get("changelog"):

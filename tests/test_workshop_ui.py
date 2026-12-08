@@ -256,3 +256,38 @@ class WorkshopUiTest(unittest.TestCase):
         self.assertTrue(self.page.has_update(row))
         self.assertTrue(row["revoked"])
         self.assertFalse(row["trusted"])
+
+    def test_detail_dialog_displays_subroutes_summary(self):
+        base_manifest = self.work["manifest"]
+        assert isinstance(base_manifest, dict)
+        manifest = {
+            **base_manifest,
+            "type": "route",
+            "route": {
+                "area": 100000,
+                "area_name": "新芽山谷、弗利斯城邦",
+                "waypoint": 1000003,
+                "waypoint_name": "森之节点",
+                "segments": 3,
+                "length_m": 120,
+                "flying": True,
+                "type": "shiny",
+                "subroutes": [
+                    {"name": "北线", "area": 100000, "area_name": "新芽山谷", "waypoint": 1000003,
+                     "waypoint_name": "森之节点", "segments": 1, "length_m": 40, "flying": False},
+                    {"name": "南线", "area": 200000, "area_name": "弗利斯城邦", "waypoint": 2000001,
+                     "waypoint_name": "城邦节点", "segments": 2, "length_m": 80, "flying": True},
+                ],
+            },
+        }
+        self.work["type"] = "route"
+        self.work["manifest"] = manifest
+        self.version["manifest"] = manifest
+        detail = DetailDialog(self.page, self.work)
+        detail.open()
+        self.wait(detail.install.isEnabled)
+        text = detail.description.toPlainText()
+        self.assertIn("2 条子路线", text)
+        self.assertIn("1. 北线", text)
+        self.assertIn("2. 南线", text)
+        detail.reject()

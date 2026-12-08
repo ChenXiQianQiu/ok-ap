@@ -141,14 +141,23 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 `src/patrol/default_meta.py`。每次运行重新加载该目录的 `meta.py`，支持同包相对导入。
 工坊版本从已核对信任的同一份临时副本加载代码和数据。需要长期保存的结果写到作品目录外。
 
-`patrol.json` 使用版本 1。地图与传送点使用目录中的整数 ID，起点取实际传送落点。
-可选的 `start_height` 是起飞后、第一段出发前的相对升降米数，缺省使用调度器的 `launch_height`。
+`patrol.json` 使用版本 1，支持单起点和多子路线两种兼容格式。
+单起点格式在顶层声明整数地图 ID `area`、传送点 ID `waypoint`、
+可选 `start_height` 与 `points`；
+多子路线格式用非空 `subroutes` 数组替代顶层
+`area`/`waypoint`/`start_height`/`points`，
+每条子路线可从同一张或不同地图的传送点出发，
+独立配置可选 `name`、`area`、`waypoint`、`start_height`、`points` 和 `options`。
+起点取实际传送落点，可选的 `start_height` 是起飞后、第一段出发前的相对升降米数，
+缺省使用调度器的 `launch_height`。
 各点按数组顺序连接，`x` 和 `z` 是世界坐标，`height` 是停稳后的相对升降米数。
 起点和途径点均支持 −1000 到 1000 米，0 表示保持高度。
-全程和单点均可携带 `options` 对象。编辑、调序和分享会保留这些参数。
+全程、子路线和单点均可携带 `options` 对象。编辑、调序、合并和分享会保留这些参数。
+在「巡游管理」中可直接新增、导入、调序、重命名、删除子路线，或将多条巡游合并为一条新巡游。
 
 「巡游队列」按顺序执行一遍，每项独立加载调度器并输出报告。管理页单独启动时保留已配队列。
 巡游队列方案存放在 `user_data/configs/patrol_plans.json`。
+跨图巡游报告除总览 `map.png` 外，还会为每张地图单独输出 `map_<area_id>.png`。
 
 ```json
 {
@@ -158,6 +167,31 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
   "waypoint": 2000001,
   "start_height": 18,
   "points": [{"x": 0, "z": 0, "height": 6, "options": {"wait": 2}}]
+}
+```
+
+```json
+{
+  "version": 1,
+  "name": "跨图巡游示例",
+  "options": {},
+  "subroutes": [
+    {
+      "name": "北线",
+      "area": 100000,
+      "waypoint": 1000003,
+      "start_height": 12,
+      "points": [{"x": 0, "z": 0, "height": 0, "options": {}}],
+      "options": {}
+    },
+    {
+      "name": "南线",
+      "area": 200000,
+      "waypoint": 2000001,
+      "points": [{"x": 10, "z": 20, "height": -4, "options": {}}],
+      "options": {}
+    }
+  ]
 }
 ```
 
@@ -388,12 +422,19 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 
 | 文件或行 | 固定格式 |
 |---|---|
-| `route.json` | 对象，字段为整数 `version`（固定为 3）、类型 ID `type`、名称 `name`、整数区域 ID `area`、整数传送点 ID `waypoint`、建路线时的坐标 `origin` 和路线参数 `options` |
+| 单起点 `route.json` | 对象，字段为整数 `version`（固定为 3）、类型 ID `type`、名称 `name`、整数区域 ID `area`、整数传送点 ID `waypoint`、建路线时的坐标 `origin` 和路线参数 `options`。分段直接放在根目录 `0001.jsonl` 起连续编号 |
+| 多子路线 `route.json` | 对象，字段为整数 `version`（固定为 3）、类型 ID `type`、名称 `name`、路线参数 `options` 和非空数组 `subroutes`。每项为 `{"id", "name", "area", "waypoint", "origin", "options"}`（`id` 为忽略大小写唯一的目录标识），对应分段位于 `subroutes/<id>/0001.jsonl` 起连续编号，根目录不得再放 `.jsonl` |
 | `0001.jsonl` 起连续编号的路段首行 | 对象，字段为实测起点 `start`、实测终点 `end` 和终点参数 `options` |
 | 路段后续各行 | 至少两条记录。前五项为 `[[x, z], flying, jump, scene, lift]`。骑乘和跳跃为布尔值，飞行参照为 Base64 字符串，飞行时必填，升降方向为整数 -1、0 或 1。飞行升降样本可追加第六项 `lift_seconds`，表示从本帧到下一次采样的按键持续秒数 |
 
-所有坐标均为世界坐标 `[x, z]`。两处 `options` 都必须是对象，无参数时写 `{}`。
+所有坐标均为世界坐标 `[x, z]`。各处 `options` 都必须是对象，无参数时写 `{}`。
 自定义字段放入相应的 `options`。切换类型只更新 `type`。
+在「路线管理」中可为路线新增、导入、调序、重命名、删除子路线，
+或将多条从任意传送点出发的路线合并为一条新路线；原单起点路线与工坊旧包保持直接兼容。
+调度器按子路线顺序传送并执行
+（`go_to_start(subroute)`、`begin_subroute(subroute, lap)`），
+`self.route.points` 与 `on_point(index, lap)` 沿用全局顺序索引；
+某条子路线触发重试时只重跑当前子路线。
 
 列表只读路段首行，录完第一段后以该段的 `start` 显示实际起点。回放时核对首尾记录与段头坐标、相邻路段的衔接距离。整条运行在移动前校验所有路段。重录时核对前后段衔接，完整写入后原子替换单段文件。
 

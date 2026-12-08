@@ -4,6 +4,7 @@ import unittest
 from concurrent.futures import Future
 from contextlib import chdir, nullcontext
 from dataclasses import replace
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -26,7 +27,7 @@ from src.gui.patrol_tab import PatrolTab
 from src.image.kibo_hunt import hunt_view
 from src.image.route_navigation import MinimapLocator
 from src.patches import cascade_dropdown_patch
-from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore
+from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore, PatrolSubroute
 from src.patrol.progress import Discoveries, Progress, marker_position
 from src.route.navigation import RouteNavigationMixin
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
@@ -450,3 +451,112 @@ class PatrolTest(unittest.TestCase):
         self.assertLess(stops[1][0], self.plan.points[0].x - 2)
         self.assertLessEqual(math.dist(self.position, self.plan.points[0].xz), 2)
         self.assertFalse(self.held)
+
+    def test_subroutes_merge_import_cross_map_execution_and_reports(self):
+        first = self.store.update(self.plan, start_height=8, options={"switch_interval": 2})
+        second = self.store.create("Forest", 100000, 1000003)
+        fx, fz = second.origin
+        second = self.store.update(
+            second,
+            start_height=-3,
+            options={"switch_interval": 0},
+            points=(PatrolPoint(fx + 14, fz + 6, 4, {"wait": 2}),),
+        )
+        merged = self.store.merge("Combined", [first.directory.name, second.directory.name])
+        self.assertTrue(merged.is_multi)
+        self.assertEqual(len(merged.subroutes), 2)
+        self.assertEqual(merged.areas, (200000, 100000))
+        self.assertEqual([s.name for s in merged.subroutes], ["Test", "Forest"])
+        self.assertEqual([s.start_height for s in merged.subroutes], [8, -3])
+        self.assertEqual([s.options["switch_interval"] for s in merged.subroutes], [2, 0])
+        self.assertAlmostEqual(merged.distance, first.distance + second.distance)
+        self.assertEqual(self.store.load(merged.directory.name), merged)
+        # Legacy single-subroute patrol still round-trips as flat v1 JSON.
+        raw_legacy = json.loads((first.directory / "patrol.json").read_text(encoding="utf-8"))
+        self.assertNotIn("subroutes", raw_legacy)
+        self.assertEqual(raw_legacy["area"], 200000)
+
+        # Importing appends subroutes without modifying source patrols.
+        imported = self.store.import_subroutes(first, [second.directory.name])
+        self.assertEqual(len(imported.subroutes), 2)
+        self.assertEqual(self.store.load(second.directory.name), second)
+
+        # Invalid mixed or empty subroutes are rejected on parse/publish.
+        with self.assertRaises(ValueError):
+            self.plan.parse(self.plan.directory, json.dumps({
+                "version": 1, "name": "Bad", "area": 200000, "waypoint": 2000001, "points": [],
+                "subroutes": [{"area": 200000, "waypoint": 2000001, "points": []}],
+            }))
+        with_empty = self.store.update(
+            merged, subroutes=(*merged.subroutes, PatrolSubroute(100000, 1000003, (), "Empty"))
+        )
+        self.assertFalse(with_empty.runnable)
+        with self.assertRaises(ValueError):
+            package.build_package(with_empty.directory, package.suggest_manifest(with_empty.directory, "patrol"))
+        merged = self.store.update(with_empty, subroutes=merged.subroutes)
+
+        # Multi-subroute cross-map execution teleports to each start, separates tracks and discoveries, and writes per-area maps.
+        scheduler = self.flight()
+        scheduler.plan = merged
+        task = scheduler.task
+        task.teleport_to.side_effect = [
+            SimpleNamespace(area_id=200000, x=self.x, z=self.z),
+            SimpleNamespace(area_id=100000, x=fx, z=fz),
+        ]
+        # Same world coordinates on different maps must NOT be deduplicated.
+        scheduler.detect = lambda frame: [((100.0, 200.0), "minimap")]
+        scheduler.execute()
+        self.assertEqual(task.teleport_to.call_args_list, [call(200000, 2000001), call(100000, 1000003)])
+        self.assertEqual(len(scheduler.tracks), 2)
+        self.assertEqual([area_id for area_id, _ in scheduler.tracks], [200000, 100000])
+        self.assertEqual(len(task.progress.discoveries), 2)
+        self.assertEqual([d.area_id for d in task.progress.discoveries], [200000, 100000])
+        report_dir = task.progress.report
+        doc = json.loads((report_dir / "report.json").read_bytes())
+        self.assertEqual(doc["completed_segments"], [1, 2, 3])
+        self.assertEqual(set(doc["maps"]), {"200000", "100000"})
+        for filename in ("map.png", "map_200000.png", "map_100000.png"):
+            with Image.open(report_dir / filename) as img:
+                self.assertEqual(img.size, (1920, 1080))
+
+        # Workshop packaging preserves subroutes summary and generates a 960x540 composite cover.
+        archive = package.build_package(merged.directory, package.suggest_manifest(merged.directory, "patrol"))
+        details = package.inspect_package(archive)
+        self.assertEqual(len(details["manifest"]["route"]["subroutes"]), 2)
+        self.assertIn("、", details["manifest"]["route"]["area_name"])
+        with Image.open(BytesIO(details["cover"])) as cover:
+            self.assertEqual(cover.size, (960, 540))
+
+    def test_patrol_tab_subroute_management_and_live_progress_switch(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        other = self.store.create("Other", 100000, 1000003)
+        ox, oz = other.origin
+        other = self.store.update(other, points=(PatrolPoint(ox + 15, oz + 5),))
+        merged = self.store.merge("Multi", [self.plan.directory.name, other.directory.name])
+        tab = PatrolTab(self.store)
+        self.addCleanup(tab.close)
+        tab.resize(980, 720)
+        tab.show()
+        tab._refresh(merged.directory.name)
+        app.processEvents()
+        self.assertEqual(tab.subroutes.count(), 2)
+        self.assertEqual(tab.points.count(), 2)
+        self.assertEqual(tab.areas.currentData(), 200000)
+        tab.subroutes.setCurrentIndex(1)
+        app.processEvents()
+        self.assertEqual(tab.points.count(), 1)
+        self.assertEqual(tab.areas.currentData(), 100000)
+        tab.subroute_up.click()
+        app.processEvents()
+        self.assertEqual(tab.subroute_index, 0)
+        self.assertEqual(self.store.load(merged.directory.name).subroutes[0].area_id, 100000)
+        reloaded = self.store.load(merged.directory.name)
+        progress = Progress(reloaded, "running", 1, frozenset({0}), self.plan.origin, (), 30, subroute=1)
+        task = SimpleNamespace(enabled=True, progress=progress)
+        tab.executor = Mock(current_task=task)
+        tab.executor.get_task_by_class.return_value = task
+        tab._sync()
+        self.assertEqual(tab.subroute_index, 1)
+        self.assertEqual(tab.areas.currentData(), 200000)
+        self.assertIn("子路线 2/2", tab.status.text())
+        self.assertFalse(tab.canvas.grab().isNull())

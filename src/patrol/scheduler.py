@@ -7,6 +7,7 @@ from datetime import datetime
 from ok import TaskDisabledException
 
 from src.core.base_mixin.map_mixin import MapLocalizationError
+from src.data.game_map import map_catalog
 from src.data.map_images import request_map
 from src.image.kibo_hunt import confirmed_markers
 from src.image.route_navigation import MinimapLocator, minimap_heading
@@ -44,10 +45,12 @@ class PatrolScheduler:
         self.task = task
         self.plan = plan
         self.locator: MinimapLocator | None = None
+        self.subroute: int | None = None
         self.segment = None
         self.completed = set()
         self.position = None
         self.track = []
+        self.tracks: list[tuple[int, list[tuple[float, float]]]] = []
         self.discoveries = Discoveries()
         self._next_scan = self._next_switch = 0.
         self._slot = 1
@@ -58,6 +61,9 @@ class PatrolScheduler:
         self._last_publish = -math.inf
         self._started = None
 
+    def _current_subroute(self):
+        return self.plan.subroutes[self.subroute if self.subroute is not None else 0]
+
     def _seconds(self):
         return self.task.active_time() - self._started
 
@@ -66,32 +72,49 @@ class PatrolScheduler:
         return abs(height) / speed
 
     def remaining_seconds(self):
-        here = self.position or self.plan.origin
         seconds = 0.
         if self._lifting_until is not None:
             seconds = max(0., self._lifting_until - self.task.active_time())
-        for i, point in enumerate(self.plan.points):
-            if i in self.completed or (i == self.segment and self._arrived):
+        offset = 0
+        for sub_index, sub in enumerate(self.plan.subroutes):
+            pending = [
+                (offset + local_i, point)
+                for local_i, point in enumerate(sub.points)
+                if (offset + local_i) not in self.completed
+                and not ((offset + local_i) == self.segment and self._arrived)
+            ]
+            offset += len(sub.points)
+            if not pending:
                 continue
-            seconds += math.dist(here, point.xz) / self._speed
-            seconds += self.lift_seconds(point.height)
-            here = point.xz
+            if sub_index == self.subroute and self.position is not None:
+                here = self.position
+            else:
+                here = sub.origin
+                if self.subroute is None or sub_index > self.subroute:
+                    start_height = self.launch_height if sub.start_height is None else sub.start_height
+                    seconds += self.lift_seconds(start_height)
+            for _, point in pending:
+                seconds += math.dist(here, point.xz) / self._speed
+                seconds += self.lift_seconds(point.height)
+                here = point.xz
         return seconds
 
     def _publish(self, state="running", error=""):
         self.task.progress = Progress(
             self.plan, state, self.segment, frozenset(self.completed), self.position,
-            tuple(self.discoveries.items), self.remaining_seconds() if state == "running" else None, error=error,
+            tuple(self.discoveries.items), self.remaining_seconds() if state == "running" else None,
+            error=error, subroute=self.subroute,
         )
         self._last_publish = self.task.active_time()
 
     def execute(self):
-        if self._started is not None or not self.plan.points:
-            raise ValueError("Expected a fresh scheduler and at least one patrol point")
+        if self._started is not None or not self.plan.runnable:
+            raise ValueError("Expected a fresh scheduler and at least one patrol point in each subroute")
         if not all(math.isfinite(v) and v > 0 for v in (self.ascent_speed, self.descent_speed, self.cruise_speed)):
             raise ValueError("Patrol speeds must be positive")
-        # Keep the shared download alive through report rendering, without waiting on it.
-        self._map_request = request_map(self.plan.area)
+        # Keep the shared downloads alive through report rendering, without waiting on them.
+        catalog = map_catalog()
+        self._map_requests = tuple(request_map(catalog[area_id]) for area_id in self.plan.areas)
         started = datetime.now().astimezone()
         self._started = self.task.active_time()
         self._publish("starting")
@@ -109,7 +132,7 @@ class PatrolScheduler:
         finally:
             result = self.task.progress
             try:
-                folder = save_report(result, started, self._seconds(), self.track)
+                folder = save_report(result, started, self._seconds(), self.track, tracks=self.tracks)
                 self.task.progress = replace(result, report=folder)
                 self.task.info_set(self.task.tr("巡游报告"), str(folder))
             except Exception as exc:
@@ -119,33 +142,44 @@ class PatrolScheduler:
                 self.task.logger.exception("Cannot save patrol report")
 
     def run(self):
-        self.go_to_start()
-        for index in range(len(self.plan.points)):
-            self.go_to_point(index)
+        offset = 0
+        for sub_index, sub in enumerate(self.plan.subroutes):
+            self.go_to_start(sub_index)
+            for local_index in range(len(sub.points)):
+                self.go_to_point(offset + local_index)
+            offset += len(sub.points)
 
-    def go_to_start(self):
+    def go_to_start(self, subroute: int = 0):
+        sub = self.plan.subroutes[subroute]
+        self.subroute = subroute
+        self.segment = None
+        if len(self.plan.subroutes) > 1:
+            label = sub.name or self.task.tr(sub.area.waypoint(sub.waypoint_id).name)
+            self.task.info_set(self.task.tr("子路线"), f"{subroute + 1}/{len(self.plan.subroutes)} · {label}")
         try:
-            arrival = self.task.teleport_to(self.plan.area_id, self.plan.waypoint_id)
+            arrival = self.task.teleport_to(sub.area_id, sub.waypoint_id)
         except MapLocalizationError:
             # Stacked teleport icons can cover the regional map arrow. Verify the
             # actual arrival on the HUD before accepting the expected spawn.
             self.task._return_map_hud()
-            locator = MinimapLocator(self.plan.area, self.plan.origin)
+            locator = MinimapLocator(sub.area, sub.origin)
             self.position = self.task._resting_position(locator)
-            if math.dist(self.position, self.plan.origin) > 3:
+            if math.dist(self.position, sub.origin) > 3:
                 raise
         else:
-            if arrival.area_id != self.plan.area_id:
+            if arrival.area_id != sub.area_id:
                 raise RouteNavigationError(self.task.tr("地图与巡游路线不符。"))
             self.position = arrival.x, arrival.z
-        self.locator = _TrackingLocator(self.plan.area, self.position, self.observe)
-        self.track.append(self.position)
+        self.locator = _TrackingLocator(sub.area, self.position, self.observe)
+        current_track = [self.position]
+        self.track = current_track
+        self.tracks.append((sub.area_id, current_track))
         self._publish()
         if not self.task._set_mounted(True):
             raise RouteNavigationError(self.task.tr("未能确认骑乘状态。"))
         self.task._ensure_airborne()
         self.task._resting_position(self.locator)
-        self.change_height(self.launch_height if self.plan.start_height is None else self.plan.start_height)
+        self.change_height(self.launch_height if sub.start_height is None else sub.start_height)
 
     def _can_move(self):
         return not self.task.paused and self.task._can_drive()
@@ -153,6 +187,8 @@ class PatrolScheduler:
     def go_to_point(self, index):
         if self.locator is None or not 0 <= index < len(self.plan.points):
             raise ValueError("Start the patrol and choose a valid point")
+        sub_index, _ = self.plan.subroute_of(index)
+        self.subroute = sub_index
         point = self.plan.points[index]
         self.segment = index
         self._arrived = False
@@ -177,6 +213,7 @@ class PatrolScheduler:
         """Fly to the horizontal target and confirm the resting position before any lift."""
         if self.locator is None:
             raise ValueError("Start the patrol before approaching a point")
+        sub = self._current_subroute()
         with RouteKeys(self.task.executor.interaction, self._can_move) as keys:
             for _ in range(6):
                 x, z = self.locator.position
@@ -194,7 +231,7 @@ class PatrolScheduler:
                         self.task._face_departure(self.locator, direction=bearing)
                         direction = ("w",)
                     else:
-                        relative = bearing - camera + self.plan.area.projection.rotation_deg
+                        relative = bearing - camera + sub.area.projection.rotation_deg
                         direction = DIRECTIONS[round(relative / 45) % 8]
                     duration = min(0.6, distance / 10)
                     keys.set(*direction, max_hold=duration)
@@ -269,7 +306,11 @@ class PatrolScheduler:
                 raise RouteNavigationError(self.task.tr("小地图定位中断超过 3 秒，已停止移动。"))
 
     def mark(self, xz, source="minimap"):
-        found = self.discoveries.add(xz, source, self.segment + 1 if self.segment is not None else 0, self._seconds())
+        sub = self._current_subroute()
+        found = self.discoveries.add(
+            xz, source, self.segment + 1 if self.segment is not None else 0, self._seconds(),
+            area_id=sub.area_id, subroute=(self.subroute + 1 if self.subroute is not None else 1),
+        )
         if found:
             self._publish()
             self.task.info_set(self.task.tr("特殊奇波"), len(self.discoveries.items))
@@ -283,7 +324,8 @@ class PatrolScheduler:
             return
         if not self._arrived and math.dist(self.position, self.plan.points[self.segment].xz) < 12:
             return
-        interval = self.plan.options.get("switch_interval", self.switch_interval)
+        sub = self._current_subroute()
+        interval = sub.options.get("switch_interval", self.plan.options.get("switch_interval", self.switch_interval))
         now = self.task.active_time()
         if interval > 0 and now >= self._next_switch:
             self._next_switch = now + interval

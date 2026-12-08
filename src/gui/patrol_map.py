@@ -16,12 +16,14 @@ class PatrolMap(QWidget):
     add_point = Signal(float, float)
     select_point = Signal(int)
     select_start = Signal(int)
+    select_subroute = Signal(int)
 
     def __init__(self):
         super().__init__()
         self.setMinimumSize(230, 340)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.area = self.plan = self.progress = None
+        self.subroute = 0
         self.selected = -1
         self.editable = False
         self.zoom = 1.
@@ -33,6 +35,22 @@ class PatrolMap(QWidget):
         self._poll.setInterval(150)
         self._poll.timeout.connect(self._check_map)
         self.setMouseTracking(True)
+
+    def _active_subroute(self):
+        if self.plan and 0 <= self.subroute < len(self.plan.subroutes):
+            return self.plan.subroutes[self.subroute]
+        return None
+
+    def _area_subroutes(self):
+        if not self.plan or not self.area:
+            return []
+        result = []
+        offset = 0
+        for sub_index, sub in enumerate(self.plan.subroutes):
+            if sub.area_id == self.area.id:
+                result.append((sub_index, offset, sub))
+            offset += len(sub.points)
+        return result
 
     def set_area(self, area):
         if self.area == area:
@@ -84,15 +102,27 @@ class PatrolMap(QWidget):
         self.zoom = 1.
         self.center = QPointF(p.width/2, p.height/2)
         if route and self.plan:
-            points = list(self.plan.path)
+            points = []
+            area_subs = self._area_subroutes()
             if self.progress:
-                points.extend(d.xz for d in self.progress.discoveries)
-                if self.progress.position:
+                for _, _, sub in area_subs:
+                    points.extend(sub.path)
+                points.extend(d.xz for d in self.progress.discoveries if d.area_id in (None, self.area.id))
+                active = self._active_subroute()
+                if self.progress.position and active and active.area_id == self.area.id:
                     points.append(self.progress.position)
-            xs, ys = zip(*(p.world_to_pixel(*pt) for pt in points), strict=True)
-            self.center = QPointF((min(xs)+max(xs))/2, (min(ys)+max(ys))/2)
-            self.zoom = min(120., (self.width()-60) / max(max(xs)-min(xs), p.scale*90) / self.scale(),
-                            (self.height()-60) / max(max(ys)-min(ys), p.scale*90) / self.scale())
+            else:
+                active = self._active_subroute()
+                if active and active.area_id == self.area.id:
+                    points.extend(active.path)
+                else:
+                    for _, _, sub in area_subs:
+                        points.extend(sub.path)
+            if points:
+                xs, ys = zip(*(p.world_to_pixel(*pt) for pt in points), strict=True)
+                self.center = QPointF((min(xs)+max(xs))/2, (min(ys)+max(ys))/2)
+                self.zoom = min(120., (self.width()-60) / max(max(xs)-min(xs), p.scale*90) / self.scale(),
+                                (self.height()-60) / max(max(ys)-min(ys), p.scale*90) / self.scale())
         self.update()
 
     def zoom_by(self, factor, anchor=None):
@@ -137,9 +167,10 @@ class PatrolMap(QWidget):
         if self._drag or event.button() != Qt.MouseButton.LeftButton:
             return
         pos = event.position()
-        if self.plan:
-            for i in reversed(range(len(self.plan.points))):
-                if (self.to_screen(self.plan.points[i].xz) - pos).manhattanLength() <= 14:
+        active = self._active_subroute()
+        if self.plan and self.area and active and active.area_id == self.area.id:
+            for i in reversed(range(len(active.points))):
+                if (self.to_screen(active.points[i].xz) - pos).manhattanLength() <= 14:
                     self.select_point.emit(i)
                     return
         if not self.editable:
@@ -150,6 +181,13 @@ class PatrolMap(QWidget):
                     self.select_start.emit(point.id)
                     return
             return
+        if len(self.plan.subroutes) > 1:
+            for sub_index, _, sub in self._area_subroutes():
+                if sub_index == self.subroute:
+                    continue
+                if any((self.to_screen(pt) - pos).manhattanLength() <= 14 for pt in sub.path):
+                    self.select_subroute.emit(sub_index)
+                    return
         px = self.native(pos)
         assert self.area is not None
         p = self.area.projection
@@ -181,22 +219,11 @@ class PatrolMap(QWidget):
             if text:
                 painter.drawText(QRectF(pos.x()-22, pos.y()-12, 44, 24), Qt.AlignmentFlag.AlignCenter, text)
 
-        if not self.plan:
-            for point in departures(self.area):
-                dot(self.to_screen(point.spawn_xz), DONE, 6)
-            return
-        progress = self.progress
-        path = list(map(self.to_screen, self.plan.path))
-        # Draw the active leg last so overlapping return trips still show their direction.
-        active = progress.segment if progress else None
-        for i in sorted(range(len(path)-1), key=lambda i: i == active):
-            done = progress and i in progress.completed
-            color = CURRENT if i == active else DONE if done else PENDING
-            a, b = path[i:i+2]
-            painter.setPen(QPen(QColor(INK), 6))
+        def arrow(a, b, color, *, dashed=False, width=3, outline=6):
+            painter.setPen(QPen(QColor(INK), outline))
             painter.drawLine(a, b)
-            pen = QPen(QColor(color), 3)
-            if progress and not done and i != active:
+            pen = QPen(QColor(color), width)
+            if dashed:
                 pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.drawLine(a, b)
@@ -206,14 +233,37 @@ class PatrolMap(QWidget):
                 side = QPointF(-axis.y(), axis.x())*4
                 tip = (a+b)/2 + axis*5
                 painter.drawPolyline(QPolygonF([tip-axis*9+side, tip, tip-axis*9-side]))
-        dot(path[0], DONE, 13, "S")
-        for i, pos in enumerate(path[1:]):
-            if i == self.selected and not progress:
-                dot(pos, PLAYER, 16)
-            color = CURRENT if i == active else DONE if progress and i in progress.completed else "white"
-            dot(pos, color, 12, str(i+1))
+
+        if not self.plan:
+            for point in departures(self.area):
+                dot(self.to_screen(point.spawn_xz), DONE, 6)
+            return
+        progress = self.progress
+        multi = len(self.plan.subroutes) > 1
+        area_subs = self._area_subroutes()
         if progress:
+            active_seg = progress.segment
+            legs = []
+            for _sub_index, offset, sub in area_subs:
+                coords = list(map(self.to_screen, sub.path))
+                for local_i in range(len(coords) - 1):
+                    global_i = offset + local_i
+                    legs.append((global_i == active_seg, global_i, coords[local_i], coords[local_i + 1]))
+            # Draw the active leg last so overlapping return trips still show their direction.
+            for is_active, global_i, a, b in sorted(legs, key=lambda item: item[0]):
+                done = global_i in progress.completed
+                color = CURRENT if is_active else DONE if done else PENDING
+                arrow(a, b, color, dashed=not done and not is_active)
+            for sub_index, offset, sub in area_subs:
+                coords = list(map(self.to_screen, sub.path))
+                dot(coords[0], DONE, 13, f"S{sub_index + 1}" if multi else "S")
+                for local_i, pos in enumerate(coords[1:]):
+                    global_i = offset + local_i
+                    color = CURRENT if global_i == active_seg else DONE if global_i in progress.completed else "white"
+                    dot(pos, color, 12, str(global_i + 1))
             for i, item in enumerate(progress.discoveries, 1):
+                if item.area_id not in (None, self.area.id):
+                    continue
                 pos = self.to_screen(item.xz)
                 color = SHINY if item.source == "minimap" else SIGHTING
                 painter.setPen(QPen(QColor(INK), 1.5))
@@ -224,9 +274,36 @@ class PatrolMap(QWidget):
                     star.append(pos + QPointF(math.sin(j*math.pi/5), -math.cos(j*math.pi/5))*radius)
                 painter.drawPolygon(star)
                 dot(pos + QPointF(16, -14), color, 10, str(i))
-            if progress.position:
+            active_sub = self._active_subroute()
+            if progress.position and active_sub and active_sub.area_id == self.area.id:
                 # A field-only sighting starts exactly under the player. Keep the
                 # blue centre visible inside the star until the player moves away.
                 pos = self.to_screen(progress.position)
                 dot(pos, "white", 8)
                 dot(pos, PLAYER, 6)
+            return
+
+        # Edit mode: show other subroutes on the same map dimly, then draw the active one on top.
+        muted_line = QColor(180, 205, 232, 130)
+        muted_start = QColor(64, 227, 156, 150)
+        muted_dot = QColor(235, 242, 250, 160)
+        for sub_index, _, sub in area_subs:
+            if sub_index == self.subroute:
+                continue
+            coords = list(map(self.to_screen, sub.path))
+            for i in range(len(coords) - 1):
+                arrow(coords[i], coords[i + 1], muted_line, dashed=True, width=2, outline=4)
+            dot(coords[0], muted_start, 10, f"S{sub_index + 1}")
+            for pos in coords[1:]:
+                dot(pos, muted_dot, 7)
+
+        active = self._active_subroute()
+        if active and active.area_id == self.area.id:
+            coords = list(map(self.to_screen, active.path))
+            for i in range(len(coords) - 1):
+                arrow(coords[i], coords[i + 1], PENDING)
+            dot(coords[0], DONE, 13, f"S{self.subroute + 1}" if multi else "S")
+            for i, pos in enumerate(coords[1:]):
+                if i == self.selected:
+                    dot(pos, PLAYER, 16)
+                dot(pos, "white", 12, str(i + 1))
