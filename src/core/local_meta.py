@@ -44,10 +44,17 @@ def meta_fields(path: Path) -> dict:
 
 @contextmanager
 def local_meta(path: Path):
+    with local_package(path) as (meta, _):
+        yield meta
+
+
+@contextmanager
+def local_package(path: Path):
+    """Read companion data from the same reviewed snapshot as the running Python package."""
     from src.workshop.store import execution_path
 
     with execution_path(path) as source, _load(source.resolve()) as meta:
-        yield meta
+        yield meta, source.parent
 
 
 @contextmanager

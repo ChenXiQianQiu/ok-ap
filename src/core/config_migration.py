@@ -213,6 +213,13 @@ def migrate_config_values(task_class_name: str, value_migrations: dict) -> None:
 # ── 通用转换辅助函数 ──────────────────────────────────────
 
 
+def single_route_to_queue(config, key):
+    value = config.get(key)
+    if isinstance(value, str):
+        return [value] if value else []
+    return _NO_MIGRATION
+
+
 def merge_bool_options(option_keys: dict):
     """把多个旧布尔开关键合并为一个新多选列表键。
 

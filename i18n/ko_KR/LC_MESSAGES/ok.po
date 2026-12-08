@@ -1221,3 +1221,191 @@ msgstr "이미 매핑된 기본 키입니다. 기존 행을 수정하세요."
 #: src/gui/key_mapping_settings.py
 msgid "请按不同的键。要恢复默认按键，请删除这一行。"
 msgstr "다른 키를 누르세요. 기본 키로 복원하려면 이 행을 삭제하세요."
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "순찰 관리"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "순찰 경로"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "순찰"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "순찰 만들기"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "순찰 시작"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "순찰 중지"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "전체 지도"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "경로 전체 보기"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "게임 내 위치 추가"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "순찰 보고서"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "이름 변경"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "순찰 삭제"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "지도"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "출발 순간이동 지점"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "순찰 폴더 열기"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "도착 시 높이 조절(m)"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "양수는 상승, 음수는 하강입니다. 높이 추정에 쓰는 탑승 속도는 meta.py에서 조정할 수 있습니다."
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "게임 내 위치 확인 중…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "녹색 완료 · 주황색 현재 구간 · 점선 남은 구간 · 파란 점 플레이어 · 노란 별 미니맵 추정 위치 · 분홍 별 발견 지점"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "순간이동 중"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "순찰 중"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "완료"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "중지됨"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "실패"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "경유지 {count}개 · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "클릭하면 경유지가 추가됩니다. 드래그로 이동하고 휠로 확대하거나 축소하세요. 변경 사항은 자동 저장됩니다."
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "지도와 순간이동 지점을 선택한 뒤 순찰을 만드세요. 녹색 점은 선택 가능한 출발지입니다."
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "특수 키보"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "{number}번째 구간"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "완료 예정 {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "먼저 순찰 경로를 선택하세요."
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "현재 지도가 순찰 경로와 다릅니다."
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "정지 위치가 경유지 범위를 벗어났습니다."
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "높이 조절 중 수평 위치를 확인할 수 없습니다."
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "먼저 순찰 관리에서 경유지를 추가하세요."
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "순찰 경로 선택"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "로컬 파일이 삭제됩니다."
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "선택 사항입니다. 경로와 순찰은 기본적으로 지도 미리보기가 생성됩니다."
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "순찰 대기열"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "대기열 순서대로 한 번씩 순찰합니다. 같은 순찰을 여러 번 추가할 수 있습니다. 순찰 관리에서 경로를 편집하고 진행 상황을 확인하세요."
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "대기열의 {number}번째 순찰을 선택하세요."
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "불러오면 현재 순찰 대기열이 교체됩니다."
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "저장된 순찰 계획이 없습니다."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "시작 고도 조정(m)"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "비워 두면 meta.py의 시작 고도 설정을 사용합니다. 기본값은 12m 상승입니다."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "시작 고도 조정값을 −1000~1000m 사이로 입력하거나 비워 두세요."
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "순찰 ‘{name}’ 및 설정을 휴지통으로 이동할까요?"

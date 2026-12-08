@@ -161,7 +161,7 @@ class WorkshopTab(CustomTab):
             self.scope.addItem(label, key)
         self.kind = ComboBox()
         self.kind.addItem(self.tr("全部类型"), "")
-        for key in ("route", "combat"):
+        for key in ("route", "patrol", "combat"):
             self.kind.addItem(self.kind_name(key), key)
         self.sort = ComboBox()
         for key, label in (("updated", self.tr("最近更新")), ("downloads", self.tr("下载最多")),
@@ -216,6 +216,8 @@ class WorkshopTab(CustomTab):
         self.verticalScrollBar().rangeChanged.connect(self._schedule_covers)
 
     def kind_name(self, kind):
+        if kind == "patrol":
+            return self.tr("巡游")
         return self.tr("路线") if kind == "route" else self.tr("战斗方案")
 
     def showEvent(self, event):
@@ -438,7 +440,10 @@ class WorkshopTab(CustomTab):
     def confirm_change(self, parent, title, row, *, remove=False):
         message = f'{row["name"]}   {row["version"]}\n'
         if remove:
-            message += self.tr("将删除本地文件。若正在使用此战斗方案，将恢复内置方案。")
+            if row.get("type") == "combat":
+                message += self.tr("将删除本地文件。若正在使用此战斗方案，将恢复内置方案。")
+            else:
+                message += self.tr("将删除本地文件。")
         else:
             message += self.tr("将替换当前文件。安装后需重新查看源码并信任。")
         if row["modified"]:

@@ -28,6 +28,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
+| `src/data/map_images.py` | 下载社区彩色地图、检查地形对齐并缓存，供巡游编辑器、报告和工坊封面使用 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
 | `src/data/char_templates.py` | 本机角色头像与绑定索引 |
 | `src/interaction/` | 窗口与键鼠：`GameInteraction`、`CloudInteraction`、`Mouse`、`ScreenPosition`。两种输入后端与自动冲刺共用 `key_mapping.py`，任务传入原始键名，由发送端映射一次 |
@@ -36,6 +37,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/tasks/onetime/` | 一次性任务 |
 | `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
 | `src/route/` | 路线与运行方案存储、分段录制、导航回放、每条路线的配置加载与调度器（含刷闪） |
+| `src/patrol/` | 巡游计划存储、飞行调度、发现定位、进度快照和报告。复用路线的定位、转向、停稳和按键释放 |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
@@ -118,7 +120,86 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 `--verify-overlay tmp/map-preview` 可生成开发用坐标核对图。
 中、日文区域和点位名称的 OCR 对照保存在 `assets/lang/map_names.json`。
 
+### 彩色显示地图
+
+`src/data/map_images.py` 按区域选择社区地图，每次直接下载一张无标记的 WebP 全图。
+新增来源时，在 `_sources` 中按优先级提供图片地址，并核对整图范围、方向和主要地形。
+社区图的分辨率、配色、压缩质量和局部细节可以不同。
+
+下载和读取缓存时，先检查图片尺寸、宽高比和颜色。将彩色图和内置参考图缩到 192 × 192，
+比较灰度分布及去除平滑背景后的地形细节。两项空间相关系数分别达到 0.80 和 0.55 即可使用。
+通过后将原始 WebP 原子写入 `cache/maps/<区域 ID>.webp`。缓存损坏时重新下载。
+
+编辑器与调度器共享后台加载。报告和工坊封面只使用就绪的内存地图或本地缓存，不等待网络。
+定位始终使用随程序分发的灰度参考图，显示时按原图投影范围缩放社区图片。
+
 ## 用户数据与实机配队
+
+### 巡游调度器
+
+`RunPatrolTask` 从 `user_data/patrol/<目录>/` 加载一条巡游。编辑器只读数据，首次创建时复制
+`src/patrol/default_meta.py`。每次运行重新加载该目录的 `meta.py`，支持同包相对导入。
+工坊版本从已核对信任的同一份临时副本加载代码和数据。需要长期保存的结果写到作品目录外。
+
+`patrol.json` 使用版本 1。地图与传送点使用目录中的整数 ID，起点取实际传送落点。
+可选的 `start_height` 是起飞后、第一段出发前的相对升降米数，缺省使用调度器的 `launch_height`。
+各点按数组顺序连接，`x` 和 `z` 是世界坐标，`height` 是停稳后的相对升降米数。
+起点和途径点均支持 −1000 到 1000 米，0 表示保持高度。
+全程和单点均可携带 `options` 对象。编辑、调序和分享会保留这些参数。
+
+「巡游队列」按顺序执行一遍，每项独立加载调度器并输出报告。管理页单独启动时保留已配队列。
+巡游队列方案存放在 `user_data/configs/patrol_plans.json`。
+
+```json
+{
+  "version": 1,
+  "name": "悬停示例",
+  "area": 200000,
+  "waypoint": 2000001,
+  "start_height": 18,
+  "points": [{"x": 0, "z": 0, "height": 6, "options": {"wait": 2}}]
+}
+```
+
+请用编辑器选取实际可达的坐标。以下 `meta.py` 在有停留参数的点继续扫描，并记录发现。
+
+```python
+from src.patrol import PatrolScheduler
+
+
+class Survey(PatrolScheduler):
+    launch_height = 12
+    switch_interval = 1.5
+    ascent_speed = 8
+    descent_speed = 8
+    cruise_speed = 12
+
+    def on_point(self, index, point):
+        self.wait(point.options.get("wait", 0))
+
+    def on_discovery(self, discovery):
+        self.task.log_info(f"{discovery.source} {discovery.xz}", notify=True)
+
+
+META = {"name": "悬停巡游", "scheduler": Survey}
+```
+
+| 接口 | 约定 |
+| --- | --- |
+| `META["scheduler"]` | 类或工厂，接收 `(task, plan)`，每次返回新的 `PatrolScheduler` 子类实例 |
+| `self.task`、`self.plan` | 游戏任务和本次计划。任务提供取帧、输入、OCR、暂停感知的 `loop`。计划包含 `area`、`origin`、`points`、`options` 和包目录 `directory` |
+| `on_frame(frame)` | 每次定位成功且允许操作时调用。默认轮换 1、2、3，间隔由 `switch_interval` 控制。已有的 `plan.options["switch_interval"]` 优先。接近停靠点和升降时延后切人，避免切换动画干扰松键。覆盖可替换动作，调用 `super()` 可保留切人。移动中应快速返回 |
+| `on_point(index, point)` | 到点、停稳、升降后调用。索引从 0 开始。可调用 `wait(seconds)` 悬停并继续定位、识别和执行帧动作 |
+| `approach(point)` | 可单独替换水平导航。返回前确认已停稳。使用 `self.locator.locate(frame)` 会同步更新位置、发现和帧动作，`go_to_point` 继续处理升降、到点回调和进度 |
+| `detect(frame)`、`mark(xz, source)` | 前者产出坐标和来源，默认每 0.18 秒检查一次。可用 `yield from super().detect(frame)` 保留内置检测。后者主动登记发现并去重。`minimap` 表示估计目标，`sighting` 表示观察位置 |
+| `on_discovery(discovery)` | 新发现或位置细化时收到 `xz`、`source`、`segment` 和 `seconds`。报告段号从 1 开始，起飞阶段为 0 |
+| `run()` | 可接管顺序、重试或停止条件。调用 `go_to_start()` 传送起飞，`go_to_point(i)` 导航并执行到点动作，`change_height(m)` 原地升降。自定义顺序可覆盖 `remaining_seconds()`。保留 `execute()` 管理报告和异常 |
+
+升降按 `ascent_speed`、`descent_speed`（米/秒）估算，`cruise_speed` 是水平速度初值。
+`coast_seconds` 用于按实测速度提前松开方向键，默认预留 0.7 秒滑行。
+每次停稳后重新定位，偏差超过 2 米会再次接近。
+GUI 读取任务发布的 `Progress` 快照。地图、报告和工坊预览共用世界坐标投影。
+运行结束后可通过 `task.progress.report` 取得报告目录。
 
 ### 路线导航与类型扩展
 

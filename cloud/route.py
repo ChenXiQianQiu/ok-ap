@@ -5,7 +5,7 @@ import math
 from cloud.route_recovery import CloudRouteRecovery
 from src.data.page import page_menu
 from src.image.route_navigation import minimap_heading
-from src.route.navigation import DIRECTIONS, RouteNavigationError, RoutePathBlocked, party_and_minimap_visible
+from src.route.navigation import DIRECTIONS, RoutePathBlocked, party_and_minimap_visible
 
 
 class RunRouteTask(CloudRouteRecovery):
@@ -17,31 +17,6 @@ class RunRouteTask(CloudRouteRecovery):
         if not self._map_hud(frame) and self.ui_page_appear(page_menu):
             self.send_key("esc", down_time=0.08, after_sleep=0.7)
         return super()._return_map_hud()
-
-    def _ensure_airborne(self):
-        # T can put a land-capable mount on the ground. Its HUD explicitly
-        # requests a double tap; holding Space here only repeats a ground jump.
-        region = (0.81, 0.49, 0.993, 0.76)
-        labels = self.lang.cloud_route
-        takeoff = labels.matchers_for_all_locales("takeoff")
-        altitude = labels.matchers_for_all_locales("altitude")
-        for _ in range(2):
-            for frame in self.loop(time_out=1.2, raise_if_time_out=False):
-                if self.ocr(*region, frame=frame, match=altitude):
-                    return
-                if self.ocr(*region, frame=frame, match=takeoff):
-                    break
-            else:
-                continue
-            if not self._can_drive():
-                break
-            self.send_key("space", down_time=0.055, after_sleep=0.055)
-            self.send_key("space", down_time=0.07, after_sleep=0.45)
-            for frame in self.loop(time_out=1.2, raise_if_time_out=False):
-                if self.ocr(*region, frame=frame, match=altitude):
-                    self.logger.info("Cloud mount left ground takeoff mode")
-                    return
-        raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
 
     def _set_mounted(self, mounted):
         confirmed = super()._set_mounted(mounted)

@@ -114,9 +114,9 @@ class RouteKeys:
         self.thread.start()
         return self
 
-    def set(self, *keys):
+    def set(self, *keys, max_hold=0.65):
         with self.lock:
-            self.until = time.monotonic() + 0.65
+            self.until = time.monotonic() + min(0.65, max_hold)
             wanted = set(keys) if self.can_move() else set()
             _release_keys(self.interaction, self.held, self.held - wanted)
             for key in keys:
@@ -403,6 +403,31 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 return state
         return None
 
+    def _ensure_airborne(self):
+        # T can put a land-capable mount on the ground. Its HUD explicitly
+        # requests a double tap; holding Space here only repeats a ground jump.
+        region = (0.81, 0.49, 0.993, 0.76)
+        labels = self.lang.cloud_route
+        takeoff = labels.matchers_for_all_locales("takeoff")
+        altitude = labels.matchers_for_all_locales("altitude")
+        for _ in range(2):
+            for frame in self.loop(time_out=1.2, raise_if_time_out=False):
+                if self.ocr(*region, frame=frame, match=altitude):
+                    return
+                if self.ocr(*region, frame=frame, match=takeoff):
+                    break
+            else:
+                continue
+            if not self._can_drive():
+                break
+            self.send_key("space", down_time=0.055, after_sleep=0.055)
+            self.send_key("space", down_time=0.07, after_sleep=0.45)
+            for frame in self.loop(time_out=1.2, raise_if_time_out=False):
+                if self.ocr(*region, frame=frame, match=altitude):
+                    self.logger.info("Confirmed airborne mount")
+                    return
+        raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
+
     def _set_mounted(self, mounted):
         next_press = 0
         for frame in self.loop(time_out=8, raise_if_time_out=False):
@@ -646,7 +671,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
             keys.set()
 
     def _follow_line(self, locator, poses, keys, flight=None, *, after_transition=False,
-                     align_departure=False, stop_at_end=False, dismount_at=None):
+                     align_departure=False, stop_at_end=False, dismount_at=None, coast_seconds=0.):
         land_at_release = False
         if flight and dismount_at is not None and not poses[-1].lift:
             incoming = np.subtract(poses[-1].xz, poses[-2].xz)
@@ -752,6 +777,11 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 # Dense stationary fixes can be closer together than the mount's
                 # smallest nudge. Let it settle inside the arrival radius.
                 at_end = True
+            if coast_seconds:
+                # Stop even after coasting past the point. The caller rechecks the
+                # stationary fix and starts any short correction from rest.
+                lead = min(7., speed * coast_seconds, line.lengths[-1] * 0.55)
+                at_end = at_end or braking or remaining <= lead
             if at_end and now >= jump_until:
                 if not stop_at_end or speed <= 1.8:
                     return land_at_release
@@ -831,7 +861,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     braking = speed > 3
             if braking and not was_braking:
                 brake_course = course
-                brake_probe = now + 0.65
+                brake_probe = now + (0.15 if coast_seconds else 0.65)
                 brake_until = now
             translating = precise or missed_edge is not None
             if translating and not braking:

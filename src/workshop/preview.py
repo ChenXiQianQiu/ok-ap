@@ -7,7 +7,29 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps
 
 from src.data.game_map import MapArea, map_catalog
+from src.data.map_images import cached_map
 from src.route.store import RouteStore
+
+
+def patrol_summary(files, *, draw_cover=False):
+    from src.patrol.store import Patrol
+
+    if "patrol.json" not in files or "route.json" in files:
+        raise ValueError("Expected patrol.json for a patrol")
+    plan = Patrol.parse(Path("."), files["patrol.json"])
+    if not plan.points:
+        raise ValueError("A shared patrol needs at least one point")
+    waypoint = plan.area.waypoint(plan.waypoint_id)
+    summary = {"area": plan.area_id, "area_name": plan.area.name, "waypoint": waypoint.id,
+               "waypoint_name": waypoint.name, "segments": len(plan.points), "length_m": round(plan.distance),
+               "flying": True, "type": "patrol"}
+    if not draw_cover:
+        return summary, None
+    from src.patrol.progress import map_image
+
+    output = BytesIO()
+    map_image(plan, size=(960, 540)).save(output, format="WEBP", quality=87)
+    return summary, output.getvalue()
 
 
 def route_summary(folder: Path, *, draw_cover: bool = False) -> tuple[dict, bytes | None]:
@@ -65,14 +87,16 @@ def _map_cover(area: MapArea, points, stops) -> bytes:
     def position(point):
         return round((point[0] - left) / scale), round((point[1] - top) / scale)
 
-    with Image.open(area.reference) as reference:
-        sx = reference.width / area.projection.width
-        sy = reference.height / area.projection.height
-        transform = (sx * scale, 0, sx * left, 0, sy * scale, sy * top)
-        terrain = reference.convert("L").transform(
-            (width, height), Image.Transform.AFFINE, transform, Image.Resampling.BICUBIC
-        )
-    image = ImageOps.colorize(terrain, "#142d40", "#e7e8bb", "#587d6a")
+    base = cached_map(area)
+    if base is None:
+        with Image.open(area.reference) as reference:
+            base = reference.convert("L")
+    sx, sy = base.width / area.projection.width, base.height / area.projection.height
+    transform = (sx * scale, 0, sx * left, 0, sy * scale, sy * top)
+    image = base.transform((width, height), Image.Transform.AFFINE, transform,
+                           Image.Resampling.BICUBIC, fillcolor=0 if base.mode == "L" else "#142d40")
+    if image.mode == "L":
+        image = ImageOps.colorize(image, "#142d40", "#e7e8bb", "#587d6a")
     draw = ImageDraw.Draw(image)
     path = [position(point) for point in points]
     draw.line(path, "#102033", width=22, joint="curve")

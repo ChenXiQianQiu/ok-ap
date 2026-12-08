@@ -13,10 +13,10 @@ from uuid import UUID, uuid4
 
 from PySide6.QtCore import QLockFile
 
-from src.core.user_data import COMBAT_DIR, ROUTE_DIR, WORKSHOP_DIR
+from src.core.user_data import COMBAT_DIR, PATROL_DIR, ROUTE_DIR, WORKSHOP_DIR
 from src.workshop.package import MARKER, folder_files, require_plain, write_files
 
-ROOTS = {"combat": COMBAT_DIR, "route": ROUTE_DIR}
+ROOTS = {"combat": COMBAT_DIR, "route": ROUTE_DIR, "patrol": PATROL_DIR}
 STATE = WORKSHOP_DIR / "installed.json"
 JOURNAL = WORKSHOP_DIR / "transaction.json"
 BACKUPS = WORKSHOP_DIR / "backups"

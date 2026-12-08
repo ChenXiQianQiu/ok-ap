@@ -1232,3 +1232,191 @@ msgstr "This default key is already mapped. Edit its existing row."
 #: src/gui/key_mapping_settings.py
 msgid "请按不同的键。要恢复默认按键，请删除这一行。"
 msgstr "Press a different key. Delete this row to restore the default."
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "Patrol manager"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "Patrol route"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "Patrol"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "New patrol"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "Run patrol"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "Stop patrol"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "Full map"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "Fit route"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "Add player position"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "Patrol reports"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "Rename"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "Delete patrol"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "Map"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "Starting teleport"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "Open patrol folder"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "Height change (m)"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "Positive values climb and negative values descend. Height is estimated from mount speeds set in meta.py."
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "Reading player position…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "Green completed · Orange current · Dashed pending · Blue player · Yellow star minimap estimate · Pink star sighting"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "Teleporting"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "Patrolling"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "Completed"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "Stopped"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "Failed"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "{count} waypoints · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "Click to append a waypoint, drag to pan and scroll to zoom. Edits save automatically."
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "Choose a map and teleport, then create a patrol. Green dots mark available starts."
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "Special Kibo"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "Segment {number}"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "Estimated finish {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "Select a patrol route first."
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "The current map does not match the patrol route."
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "The mount stopped outside the waypoint radius."
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "Could not confirm the horizontal position during the height change."
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "Add waypoints in the patrol manager first."
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "Select a patrol route"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "Local files will be deleted."
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "Optional. Routes and patrols get a map preview by default."
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "Patrol queue"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "Run the patrol queue once in order. You can add the same patrol more than once. Edit routes and track progress in the patrol manager."
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "Select a patrol for queue item {number}."
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "Loading a preset replaces the current patrol queue."
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "No patrol presets saved yet."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "Start height change (m)"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "Leave blank to use the starting height change in meta.py. The default is a 12 m climb."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "Enter a starting height change between −1000 and 1000 m, or leave it blank."
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "Move the patrol “{name}” and its settings to the Recycle Bin?"

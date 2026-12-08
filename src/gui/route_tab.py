@@ -22,6 +22,35 @@ from src.route.task import RecordingControl, TaskEventBus
 from src.tasks.onetime.run_route_task import RunRouteTask
 
 
+def start_single_route(task, tab, key):
+    """Run the editor selection once, including when startup waits for the game."""
+    task.single_route_key = key
+
+    def clear_request(changed):
+        if changed is not task:
+            return
+        if not task.single_route_key or (not task.enabled and not start_pending(task)):
+            task.single_route_key = None
+            cast(TaskEventBus, communicate).task.disconnect(clear_request)
+
+    cast(TaskEventBus, communicate).task.connect(clear_request)
+    try:
+        start_task(task, tab)
+    finally:
+        clear_request(task)
+
+
+def return_to_editor(tab):
+    window = tab.window()
+    bring_to_front = getattr(window, "bring_to_front", None)
+    if tab.isVisible() and callable(bring_to_front) and tab.executor:
+        game = getattr(tab.executor.device_manager, "hwnd_window", None)
+        if game and game.is_foreground():
+            bring_to_front()
+            if game.is_foreground() and not active_and_send_mouse_delta(int(window.winId()), only_activate=True):
+                QApplication.alert(window)
+
+
 class _RouteSignals(QObject):
     progress = Signal(str, str)
     finished = Signal(object, object)
@@ -297,22 +326,7 @@ class RouteTab(CustomTab):
             self.message.setText(self.tr("请先停止正在运行的任务。"))
         elif self.route.type_id in self.type_labels:
             self.message.clear()
-            task.single_route_key = key
-
-            # Launch can be cancelled or fail while this tab is hidden. Drop the
-            # override before the next ordinary start, even if run() was never called.
-            def clear_request(changed):
-                if changed is not task:
-                    return
-                if not task.single_route_key or (not task.enabled and not start_pending(task)):
-                    task.single_route_key = None
-                    cast(TaskEventBus, communicate).task.disconnect(clear_request)
-
-            cast(TaskEventBus, communicate).task.connect(clear_request)
-            try:
-                start_task(task, self)
-            finally:
-                clear_request(task)
+            start_single_route(task, self, key)
         self._buttons()
 
     def _open_folder(self):
@@ -352,16 +366,6 @@ class RouteTab(CustomTab):
         self.phase = phase
         self.message.setText(text)
         self._buttons()
-
-    def _return_to_editor(self):
-        window = self.window()
-        bring_to_front = getattr(window, "bring_to_front", None)
-        if self.isVisible() and callable(bring_to_front) and self.executor:
-            game = getattr(self.executor.device_manager, "hwnd_window", None)
-            if game and game.is_foreground():
-                bring_to_front()
-                if game.is_foreground() and not active_and_send_mouse_delta(int(window.winId()), only_activate=True):
-                    QApplication.alert(window)
 
     def _launch(self, action, text):
         if self.job is not None:
@@ -423,7 +427,7 @@ class RouteTab(CustomTab):
             index = len(result.points)-1
         self._refresh(result.directory.name if result else None, index)
         if not isinstance(error, RoutePause):
-            self._return_to_editor()
+            return_to_editor(self)
 
     def _new(self):
         dialog = _NewRouteDialog(self)

@@ -3,9 +3,8 @@
 from src.combat import Combat, CombatTeamError
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
 from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
-from src.image.kibo_hunt import has_kibo_target_lock, hunt_view, shiny_badge_rim, special_kibo_markers
+from src.image.kibo_hunt import confirmed_markers, has_kibo_target_lock
 from src.image.route_navigation import minimap_heading
-from src.image.team_portraits import read_team_hud
 from src.route.base_scheduler import RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import RouteNavigationError, party_and_minimap_visible
@@ -80,19 +79,8 @@ class ShinyScheduler(DefaultScheduler):
             self.task.next_frame()
 
     def on_frame(self, frame):
-        view = hunt_view(frame)
-        for x, y in special_kibo_markers(view):
-            # The numbered party badges can acquire the marker's blue and gold
-            # outline when a companion passes behind the translucent slots.
-            if 917 <= x <= 944 and any(
-                contrast and abs(y - (116.75 + 42.5 * slot)) <= 12
-                for slot, contrast in enumerate(read_team_hud(frame))
-            ):
-                continue
-            label = (max(0, x-37)/960, (y+10)/540, min(960, x+30)/960, min(540, y+48)/540)
-            if (shiny_badge_rim(view, x, y) or (x < 119 and y < 111 and self.task._map_hud(frame))
-                    or self.task._map_text(frame, "marker_distance", label)):
-                raise RoutePause(self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"), frame)
+        if next(confirmed_markers(frame, self.task._map_hud, self.task._map_text), None) is not None:
+            raise RoutePause(self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"), frame)
 
     def _target_visible(self, frame):
         return self.has_target_lock(frame) or battle_visible(frame)

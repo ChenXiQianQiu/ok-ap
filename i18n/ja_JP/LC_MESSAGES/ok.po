@@ -1317,3 +1317,191 @@ msgstr "この既定のキーは割り当て済みです。該当する行を編
 #: src/gui/key_mapping_settings.py
 msgid "请按不同的键。要恢复默认按键，请删除这一行。"
 msgstr "別のキーを押してください。既定のキーに戻すには、この行を削除してください。"
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "巡回管理"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "巡回ルート"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "巡回"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "巡回を作成"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "巡回を開始"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "巡回を停止"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "全体地図"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "ルート全体"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "現在地を追加"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "巡回レポート"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "名前を変更"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "巡回を削除"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "地図"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "出発ワープ地点"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "巡回フォルダーを開く"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "到着時の昇降（m）"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "正の値で上昇、負の値で下降します。高度の推定に使う騎乗速度は meta.py で調整できます。"
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "現在地を取得中…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "緑は完了 · 橙は現在区間 · 破線は未通過 · 青点は現在地 · 黄星はミニマップ推定位置 · 桃星は発見地点"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "ワープ中"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "巡回中"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "完了"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "停止済み"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "失敗"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "経由地 {count} 件 · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "クリックで経由地を追加、ドラッグで移動、ホイールで拡大縮小します。変更は自動保存されます。"
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "地図とワープ地点を選んで巡回を作成します。緑の点は出発地点の候補です。"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "特殊キボ"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "区間 {number}"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "完了予定 {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "巡回ルートを選択してください。"
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "現在の地図が巡回ルートと異なります。"
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "停止位置が経由地の範囲外です。"
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "昇降中の水平位置を確認できません。"
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "巡回管理で経由地を追加してください。"
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "巡回ルートを選択"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "ローカルファイルを削除します。"
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "任意。ルートと巡回には地図プレビューが自動生成されます。"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "巡回キュー"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "キューの順に一度ずつ巡回します。同じ巡回を複数回追加できます。巡回管理でルートを編集し、進捗を確認できます。"
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "キューの {number} 番目の巡回を選択してください。"
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "読み込むと現在の巡回キューが置き換わります。"
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "保存済みの巡回プランがありません。"
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "出発時の昇降（m）"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "空欄の場合は meta.py の設定を使用します。初期設定では 12 m 上昇します。"
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "出発時の昇降は −1000～1000 m の範囲で入力するか、空欄にしてください。"
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "巡回「{name}」とその設定をごみ箱に移動しますか？"

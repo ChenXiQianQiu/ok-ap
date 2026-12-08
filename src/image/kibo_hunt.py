@@ -3,6 +3,8 @@
 import cv2
 import numpy as np
 
+from src.image.team_portraits import read_team_hud
+
 
 def hunt_view(frame):
     return cv2.resize(frame[:, :, :3], (960, 540), interpolation=cv2.INTER_AREA)
@@ -160,3 +162,19 @@ def shiny_badge_rim(view, x, y):
         ring = _badge_ring(view, cx, cy)
         return bool(np.any((ring[:-6] & ~ring[6:]).sum(axis=1) >= 18))
     return False
+
+
+def confirmed_markers(frame, map_hud, map_text):
+    view = hunt_view(frame)
+    for x, y in special_kibo_markers(view):
+        # The numbered party badges can acquire the marker's blue and gold
+        # outline when a companion passes behind the translucent slots.
+        if 917 <= x <= 944 and any(
+            contrast and abs(y - (116.75 + 42.5 * slot)) <= 12
+            for slot, contrast in enumerate(read_team_hud(frame))
+        ):
+            continue
+        label = (max(0, x-37)/960, (y+10)/540, min(960, x+30)/960, min(540, y+48)/540)
+        if (shiny_badge_rim(view, x, y) or (x < 119 and y < 111 and map_hud(frame))
+                or map_text(frame, "marker_distance", label)):
+            yield x, y

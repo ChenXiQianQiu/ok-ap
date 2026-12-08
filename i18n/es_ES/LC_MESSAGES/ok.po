@@ -1236,3 +1236,191 @@ msgstr "Esta tecla ya tiene una asignación. Modifica la fila correspondiente."
 msgid "请按不同的键。要恢复默认按键，请删除这一行。"
 msgstr ""
 "Pulsa otra tecla. Elimina esta fila para restaurar la tecla predeterminada."
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "Gestor de patrullas"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "Ruta de patrulla"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "Patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "Nueva patrulla"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "Iniciar patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "Detener patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "Mapa completo"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "Ajustar a la ruta"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "Añadir posición del jugador"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "Informes de patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "Cambiar nombre"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "Eliminar patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "Mapa"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "Teletransporte inicial"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "Abrir carpeta de patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "Cambio de altura (m)"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "Los valores positivos indican ascenso y los negativos, descenso. Ajusta la velocidad de la montura en meta.py para estimar la altura."
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "Leyendo la posición del jugador…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "Verde completado · Naranja actual · Discontinuo pendiente · Azul jugador · Estrella amarilla posición estimada · Estrella rosa avistamiento"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "Teletransportando"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "Patrullando"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "Completada"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "Detenida"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "Error"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "{count} puntos · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "Haz clic para añadir un punto, arrastra para mover el mapa y usa la rueda para acercar o alejar. Los cambios se guardan automáticamente."
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "Elige mapa y teletransporte y crea una patrulla. Los puntos verdes indican posibles salidas."
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "Kibo especiales"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "Tramo {number}"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "Fin previsto {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "Selecciona primero una ruta de patrulla."
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "El mapa actual no coincide con la ruta de patrulla."
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "La montura se detuvo fuera del radio del punto."
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "No se pudo confirmar la posición horizontal al cambiar de altura."
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "Añade puntos en el gestor de patrullas."
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "Selecciona una ruta de patrulla"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "Se eliminarán los archivos locales."
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "Opcional. Las rutas y patrullas generan una vista previa del mapa de forma predeterminada."
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "Cola de patrullas"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "Ejecuta la cola de patrullas una vez en orden. Puedes añadir la misma patrulla varias veces. Edita las rutas y consulta el progreso en el gestor de patrullas."
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "Selecciona una patrulla para la posición {number} de la cola."
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "Al cargar el plan se reemplazará la cola de patrullas actual."
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "Aún no hay planes de patrulla guardados."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "Cambio de altura inicial (m)"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "Deja el campo vacío para usar el ajuste de meta.py. Por defecto se ascienden 12 m."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "Introduce un cambio de altura inicial entre −1000 y 1000 m o deja el campo vacío."
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "¿Mover la patrulla «{name}» y su configuración a la papelera?"

@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from src.core.user_data import COMBAT_DIR, ROUTE_DIR
+from src.core.user_data import COMBAT_DIR, PATROL_DIR, ROUTE_DIR
 from src.workshop import package
 
 _WORKERS = ThreadPoolExecutor(max_workers=5, thread_name_prefix="workshop")
@@ -160,7 +160,7 @@ class SubmissionDialog(ConfirmDialog):
         heading = self.tr("投稿文件（{count} 个）").format(count=len(files))
         self.content.addWidget(plain(f"{heading}    ZIP  {size / 1024:,.1f} KiB", "strong"))
         # Keep the scheduler and manifest visible even on routes with hundreds of segments.
-        first = ("meta.py", "manifest.json", "route.json", "cover.webp", "cover.png")
+        first = ("meta.py", "manifest.json", "route.json", "patrol.json", "cover.webp", "cover.png")
         ordered = [name for name in first if name in files] + [name for name in files if name not in first]
         self.files = QPlainTextEdit()
         self.files.setReadOnly(True)
@@ -184,11 +184,11 @@ def read_archive(path):
 
 def _local_works(kind):
     entries = []
-    for category, root in (("route", ROUTE_DIR), ("combat", COMBAT_DIR)):
+    for category, root in (("route", ROUTE_DIR), ("patrol", PATROL_DIR), ("combat", COMBAT_DIR)):
         if kind and category != kind:
             continue
         for path in sorted(root.glob("*/meta.py")):
-            if category != "route" or (path.parent / "route.json").is_file():
+            if category == "combat" or (path.parent / f"{category}.json").is_file():
                 entries.append((category, path.parent))
     return entries
 
@@ -356,7 +356,7 @@ class PublishDialog(WorkshopDialog):
         self.changelog.setMaximumHeight(72)
         self.cover = QLineEdit()
         self.cover.setReadOnly(True)
-        self.cover.setPlaceholderText(self.tr("可选。路线默认生成地图预览。"))
+        self.cover.setPlaceholderText(self.tr("可选。路线和巡游默认生成地图预览。"))
         cover_row = QHBoxLayout()
         cover_row.addWidget(self.cover, 1)
         cover_row.addWidget(button(self.tr("选择封面"), self._cover))
