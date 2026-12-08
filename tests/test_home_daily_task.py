@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock, call, patch
 
 import cv2
 import numpy as np
@@ -18,6 +18,18 @@ def _imread(path: Path) -> np.ndarray:
     frame = cv2.imread(str(path))
     assert frame is not None, f"无法读取测试样本: {path}"
     return frame
+
+
+class TestHomeDailyHatch(unittest.TestCase):
+    def test_home_daily_runs_hatch_after_harvest(self):
+        task = Mock()
+        with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
+            feature.return_value.run.return_value = None
+            HomeDailyTask.run_home_daily(task)
+        task.claim.assert_called_once_with()
+        feature.return_value.run.assert_called_once_with()
+        self.assertLess(task.mock_calls.index(call.claim()),
+                        task.mock_calls.index(call.ui_ensure(ANY)))
 
 
 class TestHomeHarvest(unittest.TestCase):

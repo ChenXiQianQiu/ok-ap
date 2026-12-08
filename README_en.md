@@ -146,6 +146,10 @@ uv run python main_debug.py
 
 <!-- rumdl-enable MD013 -->
 
+On Windows x64, `start_cloud.cmd` opens the official cloud lobby in a dedicated
+Edge profile. It uses ok-script’s browser backend for WebRTC capture.
+[Cloud setup and diagnostics (Chinese)](cloud/README.md)
+
 ## ⌨️ Command-line Arguments
 
 The arguments are defined in the framework at `ok/util/process.py:571`:

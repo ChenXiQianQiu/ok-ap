@@ -4,6 +4,7 @@ from typing import NotRequired, TypedDict
 
 import numpy as np
 from ok import ConfigOption
+from ok.device.interaction import BaseInteraction
 from ok.feature.Box import Box
 
 from src.interaction.game_interaction import GameInteraction
@@ -39,13 +40,15 @@ class ItemMapConfig(TypedDict):
 
 class WindowsConfig(TypedDict):
     exe: list[str]
-    launch_arguments: str
-    start_method: str
+    launch_arguments: NotRequired[str]
+    start_method: NotRequired[str]
+    title: NotRequired[str]
+    calculate_pc_exe_path: NotRequired[Callable[[str | None], str | None] | str]
     hwnd_class: str
-    interaction: list[type[GameInteraction]]
+    interaction: list[type[BaseInteraction]]
     capture_method: list[str]
     check_hdr: bool
-    force_no_hdr: bool
+    force_no_hdr: NotRequired[bool]
     require_bg: bool
 
 
@@ -180,6 +183,7 @@ config: AppConfig = {
     "onetime_tasks": [  # 用户点击触发的任务（一次性业务任务在前，调试/测试任务在后）
         ["src.tasks.onetime.daily_task", "DailyTask"],
         ["src.tasks.onetime.home_daily_task", "HomeDailyTask"],
+        ["src.tasks.onetime.home_hatch_task", "HomeHatchTask"],
         ["src.tasks.onetime.commission_daily_task", "CommissionDailyTask"],
         ["src.tasks.onetime.claim_daily_task", "ClaimDailyTask"],
         ["src.tasks.onetime.home_order_task", "HomeOrderTask"],

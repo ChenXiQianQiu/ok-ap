@@ -93,31 +93,26 @@ def make_rotation_combat(char_cls):
 
 
 class TestCombatState(unittest.TestCase):
-    def test_boss_events_and_buff_samples_are_available_without_a_scheduler(self):
+    def test_boss_events_are_available_without_a_scheduler(self):
         combat = make_combat()
         normal = BossState(present=True)
         broken = BossState(present=True, broken=True)
-        with (patch("src.combat.combat_state.read_boss_state", side_effect=[normal, broken, broken, normal, broken]),
-              patch("src.combat.combat_state.read_buff_bar") as read_buffs):
+        with patch("src.combat.combat_state.read_boss_state", side_effect=[normal, broken, broken, normal, broken]):
             self.assertTrue(combat.in_combat())
             self.assertIsNone(combat.scheduler)
-            self.assertIs(combat.state.buff_icons, read_buffs.return_value)
 
             combat.update_state()
             event, = combat.state.events.drain()
             self.assertEqual((event.name, event.source_index), ("boss.broken", None))
-            read_buffs.assert_called_once_with(combat.task.frame, 3)
 
             combat.task.hud = (False, -1, 0)
             combat.update_state()
-            self.assertIsNone(combat.state.buff_icons)
             combat.task.hud = (True, 0, 3)
             combat.update_state()
             self.assertEqual(combat.state.events.drain(), [])
 
             combat.task.now += 1.1
             combat.update_state()
-            self.assertEqual(read_buffs.call_count, 2)
             combat.update_state()
             self.assertEqual([event.name for event in combat.state.events.drain()], ["boss.broken"])
 
@@ -1214,10 +1209,21 @@ class TestCombatScheduling(unittest.TestCase):
         first, target = combat.chars
         target.wait_switch = Mock(side_effect=[True, False])
         combat.team_manager.team_state = Mock(side_effect=[
-            (True, 0, 2), (True, 0, 2), (False, -1, 0), (True, 1, 2),
+            (True, 0, 2), (True, 0, 2), (False, -1, 0), (True, 1, 2), (True, 1, 2),
         ])
         observed = []
-        switched = combat.switch_to(target, lambda char: observed.append((char, first.state.current_index)))
+        clock = combat.state.clock
+        before_switch = clock.now
+
+        def after_switch(char):
+            observed.append((char, first.state.current_index))
+            self.assertEqual(combat._switching_chars, 0)
+            self.assertEqual(clock.now, before_switch)
+            combat.task.sleep(0.5)
+            combat.update_state(combat.task.next_frame())
+            self.assertAlmostEqual(clock.now - before_switch, 0.55)
+
+        switched = combat.switch_to(target, after_switch)
         self.assertIs(switched, target)
         self.assertEqual(observed, [(target, 1)])
         self.assertEqual(combat.task.sent_keys, ["2"])

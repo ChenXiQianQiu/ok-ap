@@ -1149,3 +1149,31 @@ msgstr "황색 섬광 패링 키"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "게임 키 설정을 변경한 경우 해당 키 이름을 입력하세요. 마우스 버튼은 mouse_left, mouse_right, mouse_middle을 사용합니다."
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "중단됨"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "중단된 작업 목록"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "중단된 작업"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "중단 시 작업:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "계획된 작업 수: {total} | 성공: {success} | 실패: {failed} | 중단: {aborted} | 건너뜀: {skipped} | 미처리: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "중단된 작업:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "미처리 작업:"

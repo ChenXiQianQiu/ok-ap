@@ -9,6 +9,7 @@
 """
 
 import unittest
+from typing import Any, cast
 
 from ok import Box
 
@@ -53,8 +54,19 @@ class FakeTask(BaseGameTask):
 
     # ── 框架交互 stub ──
 
-    def scroll(self, x, y, count):
+    def loop(self, time_out: float = 10.0, yield_frame: bool = True, raise_if_time_out: bool | Exception | type[Exception] = True):
+        return BaseGameTask.loop(cast(Any, self), time_out, yield_frame, raise_if_time_out)
+
+    def detect_with_scroll(self, *args, **kwargs):
+        return BaseGameTask.detect_with_scroll(cast(Any, self), *args, **kwargs)
+
+    def _detect_with_scroll(self, *args, **kwargs):
+        return BaseGameTask._detect_with_scroll(cast(Any, self), *args, **kwargs)
+
+    def scroll(self, x, y, count, after_sleep=0):
         self.calls.append(("scroll", (x, y, count)))
+        if after_sleep:
+            self.sleep(after_sleep)
 
     def next_frame(self):
         if not self.frames:
@@ -776,6 +788,31 @@ class TestWaitActionResult(unittest.TestCase):
         with self.assertRaises(TypeError) as ctx:
             self.task.wait_action_result(action=bad_action)
         self.assertIn("unsupported operand type", str(ctx.exception))
+
+
+class TestScrollDelay(unittest.TestCase):
+    def test_scroll_waits_after_operation(self):
+        from unittest.mock import patch
+
+        calls = []
+
+        class MockBaseTask:
+            def scroll(self, x, y, count):
+                calls.append(("scroll", x, y, count))
+
+        class Task(FrameworkOverrideMixin, MockBaseTask):
+            def get_game_hwnd(self):
+                return 1
+
+            def sleep(self, timeout):
+                calls.append(("sleep", timeout))
+
+        def run_at_window(_hwnd, func, _x, _y, _wait, *args):
+            func(*args)
+
+        with patch("src.core.base_mixin.framework_override_mixin.run_at_window_pos", side_effect=run_at_window):
+            Task().scroll(10, 20, -3, after_sleep=0.42)
+        self.assertEqual(calls, [("scroll", 10, 20, -3), ("sleep", 0.42)])
 
 
 class TestFrameworkOverrideClick(unittest.TestCase):

@@ -1158,3 +1158,31 @@ msgstr "Yellow Flash Parry Key"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "Enter the key name if rebound in game. Use mouse_left, mouse_right, or mouse_middle for mouse buttons."
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "Stopped"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "Stopped tasks"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "Task stopped"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "Task at interruption:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "Planned tasks: {total} | Succeeded: {success} | Failed: {failed} | Stopped: {aborted} | Skipped: {skipped} | Unprocessed: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "Stopped tasks:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "Unprocessed tasks:"
