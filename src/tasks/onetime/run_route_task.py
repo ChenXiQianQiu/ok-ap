@@ -45,36 +45,42 @@ class RunRouteTask(BaseRouteTask):
                 self.logger.warning(f"Cannot load route {key}: {exc}")
         return choices
 
+    def _configured_queue(self):
+        raw = self.config.get(self.route_config_key, ())
+        return tuple(raw) if isinstance(raw, (list, tuple)) else ()
+
     def run(self):
         # A launch from the editor is a single run and leaves the saved queue intact.
         single = self.single_route_key
         self.single_route_key = None
-        raw_queue = self.config.get(self.route_config_key, ())
-        queue = (single,) if single else (tuple(raw_queue) if isinstance(raw_queue, (list, tuple)) else ())
+        queue = (single,) if single else self._configured_queue()
         repeat = not single and self.config.get(self.repeat_config_key, False)
+        for cycle, _ in enumerate(self.loop(time_out=math.inf, yield_frame=False), 1):
+            try:
+                self._run_cycle(queue, cycle)
+            except RoutePause:
+                return
+            if not repeat:
+                return
+
+    def _run_cycle(self, queue, cycle):
         if not queue:
             raise RouteNavigationError(self.tr("请先在路线管理中录制路线，再选择路线。"))
         for position, key in enumerate(queue, 1):
             if not isinstance(key, str) or not key:
                 raise RouteNavigationError(self.tr("请为队列第 {number} 项选择路线。").format(number=position))
 
-        for cycle, _ in enumerate(self.loop(time_out=math.inf, yield_frame=False), 1):
-            for position, key in enumerate(queue, 1):
-                # Custom schedulers can return without taking frames. Honor stop and
-                # task-level pause before loading the next route's Python code.
-                self.executor.check_enabled()
-                if self.paused:
-                    self.executor.sleep(0.1)
-                try:
-                    route = route_store.load(key)
-                except (OSError, ValueError, KeyError) as exc:
-                    raise RouteNavigationError(self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
-                        number=position, route=key, error=exc)) from exc
-                self.info_set(self.tr("轮次"), cycle)
-                self.info_set(self.tr("路线"), f"{position}/{len(queue)} · {route.name}")
-                try:
-                    self.run_route(route)
-                except RoutePause:
-                    return
-            if not repeat:
-                return
+        for position, key in enumerate(queue, 1):
+            # Custom schedulers can return without taking frames. Honor stop and
+            # task-level pause before loading the next route's Python code.
+            self.executor.check_enabled()
+            if self.paused:
+                self.executor.sleep(0.1)
+            try:
+                route = route_store.load(key)
+            except (OSError, ValueError, KeyError) as exc:
+                raise RouteNavigationError(self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
+                    number=position, route=key, error=exc)) from exc
+            self.info_set(self.tr("轮次"), cycle)
+            self.info_set(self.tr("路线"), f"{position}/{len(queue)} · {route.name}")
+            self.run_route(route)

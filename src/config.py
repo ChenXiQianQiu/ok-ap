@@ -4,6 +4,7 @@ from typing import NotRequired, TypedDict
 
 import numpy as np
 from ok import ConfigOption
+from ok.device.interaction import BaseInteraction
 from ok.feature.Box import Box
 
 from src.interaction.game_interaction import GameInteraction
@@ -39,13 +40,15 @@ class ItemMapConfig(TypedDict):
 
 class WindowsConfig(TypedDict):
     exe: list[str]
-    launch_arguments: str
-    start_method: str
+    launch_arguments: NotRequired[str]
+    start_method: NotRequired[str]
+    title: NotRequired[str]
+    calculate_pc_exe_path: NotRequired[Callable[[str | None], str | None] | str]
     hwnd_class: str
-    interaction: list[type[GameInteraction]]
+    interaction: list[type[BaseInteraction]]
     capture_method: list[str]
     check_hdr: bool
-    force_no_hdr: bool
+    force_no_hdr: NotRequired[bool]
     require_bg: bool
 
 

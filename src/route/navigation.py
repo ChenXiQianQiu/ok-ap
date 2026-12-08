@@ -41,8 +41,16 @@ class RouteNavigationError(RuntimeError):
     pass
 
 
+class RouteInputReleaseError(RuntimeError):
+    """The route stopped without confirming that all movement keys were released."""
+
+
 class RoutePathBlocked(RouteNavigationError):
     """The minimap is readable, but movement cannot advance along the route."""
+
+    def __init__(self, message, *, next_index=None):
+        super().__init__(message)
+        self.next_index = next_index
 
 
 def party_and_minimap_visible(frame):
@@ -63,11 +71,38 @@ DIRECTIONS = (("w",), ("w", "d"), ("d",), ("s", "d"), ("s",), ("s", "a"), ("a",)
 UNTIMED_LIFT_SECONDS = 0.25
 
 
+def _release_keys(interaction, held, keys, *, raise_on_error=True):
+    first_error = None
+    for key in keys:
+        try:
+            if interaction.send_key_up(key) is False:
+                raise RouteInputReleaseError(f"未能确认路线按键 {key} 已松开")
+        except Exception as exc:
+            if first_error is None:
+                first_error = exc
+        else:
+            held.remove(key)
+    if first_error is not None and raise_on_error:
+        raise first_error
+    return first_error
+
+
+def _finish_releasing_keys(interaction, held):
+    for attempt in range(2):
+        error = _release_keys(interaction, held, reversed(list(held)), raise_on_error=False)
+        if not held:
+            return
+        if attempt == 0:
+            time.sleep(0.15)
+    raise RouteInputReleaseError(f"未能确认路线按键 {', '.join(sorted(held))} 已松开") from error
+
+
 class RouteKeys:
     """Keep common keys down between fixes. Only the executor can start movement."""
 
     def __init__(self, interaction, can_move):
         self.interaction = interaction
+        self.hold_route_key = getattr(interaction, "hold_route_key", None)
         self.can_move = can_move
         self.held = set()
         self.lock = Lock()
@@ -79,18 +114,21 @@ class RouteKeys:
         self.thread.start()
         return self
 
-    def _release(self, keys):
-        for key in keys:
-            self.interaction.send_key_up(key)
-            self.held.remove(key)
-
     def set(self, *keys):
         with self.lock:
             self.until = time.monotonic() + 0.65
             wanted = set(keys) if self.can_move() else set()
-            self._release(self.held - wanted)
+            _release_keys(self.interaction, self.held, self.held - wanted)
             for key in keys:
-                if key in wanted and key not in self.held and self.interaction.send_key_down(key, activate=False) is not False:
+                if key not in wanted:
+                    continue
+                if self.hold_route_key is not None:
+                    accepted = self.hold_route_key(key, self.until, can_move=self.can_move)
+                elif key not in self.held:
+                    accepted = self.interaction.send_key_down(key, activate=False)
+                else:
+                    continue
+                if accepted is not False:
                     self.held.add(key)
 
     def _watch(self):
@@ -98,13 +136,13 @@ class RouteKeys:
         while not self.closed.wait(0.045):
             with self.lock:
                 if self.held and (time.monotonic() >= self.until or not self.can_move()):
-                    self._release(self.held.copy())
+                    _release_keys(self.interaction, self.held, self.held.copy(), raise_on_error=False)
 
     def __exit__(self, *_):
         self.closed.set()
         self.thread.join()
         with self.lock:
-            self._release(self.held.copy())
+            _finish_releasing_keys(self.interaction, self.held)
 
 
 class RecordedLine:
@@ -478,17 +516,17 @@ class RouteNavigationMixin(_RouteNavigationBase):
         self._inspect_frame(frame)
         return frame
 
-    def _pulse(self, keys, seconds):
+    def _pulse(self, keys, seconds, *, press=None):
         # Release via the device even if cancellation makes the executor reject ordinary actions.
         self.next_frame()
         interaction = self.executor.interaction
+        press = press or interaction.send_key_down
         held = []
         lock = Lock()
 
         def release():
             with lock:
-                while held:
-                    interaction.send_key_up(held.pop())
+                _release_keys(interaction, held, reversed(held.copy()), raise_on_error=False)
 
         # Capture or OCR can stall and a paused executor may wait indefinitely. Bound
         # the physical pulse independently, while the task still inspects incoming frames.
@@ -496,7 +534,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         timer.daemon = True
         try:
             for key in keys:
-                if interaction.send_key_down(key) is False:
+                if press(key) is False:
                     raise RouteNavigationError(self.tr("游戏窗口已失去焦点。"))
                 held.append(key)
             timer.start()
@@ -504,7 +542,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 self.sleep(min(0.035, seconds))
         finally:
             timer.cancel()
-            release()
+            with lock:
+                _finish_releasing_keys(interaction, held)
 
     def _can_drive(self):
         job = self.executor.current_job
@@ -513,46 +552,58 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 and not (self._control and self._control.cancel.is_set())
                 and not (job and job.cancel_requested)
                 and (not self.executor.paused or (job and job.ignore_pause))
-                and hwnd == win32gui.GetForegroundWindow())
+                and (hwnd == win32gui.GetForegroundWindow()
+                     or hwnd == getattr(getattr(self.executor, "interaction", None), "background_route_hwnd", None)))
 
     def _route_turn(self, dx, dy):
         return self._can_drive() and self.active_and_send_mouse_delta(
             dx=dx, dy=dy, activate=False, steps=3, delay=0.002)
 
-    def _face_departure(self, locator, *, line=None, direction=None):
+    def _face_departure(self, locator, *, line=None, direction=None) -> bool:
         # A stationary rider's chevron keeps its old heading while the view cone turns.
         rotation = locator.area.projection.rotation_deg
-        estimate = None
+        turn_direction = 0
+        turn_origin = 0.
+        settled_heading = None
+        stable_since = 0.
         for frame in self.loop(time_out=2.4, raise_if_time_out=False):
             here = locator.locate(frame)
             if here is None:
-                return
+                return False
             bearing = direction
             if bearing is None:
                 if line is None:
-                    return
+                    return False
                 target = line.steer(here, 6.)
                 if math.dist(here, target) < 1:
-                    return
+                    return False
                 bearing = _turn(target[0]-here[0], target[1]-here[1])
             camera = minimap_heading(frame, camera=True)
-            if camera is not None:
-                camera -= rotation
-            if camera is not None and (estimate is None or abs(_angle(camera-estimate)) < 25):
-                estimate = camera
-            if estimate is None:
-                arrow = minimap_heading(frame)
-                if arrow is None:
-                    return
-                estimate = arrow - rotation
-            error = _angle(bearing-estimate)
+            if camera is None:
+                settled_heading = None
+                continue
+            camera -= rotation
+            error = _angle(bearing-camera)
             if abs(error) < 5:
-                return
+                return True
+            if turn_direction:
+                # Cone headings are sampled in whole degrees. Wait for movement in the
+                # commanded direction, then for a stable reading before correcting.
+                if turn_direction * _angle(camera-turn_origin) < 2:
+                    settled_heading = None
+                    continue
+                if settled_heading is None or abs(_angle(camera-settled_heading)) > 1:
+                    settled_heading, stable_since = camera, time.monotonic()
+                    continue
+                if time.monotonic() - stable_since < 0.18:
+                    continue
             dx = round(np.clip(error * 8.5, -460, 460))
             if not self._route_turn(dx, 0):
-                return
-            estimate += 0.08 * dx
+                return False
+            turn_origin, turn_direction = camera, 1 if dx > 0 else -1
+            settled_heading = None
             self.sleep(0.09)
+        return False
 
     def _coast_to_hover(self, locator, pose, keys):
         """On take-off the mount travels a few metres in its previous facing by itself."""
@@ -720,7 +771,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 keys.set()
                 raise RoutePathBlocked(self.tr(
                     "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
-                ).format(x=here[0], z=here[1], tx=b[0], tz=b[1]))
+                ).format(x=here[0], z=here[1], tx=b[0], tz=b[1]), next_index=line.edge + 1)
             bearing = _turn(target[0]-here[0], target[1]-here[1])
             if missed_edge is not None and line.edge > missed_edge:
                 keys.set()

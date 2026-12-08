@@ -6,7 +6,7 @@ from enum import Enum, auto
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.route.base_scheduler import BaseScheduler
-from src.route.navigation import RoutePathBlocked
+from src.route.navigation import RouteInputReleaseError, RoutePathBlocked
 
 
 class PointResult(Enum):
@@ -52,7 +52,7 @@ class DefaultScheduler(BaseScheduler):
                     action = self.on_point(index, 1)
                     if action is PointResult.STOP:
                         return
-            except (TaskDisabledException, FinishedException):
+            except (TaskDisabledException, FinishedException, RouteInputReleaseError):
                 # RoutePause is also a request to hand control back to the player.
                 raise
             except Exception as exc:

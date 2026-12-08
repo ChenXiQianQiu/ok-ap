@@ -16,6 +16,17 @@ if TYPE_CHECKING:
 else:
     _LangModuleBaseT = object
 
+class CloudRouteModule(_LangModuleBaseT):
+    """cloud_route — OCR 语言节点（值取自 zh_CN）"""
+
+    takeoff: re.Pattern[str]
+    """起飞"""
+
+    altitude: re.Pattern[str]
+    """提升高度|降低高度"""
+
+
+
 class CommissionModule(_LangModuleBaseT):
     """commission — OCR 语言节点（值取自 zh_CN）"""
 
@@ -344,6 +355,7 @@ class SkipDialogModule(_LangModuleBaseT):
 
 class _LangAccessorTyped:
     """self.lang 的类型化声明（仅类型提示，运行时由 __getattr__ 动态加载）"""
+    cloud_route: CloudRouteModule
     commission: CommissionModule
     example: ExampleModule
     home: HomeModule
