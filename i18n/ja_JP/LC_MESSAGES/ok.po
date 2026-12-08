@@ -1245,3 +1245,31 @@ msgstr "黄閃光パリィキー"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "キー設定を変更している場合は対応するキー名を入力してください。マウスボタンは mouse_left、mouse_right、mouse_middle を使用します。"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "中止"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "中止したタスク一覧"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "中止したタスク"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "中断時のタスク:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "予定タスク数: {total} | 成功: {success} | 失敗: {failed} | 中止: {aborted} | スキップ: {skipped} | 未処理: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "中止したタスク:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "未処理のタスク:"

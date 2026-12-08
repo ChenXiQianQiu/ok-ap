@@ -1148,3 +1148,31 @@ msgstr "黃光彈反鍵"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "遊戲改鍵時填寫對應鍵名。滑鼠鍵用 mouse_left、mouse_right 或 mouse_middle。"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "已中止"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "已中止的任務清單"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "目前中止的任務"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "中斷時的任務:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "清單任務總數: {total} | 成功: {success} | 失敗: {failed} | 已中止: {aborted} | 略過: {skipped} | 未處理: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "已中止任務:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "未處理任務:"

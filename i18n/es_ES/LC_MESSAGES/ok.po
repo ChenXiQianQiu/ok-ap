@@ -1161,3 +1161,31 @@ msgstr "Tecla de contraataque (destello amarillo)"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "Si reasignaste teclas en el juego, indica el nombre de la tecla. Para el ratón usa mouse_left, mouse_right o mouse_middle."
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "Interrumpido"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "Tareas interrumpidas"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "Tarea interrumpida"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "Tarea en el momento de la interrupción:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "Tareas previstas: {total} | Completadas: {success} | Fallidas: {failed} | Interrumpidas: {aborted} | Omitidas: {skipped} | Sin procesar: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "Tareas interrumpidas:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "Tareas sin procesar:"
