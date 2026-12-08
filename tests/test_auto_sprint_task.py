@@ -51,6 +51,7 @@ class ManualHandler:
 
 class TestAutoSprintTask(unittest.TestCase):
     def setUp(self):
+        self.mapping = self.enterContext(patch.object(sprint.key_mapping, "_bindings", {}))
         self.handler = ManualHandler()
         self.handler_factory = self.enterContext(patch.object(sprint, "Handler", return_value=self.handler))
         self.enterContext(patch.object(sprint, "monotonic", side_effect=lambda: self.handler.now))
@@ -167,6 +168,16 @@ class TestAutoSprintTask(unittest.TestCase):
         self.handler.advance_to(1)
         self.assertFalse(self.keys.mock_calls)
         self.listeners.return_value.suppress_event.assert_not_called()
+
+    def test_only_generated_sprints_and_switches_are_remapped(self):
+        self.mapping.update({"shift": "space", "1": "f2"})
+        self.task.enable()
+        self.key(DOWN)
+        self.handler.advance_to(0.75)
+        self.assertEqual(self.keys.mock_calls, [
+            call.release(Key.shift_l), call.press(Key.f2), call.release(Key.f2),
+            call.press(Key.space), call.release(Key.space),
+        ])
 
     def test_configured_three_slots_rotate_with_sprints_between_switches(self):
         self.task.config.update({COUNT: 3, sprint.SPRINT_GAP: 200, sprint.SWITCH_GAP: 700})

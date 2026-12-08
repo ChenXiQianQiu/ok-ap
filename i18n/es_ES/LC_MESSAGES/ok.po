@@ -1189,3 +1189,50 @@ msgstr "Tareas interrumpidas:"
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
 msgstr "Tareas sin procesar:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "Asignación de teclas"
+
+#: src/gui/key_mapping_settings.py
+msgid ""
+"添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 "
+"G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr ""
+"Añade una asignación y pulsa primero la tecla predeterminada del programa y "
+"luego la que usas en el juego. Por ejemplo, pulsa F y después G para enviar "
+"G en lugar de F. Haz clic en una tecla para cambiarla. Los cambios se "
+"guardan automáticamente. Evita los atajos globales como Iniciar/Detener."
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "Tecla predeterminada"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "Tecla del juego"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "Añadir asignación"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "Pulsa una tecla"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "No se pudo guardar la asignación de teclas."
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "Esta tecla no es compatible. Pulsa otra."
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "Esta tecla ya tiene una asignación. Modifica la fila correspondiente."
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr ""
+"Pulsa otra tecla. Elimina esta fila para restaurar la tecla predeterminada."

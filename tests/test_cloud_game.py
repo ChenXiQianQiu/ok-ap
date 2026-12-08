@@ -13,12 +13,16 @@ from cloud.stream_recovery import CloudStreamInterrupted, recover_stream
 from src.combat import CombatTeamError
 from src.core.base_game_task import BaseGameTask
 from src.interaction.cloud_game import CloudInteraction, key_fields
+from src.interaction.key_mapping import key_mapping
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
 from src.route.store import RoutePose
 
 
 class CloudTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(key_mapping, "_bindings", {}))
+
     def test_repeat_queue_recovers_from_failures_at_each_stage(self):
         from src.tasks.onetime import run_route_task as native
 

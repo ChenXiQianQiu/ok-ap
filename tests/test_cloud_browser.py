@@ -17,6 +17,7 @@ from main_cloud import main
 from src.core.base_game_task import BaseGameTask
 from src.interaction import mouse
 from src.interaction.cloud_game import CloudCapture, CloudInteraction
+from src.interaction.key_mapping import key_mapping
 from src.route.navigation import RouteKeys
 from src.route.store import RoutePose
 
@@ -49,6 +50,9 @@ class OfflineBrowser(browser.BrowserSession):
 
 
 class BrowserTests(unittest.TestCase):
+    def setUp(self):
+        self.bindings = self.enterContext(patch.object(key_mapping, "_bindings", {}))
+
     @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
     def test_official_exit_overlay_and_queue_control(self):
         from playwright.sync_api import sync_playwright
@@ -266,6 +270,21 @@ class BrowserTests(unittest.TestCase):
         capture = CloudCapture(window, threading.Event(), session)
         self.assertEqual(session._run(session._install_tap_async())[0], "ok", session.messages)
         return session, capture, CloudInteraction(capture, window)
+
+    @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
+    def test_mapped_keyboard_events_reach_the_offline_game(self):
+        session, _, device = self.open_offline_game()
+        self.bindings.update({"shift": "ctrl", "f": "g", "g": "f"})
+        device.send_key_down("lshift")
+        device.send_key("f", down_time=0)
+        self.bindings.clear()
+        device.send_key_up("shift")
+        device.send_key("f", down_time=0)
+        events = session.evaluate("events.filter(e => e.code).map(e => [e.kind, e.code, e.ctrl])")
+        self.assertEqual(events, [
+            ["keydown", "ControlLeft", True], ["keydown", "KeyG", True], ["keyup", "KeyG", True],
+            ["keyup", "ControlLeft", False], ["keydown", "KeyF", False], ["keyup", "KeyF", False],
+        ])
 
     @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
     def test_direct_route_renewal_expires_once_while_capture_is_blocked(self):
