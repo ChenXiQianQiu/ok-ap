@@ -50,12 +50,19 @@ class HomeHatchTask(BaseGameTask):
                 box=self.box_of_screen(0.63, 0.79, 0.69, 0.89),
                 time_out=10,
                 raise_if_not_found=True,
-                pre_action=lambda: self.click(0.013, 0.49, after_sleep=1),
+                post_action=self._close_hatch_result,
             )
             claimed += 1
         self.logger.info(f"孵化领取：本柱完成 {claimed} 次领取")
         self.send_key("esc", after_sleep=1)
         self.ui_ensure(page_home_building)
+
+    def _close_hatch_result(self) -> None:
+        # 左侧可能被活动入口遮挡。只在结果页点击底部关闭提示，避开放生等操作。
+        if self.find_one(FeatureList.home_hatch_result):
+            self.click(0.5, 0.93, after_sleep=1)
+        else:
+            self.sleep(0.1)
 
     def _process_row(self, top: float, bottom: float) -> int:
         """查找并处理指定纵向区域中一行的孵化柱。

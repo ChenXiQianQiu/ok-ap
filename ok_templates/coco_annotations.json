@@ -335,6 +335,12 @@
       "file_name": "home_hatch_result.png",
       "width": 2560,
       "height": 1440
+    },
+    {
+      "id": 77,
+      "file_name": "screenshot_20261208_164835.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -1195,6 +1201,19 @@
       ],
       "area": 1634.0,
       "iscrowd": 0
+    },
+    {
+      "id": 107,
+      "image_id": 77,
+      "category_id": 73,
+      "bbox": [
+        886.0,
+        135.0,
+        166.0,
+        96.0
+      ],
+      "area": 15936.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -1521,6 +1540,11 @@
       "id": 72,
       "name": "home_hatch_result",
       "supercategory": "features"
+    },
+    {
+      "id": 73,
+      "name": "small_month_card",
+      "supercategory": ""
     }
   ]
 }
