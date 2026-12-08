@@ -1186,3 +1186,49 @@ msgstr "Stopped tasks:"
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
 msgstr "Unprocessed tasks:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "Key mapping"
+
+#: src/gui/key_mapping_settings.py
+msgid ""
+"添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 "
+"G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr ""
+"Add a mapping, then press the default key followed by the key you use in the"
+" game. For example, press F then G to send G in place of F. Click either key"
+" to change it. Changes save automatically. Avoid global shortcuts such as "
+"Start/Stop."
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "Default key"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "Key sent to game"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "Add mapping"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "Press a key"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "Could not save the key mapping."
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "This key is unsupported. Press another key."
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "This default key is already mapped. Edit its existing row."
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "Press a different key. Delete this row to restore the default."

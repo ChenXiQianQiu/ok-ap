@@ -19,10 +19,16 @@ class HomeHatchTaskTest(unittest.TestCase):
                                                   time_out=1, raise_if_not_found=False)
         close_waits = task.wait_feature.call_args_list[1::2]
         self.assertTrue(all(entry.args[0] == "tutorial_close" for entry in close_waits))
-        for entry in close_waits:
-            entry.kwargs["pre_action"]()
-        self.assertEqual(task.click.call_args_list, [call(0.013, 0.49, after_sleep=1)] * 2)
+        self.assertTrue(all(entry.kwargs["post_action"] == task._close_hatch_result for entry in close_waits))
         task.send_key.assert_called_once_with("esc", after_sleep=1)
+
+    def test_retry_only_clicks_while_result_is_visible(self):
+        task = MagicMock()
+        task.find_one.side_effect = [None, object()]
+        HomeHatchTask._close_hatch_result(task)
+        task.click.assert_not_called()
+        HomeHatchTask._close_hatch_result(task)
+        task.click.assert_called_once_with(0.5, 0.93, after_sleep=1)
 
     def test_scan_collects_matches_across_frames_once_per_column(self):
         from ok.feature.Box import Box

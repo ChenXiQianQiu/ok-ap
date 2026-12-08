@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import win32api
-import win32con
 import win32gui
 from ok import TaskDisabledException
 from ok.task.exceptions import CaptureBusyException
@@ -22,6 +21,7 @@ from src.data.game_map import map_catalog
 from src.image.combat_hud import battle_visible, on_foot_attack_visible
 from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, minimap_heading, scene_image
 from src.image.team_portraits import read_team_hud
+from src.interaction.key_mapping import key_mapping
 from src.route.store import POINT_RADIUS, RoutePose
 
 if TYPE_CHECKING:
@@ -436,7 +436,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         recorder = RouteRecorder()
         last_fix = self.active_time()
         last_position = None
-        jump_down = bool(win32api.GetAsyncKeyState(win32con.VK_SPACE) & 0x8000)
+        jump_down = bool(win32api.GetAsyncKeyState(key_mapping.recording_vk("space")) & 0x8000)
         landing = saving_since = None
         for _ in self.loop(time_out=math.inf, yield_frame=False):
             control.check()
@@ -455,9 +455,9 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     continue
             # Sample input with the frame. OCR can finish after a short press ends.
             captured = self.active_time()
-            key = win32api.GetAsyncKeyState(win32con.VK_SPACE)
-            descending = bool(win32api.GetAsyncKeyState(win32con.VK_CONTROL) & 0x8000)
-            steering = any(win32api.GetAsyncKeyState(ord(k)) & 0x8000 for k in "WASD")
+            key = win32api.GetAsyncKeyState(key_mapping.recording_vk("space"))
+            descending = bool(win32api.GetAsyncKeyState(key_mapping.recording_vk("ctrl")) & 0x8000)
+            steering = any(win32api.GetAsyncKeyState(key_mapping.recording_vk(k)) & 0x8000 for k in "wasd")
             position = locator.locate(frame, radius=42 if first else 24)
             if first and (position is None or not route.can_start(index, position)):
                 raise RouteNavigationError(self.tr("请前往所选路段的起点，并确认小地图地形可见。"))

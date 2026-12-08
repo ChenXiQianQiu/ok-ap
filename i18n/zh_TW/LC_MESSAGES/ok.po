@@ -1176,3 +1176,47 @@ msgstr "已中止任務:"
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
 msgstr "未處理任務:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "按鍵對應"
+
+#: src/gui/key_mapping_settings.py
+msgid ""
+"添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 "
+"G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr ""
+"新增對應後，依序按下程式預設鍵和遊戲中的實際按鍵。例如要將 F 改為 G，就先按 F，再按 "
+"G。點選已有的按鍵可重新設定，變更會自動儲存。請避開啟動和停止等全域快速鍵。"
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "程式按鍵"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "實際按鍵"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "新增對應"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "請按鍵"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "無法儲存按鍵對應。"
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "暫不支援這個鍵，請按其他鍵。"
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "這個程式按鍵已有對應，請修改該列。"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "請按不同的鍵。若要還原預設按鍵，請刪除這一列。"

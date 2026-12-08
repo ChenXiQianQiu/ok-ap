@@ -16,7 +16,7 @@ from src.core.config_migration import migrate_config_file_keys, migrate_config_v
 from src.core.game_window import find_game_hwnd
 from src.data.feature_list import FeatureList
 from src.data.lang import get_lang_accessor
-from src.data.page import PageNotFoundError, page_main
+from src.data.page import PageNotFoundError, page_claim_popup, page_main
 from src.image.button_detector import ButtonThresholds
 from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
@@ -104,7 +104,6 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         self._active_time_paused_total = 0.0
         self._seen_executor_pause_start = getattr(self.executor, "pause_start", None)
         self._active_time_lock = threading.Lock()
-        self._logged_in = False
         self._sleep_checks: tuple[Callable[[], None], ...] = ()
 
     @property
@@ -416,7 +415,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
 
     def handle_claim_popup(self) -> bool:
         """识别领奖标题下方的三枚菱形，点击底部空白处关闭弹窗。"""
-        if not self.find_one(FeatureList.claim_popup, threshold=0.97):
+        if not self.ui_page_appear(page_claim_popup):
             return False
         self.click(self.safe_box)
         return True

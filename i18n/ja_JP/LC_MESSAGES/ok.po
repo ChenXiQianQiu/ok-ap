@@ -1273,3 +1273,47 @@ msgstr "中止したタスク:"
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
 msgstr "未処理のタスク:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "キー割り当て"
+
+#: src/gui/key_mapping_settings.py
+msgid ""
+"添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 "
+"G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr ""
+"割り当てを追加し、プログラムの既定のキー、ゲームで使うキーの順に押します。例えば F を G に変更するには、F、G "
+"の順に押します。登録済みのキーはクリックして変更できます。変更は自動保存されます。開始・停止などのグローバルショートカットは避けてください。"
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "既定のキー"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "ゲームに送るキー"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "割り当てを追加"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "キーを押してください"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "キーの割り当てを保存できませんでした。"
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "このキーには対応していません。別のキーを押してください。"
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "この既定のキーは割り当て済みです。該当する行を編集してください。"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "別のキーを押してください。既定のキーに戻すには、この行を削除してください。"

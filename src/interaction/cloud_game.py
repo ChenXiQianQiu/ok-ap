@@ -7,6 +7,8 @@ import time
 from ok.device.capture import BaseCaptureMethod
 from ok.device.interaction import BaseInteraction
 
+from src.interaction.key_mapping import key_fields, key_mapping, normalize_key
+
 
 class CloudCapture(BaseCaptureMethod):
     name = "CloudStream"
@@ -35,34 +37,7 @@ class CloudCapture(BaseCaptureMethod):
         return self.session.frame(timeout) if self.connected() else None
 
 
-_KEYS = {
-    "esc": ("Escape", "Escape", 27), "enter": ("Enter", "Enter", 13),
-    "space": (" ", "Space", 32), "tab": ("Tab", "Tab", 9),
-    "up": ("ArrowUp", "ArrowUp", 38), "down": ("ArrowDown", "ArrowDown", 40),
-    "left": ("ArrowLeft", "ArrowLeft", 37), "right": ("ArrowRight", "ArrowRight", 39),
-    "backspace": ("Backspace", "Backspace", 8), "delete": ("Delete", "Delete", 46),
-    "home": ("Home", "Home", 36), "end": ("End", "End", 35),
-    "pageup": ("PageUp", "PageUp", 33), "pagedown": ("PageDown", "PageDown", 34),
-    "/": ("/", "Slash", 191), "`": ("`", "Backquote", 192),
-    ",": (",", "Comma", 188), ".": (".", "Period", 190),
-    "-": ("-", "Minus", 189), "=": ("=", "Equal", 187),
-}
 _MODIFIERS = {"Alt": 1, "Control": 2, "Shift": 8}
-for short, name, vk in (("alt", "Alt", 18), ("ctrl", "Control", 17), ("shift", "Shift", 16)):
-    for prefix, side in (("", "Left"), ("l", "Left"), ("r", "Right")):
-        _KEYS[prefix + short] = name, name + side, vk
-_KEYS["escape"] = _KEYS["esc"]
-
-
-def key_fields(key):
-    key = str(key).lower()
-    if key in _KEYS:
-        return _KEYS[key]
-    if len(key) == 1 and key.isascii() and key.isalnum():
-        return key, ("Digit" if key.isdigit() else "Key") + key.upper(), ord(key.upper())
-    if key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
-        return key.upper(), key.upper(), 111 + int(key[1:])
-    raise ValueError(f"云游戏不支持此按键 {key!r}")
 
 
 class CloudInteraction(BaseInteraction):
@@ -71,10 +46,11 @@ class CloudInteraction(BaseInteraction):
         self.hwnd_window = hwnd_window
         self.lock = threading.RLock()
         self.keys = {}
+        self._targets = {}  # Pin each logical key to its physical key until release.
         self.key_deadlines = {}
         self._route_checks = {}
         self._suspended = {}
-        self._releasing_keys = set()
+        self._releasing_keys = {}  # Physical code -> logical key awaiting a confirmed release.
         self.buttons = set()
         self._releasing_buttons = set()
         self.position = (960, 540)
@@ -110,11 +86,17 @@ class CloudInteraction(BaseInteraction):
         with self.lock:
             return self._press_key(key, until, keep_held=True, can_move=can_move)
 
-    def _press_key(self, key, expires, *, keep_held=False, can_move=None):
-        name, code, vk = key_fields(key)
-        self._suspended.pop(code, None)
+    def _press_key(self, key, expires, *, keep_held=False, can_move=None, target=None):
+        key = normalize_key(key)
+        self._suspended.pop(key, None)
+        previous = self._targets.get(key)
+        if previous and key_fields(previous)[1] in self._releasing_keys:
+            self.send_key_up(key)
+        target = target or self._targets.get(key) or key_mapping.resolve(key)
+        name, code, vk = key_fields(target)
         if code in self._releasing_keys:
-            self.send_key_up(key)  # Confirm the previous release before a fresh press.
+            # A different logical key may have failed to release this same target.
+            self.send_key_up(self._releasing_keys[code])
         if can_move is not None and not can_move():
             return False
         keys = {**self.keys, code: name}
@@ -125,6 +107,7 @@ class CloudInteraction(BaseInteraction):
                           modifiers=self._modifiers(keys), autoRepeat=code in self.keys, **limit):
             return False
         self.keys = keys
+        self._targets[key] = target
         self._route_checks[code] = can_move
         if expires is None:
             self.key_deadlines.pop(code, None)
@@ -133,19 +116,27 @@ class CloudInteraction(BaseInteraction):
         return True
 
     def send_key_up(self, key):
-        name, code, vk = key_fields(key)
+        key = normalize_key(key)
         with self.lock:
-            self._suspended.pop(code, None)
+            self._suspended.pop(key, None)
+            if key not in self._targets:
+                return
+            target = self._targets[key]
+            if any(k != key and v == target for k, v in self._targets.items()):
+                del self._targets[key]
+                return
+            name, code, vk = key_fields(target)
             if code in self.keys:
                 keys = self.keys.copy()
                 del keys[code]
-                self._releasing_keys.add(code)
+                self._releasing_keys[code] = key
                 self._call("key", type="keyUp", key=name, code=code, windowsVirtualKeyCode=vk,
                            modifiers=self._modifiers(keys))
                 self.keys = keys
                 self.key_deadlines.pop(code, None)
                 self._route_checks.pop(code, None)
-                self._releasing_keys.remove(code)
+                del self._releasing_keys[code]
+            del self._targets[key]
 
     def send_key(self, key, down_time=0.02):
         with self.lock:
@@ -230,13 +221,15 @@ class CloudInteraction(BaseInteraction):
         # The streamed PC client releases movement when its Alt cursor opens.
         ticket = object()
         with self.lock:
-            movement = [(code, key, self.key_deadlines.get(code), self._route_checks.get(code))
-                        for code, key in self.keys.items()
-                        if code in ("KeyW", "KeyA", "KeyS", "KeyD") and code not in self._releasing_keys]
-            for code, key, _, _ in movement:
+            movement = []
+            for key, target in self._targets.items():
+                code = key_fields(target)[1]
+                if key in ("w", "a", "s", "d") and code not in self._releasing_keys:
+                    movement.append((key, target, self.key_deadlines.get(code), self._route_checks.get(code)))
+            for key, _, _, _ in movement:
                 self.send_key_up(key)
-                self._suspended[code] = ticket
-            own_alt = not (self._modifiers(self.keys) & 1)
+                self._suspended[key] = ticket
+            own_alt = "alt" not in self._targets and not (self._modifiers(self.keys) & 1)
             if own_alt:
                 self.send_key_down("alt")
         try:
@@ -248,11 +241,11 @@ class CloudInteraction(BaseInteraction):
                 self.send_key_up("alt")
         time.sleep(0.12)
         with self.lock:
-            for code, key, expires, can_move in movement:
-                if self._suspended.get(code) is ticket:
-                    del self._suspended[code]
+            for key, target, expires, can_move in movement:
+                if self._suspended.get(key) is ticket:
+                    del self._suspended[key]
                     if expires is None or time.monotonic() < expires:
-                        self._press_key(key, expires, can_move=can_move)
+                        self._press_key(key, expires, can_move=can_move, target=target)
 
     def delta(self, dx, dy, steps, delay):
         steps = max(1, steps, math.ceil(max(abs(dx), abs(dy)) / 450))
@@ -274,6 +267,7 @@ class CloudInteraction(BaseInteraction):
 
     def _clear_inputs(self):
         self.keys.clear()
+        self._targets.clear()
         self.key_deadlines.clear()
         self._route_checks.clear()
         self._suspended.clear()
