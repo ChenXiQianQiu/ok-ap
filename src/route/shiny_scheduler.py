@@ -79,7 +79,7 @@ class ShinyScheduler(DefaultScheduler):
             self.task.next_frame()
 
     def on_frame(self, frame):
-        if next(confirmed_markers(frame, self.task._map_hud, self.task._map_text), None) is not None:
+        if next(confirmed_markers(frame), None) is not None:
             raise RoutePause(self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"), frame)
 
     def _target_visible(self, frame):

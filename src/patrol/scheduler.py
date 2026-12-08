@@ -291,7 +291,7 @@ class PatrolScheduler:
             self.on_frame(frame)
 
     def detect(self, frame):
-        for x, y in confirmed_markers(frame, self.task._map_hud, self.task._map_text):
+        for x, y in confirmed_markers(frame):
             yield marker_position(self.locator, x, y)
 
     def wait(self, seconds):

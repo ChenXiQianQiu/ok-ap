@@ -41,7 +41,6 @@ from src.gui.route_tab import RouteTab, _NewRouteDialog
 from src.image.kibo_hunt import (
     has_kibo_target_lock,
     hunt_view,
-    shiny_badge_rim,
     special_kibo_markers,
 )
 from src.image.route_navigation import (
@@ -2281,7 +2280,7 @@ class TestHuntSequence(unittest.TestCase):
         task.executor.pause.assert_called_once()
         self.assertIs(task.log_info.call_args.kwargs["images"], frame)
 
-    def test_gold_background_without_ring_edge_still_needs_distance(self):
+    def test_gold_background_without_ring_edge_needs_no_distance(self):
         view = np.zeros((540, 960, 3), np.uint8)
         crop = cv2.imread(str(FIXTURES / "kibo/shiny_gold_ring.png"))
         assert crop is not None
@@ -2290,16 +2289,14 @@ class TestHuntSequence(unittest.TestCase):
         view[(cols - 402)**2 + (rows - 440)**2 >= 18**2] = (160, 230, 255)
         task = Mock(tr=str)
         task._map_text.return_value = []
-        ShinyScheduler(task, None).on_frame(view)
-        task._map_text.assert_called_once()
-        task._map_text.return_value = [object()]
         with self.assertRaises(RoutePause):
             ShinyScheduler(task, None).on_frame(view)
+        task._map_text.assert_not_called()
 
     def test_flying_mount_wing_is_not_a_shiny_badge(self):
         view = np.zeros((540, 960, 3), np.uint8)
         view[34:118, 490:575] = cv2.imread(str(FIXTURES / "kibo/flying_wing.png"))
-        self.assertFalse(shiny_badge_rim(view, 532, 61))
+        self.assertEqual(list(special_kibo_markers(view)), [])
         task = Mock(tr=str)
         task._map_hud.return_value = False
         task._map_text.return_value = []
