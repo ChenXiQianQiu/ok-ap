@@ -13,8 +13,3 @@ class Globals(QObject):
         if app is not None:
             app.start_controller.STARTED_WINDOW_MIN_SIZE = app.config["supported_resolution"]["min_size"]
         install_startup_patches()
-
-    def on_show_main_window(self, window):
-        if not window.config.get("check_updates_on_startup", True):
-            # The framework calls this check when the window first appears.
-            window._startup_update_check = lambda: None

@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from ok import og
 from ok.device.capture import CAPTURE_BUSY_WAIT
+from ok.device.capture_methods import hwnd_window as ok_hwnd_window
 from ok.device.capture_methods.hwnd_window import HwndWindow
 
 from src.core import game_window
@@ -26,6 +27,7 @@ class TestManualScreenshot(unittest.TestCase):
         self.pixels = np.full((32, 32, 3), 40, np.uint8)
         self.window = HwndWindow.__new__(HwndWindow)
         self.window.hwnd = self.window.top_hwnd = 73
+        self.window.hwnds = []
         self.update_window_size = Mock()
         self.window.do_update_window_size = self.update_window_size
         self.method = Mock()
@@ -33,9 +35,12 @@ class TestManualScreenshot(unittest.TestCase):
         self.device = SimpleNamespace(capture_method=self.method, hwnd_window=self.window, config={})
         self.enterContext(patch.object(game_window.win32gui, "GetForegroundWindow", side_effect=lambda: self.front))
         self.enterContext(patch.object(game_window.win32gui, "IsWindow", side_effect=lambda hwnd: hwnd == 73))
+        self.enterContext(patch.object(game_window.win32gui, "IsWindowVisible", side_effect=lambda hwnd: hwnd == 73))
         self.enterContext(patch.object(game_window.win32gui, "IsIconic", side_effect=lambda _: self.minimized))
         self.enterContext(patch.object(game_window.win32gui, "ShowWindow", side_effect=self.restore))
         self.enterContext(patch.object(game_window.win32gui, "BringWindowToTop"))
+        self.enterContext(patch.object(game_window.win32gui, "SetWindowPos"))
+        self.enterContext(patch.object(ok_hwnd_window.win32api, "keybd_event"))
         self.activate = self.enterContext(patch.object(game_window.win32gui, "SetForegroundWindow",
                                                        side_effect=self.set_foreground))
         self.fallback = self.enterContext(patch.object(game_window, "active_and_send_mouse_delta", return_value=False))

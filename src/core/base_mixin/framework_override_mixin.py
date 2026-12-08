@@ -66,6 +66,8 @@ class FrameworkOverrideMixin(TaskMixinBase):
         screenshot=False,
         limit=1,
         target_height=0,
+        x=-1, y=-1, to_x=-1, to_y=-1,
+        width=-1, height=-1,
         feature=None,
     ):
         """按当前分辨率映射后执行单个特征识别。"""
@@ -80,6 +82,7 @@ class FrameworkOverrideMixin(TaskMixinBase):
             threshold, use_gray_scale, box, canny_lower, canny_higher,
             frame_processor, template, mask_function, frame,
             match_method, screenshot, limit, target_height,
+            x=x, y=y, to_x=to_x, to_y=to_y, width=width, height=height,
         )
 
     def click(self, x=-1, *args, **kwargs):
@@ -108,20 +111,18 @@ class FrameworkOverrideMixin(TaskMixinBase):
             box = [b.box if hasattr(b, "box") else b for b in box]
         return super().click_box(box, *args, **kwargs)
 
-    def scroll(self, x: int, y: int, count: int, after_sleep: float = 0) -> None:
-        """按屏幕绝对像素坐标滚轮。"""
-        run_at_window_pos(self.get_game_hwnd(), super().scroll, x, y, 0.5, x, y, count)
+    def scroll(self, x: int | float, y: int | float, count: int, after_sleep: float = 0) -> None:
+        """按屏幕绝对像素坐标（或 0~1 相对比例坐标）滚轮。"""
+        if 0 < x < 1 or 0 < y < 1:
+            return self.scroll_relative(x, y, count, after_sleep=after_sleep)
+        px, py = int(x), int(y)
+        run_at_window_pos(self.get_game_hwnd(), super().scroll, px, py, 0.5, px, py, count)
         if after_sleep > 0:
             self.sleep(after_sleep)
 
     def scroll_relative(self, x: float, y: float, count: int, after_sleep: float = 0) -> None:
         """按屏幕相对坐标比例滚轮。"""
-        run_at_window_pos(
-            self.get_game_hwnd(), super().scroll_relative,
-            int(x * self.width), int(y * self.height), 0.5, x, y, count,
-        )
-        if after_sleep > 0:
-            self.sleep(after_sleep)
+        self.scroll(int(self.width * x), int(self.height * y), count, after_sleep=after_sleep)
 
     def info_set(self, key, value):
         """写入运行时信息，自动追加当前账号后缀。"""

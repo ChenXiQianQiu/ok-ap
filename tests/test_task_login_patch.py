@@ -401,6 +401,7 @@ class TestTaskLoginPatch(unittest.TestCase):
     def _run_controller_start(self, *, connected: bool, task=None, executor=None):
         ex = executor if executor is not None else _make_executor(paused=True)
         device_manager = Mock()
+        device_manager.uses_child_session.return_value = False
         device_manager.get_preferred_device.return_value = {"device": "windows", "connected": connected, "nick": "game"}
         global_config = Mock()
         global_config.get_config.return_value = {"Launch with DX11": False}
@@ -586,7 +587,7 @@ class TestTaskLoginPatch(unittest.TestCase):
         for frame in frames_by_name.values():
             self.assertIsNotNone(frame)
 
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         executor = _make_executor()
         executor.feature_set = feature_set

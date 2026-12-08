@@ -814,6 +814,68 @@ class TestScrollDelay(unittest.TestCase):
             Task().scroll(10, 20, -3, after_sleep=0.42)
         self.assertEqual(calls, [("scroll", 10, 20, -3), ("sleep", 0.42)])
 
+    def test_scroll_relative_coordinates_route_once_through_run_at_window_pos(self):
+        from unittest.mock import patch
+
+        calls = []
+
+        class MockBaseTask:
+            width = 1920
+            height = 1080
+
+            def scroll(self, x, y, count):
+                calls.append(("scroll", x, y, count))
+
+            def scroll_relative(self, x, y, count):
+                self.scroll(int(self.width * x), int(self.height * y), count)
+
+        class Task(FrameworkOverrideMixin, MockBaseTask):
+            def get_game_hwnd(self):
+                return 1
+
+            def sleep(self, timeout):
+                calls.append(("sleep", timeout))
+
+        run_count = 0
+
+        def run_at_window(_hwnd, func, x, y, _wait, *args):
+            nonlocal run_count
+            run_count += 1
+            calls.append(("pos", x, y))
+            func(*args)
+
+        with patch("src.core.base_mixin.framework_override_mixin.run_at_window_pos", side_effect=run_at_window):
+            Task().scroll(0.5, 0.25, -4, after_sleep=0.2)
+            Task().scroll_relative(0.5, 0.25, 2, after_sleep=0.1)
+        self.assertEqual(run_count, 2)
+        self.assertEqual(
+            calls,
+            [
+                ("pos", 960, 270), ("scroll", 960, 270, -4), ("sleep", 0.2),
+                ("pos", 960, 270), ("scroll", 960, 270, 2), ("sleep", 0.1),
+            ],
+        )
+
+    def test_find_one_forwards_box_coordinate_arguments(self):
+        received = {}
+
+        class MockBaseTask:
+            def find_one(self, feature_name=None, *args, **kwargs):
+                received["feature_name"] = feature_name
+                received["kwargs"] = kwargs
+                return "ok"
+
+        class Task(FrameworkOverrideMixin, MockBaseTask):
+            pass
+
+        result = Task().find_one(feature_name="btn", x=0.1, y=0.2, to_x=0.8, to_y=0.9, width=0.5, height=0.4)
+        self.assertEqual(result, "ok")
+        self.assertEqual(received["feature_name"], "btn")
+        self.assertEqual(
+            received["kwargs"],
+            {"x": 0.1, "y": 0.2, "to_x": 0.8, "to_y": 0.9, "width": 0.5, "height": 0.4},
+        )
+
 
 class TestFrameworkOverrideClick(unittest.TestCase):
     def setUp(self):

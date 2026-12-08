@@ -19,7 +19,6 @@ def install_startup_patches():
     from src.patches.start_login_page_patch import install_start_login_page_patch
     from src.patches.task_config_lock_patch import install_task_config_lock_patch
     from src.patches.task_login_patch import install_task_login_patch
-    from src.patches.win32_gdi_point_patch import install_win32_gdi_point_patch
 
     install_cascade_dropdown_patch()
     install_capture_timestamp_patch()
@@ -32,5 +31,4 @@ def install_startup_patches():
     install_start_login_page_patch()
     install_task_config_lock_patch()
     install_task_login_patch()
-    install_win32_gdi_point_patch()
     _PATCH_INSTALLED = True

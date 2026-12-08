@@ -91,7 +91,6 @@ class AppConfig(TypedDict):
     custom_tabs: list[list[str]]
     trigger_tasks: list[list[str]]
     global_configs: NotRequired[list[ConfigOption]]
-    check_updates_on_startup: NotRequired[bool]
     yolo: NotRequired[dict[str, object]]
 
 
