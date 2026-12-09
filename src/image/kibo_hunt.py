@@ -66,13 +66,12 @@ def has_kibo_target_lock(frame):
 # Both HUD sizes use the right ear as the patrol projection anchor.
 _MODEL = Path(__file__).resolve().parents[2] / "assets" / "models" / "cnn" / "shiny.onnx"
 _STRIDE = 4
-# Raw logits, calibrated separately because the minimap has fewer pixels per badge.
-_MAP_CANDIDATE = -0.40
-_MAP_DIRECT = 0.80
-_MAP_MEDIAN = 0.06
-_MAP_MIN_PEAK = 0.20
-_FIELD_CANDIDATE = 0.50
-_FIELD_DIRECT = 1.25
+# Conservative raw logits calibrated on validation for clearly visible badges.
+# Every candidate peak must pass multi-scale, multi-phase verification (no direct bypass).
+_MAP_CANDIDATE = 1.00
+_MAP_MEDIAN = 1.80
+_FIELD_CANDIDATE = 1.20
+_FIELD_MEDIAN = 2.00
 
 
 @cache
@@ -96,34 +95,30 @@ def _verification_score(image, x, y):
     # The stride-four grid can give a single high response to an edge. Recheck
     # nearby sampling phases and sizes in one tiled pass through the same CNN.
     tiles = []
-    for scale in (0.85, 1.0, 1.16):
+    for scale in (0.88, 1.0, 1.14):
         row = []
         for dx, dy in ((0, 0), (2, 1), (1, 3)):
-            transform = np.array([[scale, 0, 24 + dx - x * scale], [0, scale, 24 + dy - y * scale]], dtype=np.float32)
-            row.append(cv2.warpAffine(image, transform, (48, 48), borderMode=cv2.BORDER_REPLICATE))
+            transform = np.array([[scale, 0, 32 + dx - x * scale], [0, scale, 32 + dy - y * scale]], dtype=np.float32)
+            row.append(cv2.warpAffine(image, transform, (64, 64), borderMode=cv2.BORDER_REPLICATE))
         tiles.append(np.hstack(row))
     logits = _heatmap(np.vstack(tiles))
-    # Each 48 px tile produces a 12 x 12 grid. The central 3 x 3 cells see only their own tile.
-    peaks = logits.reshape(3, 12, 3, 12)[:, 5:8, :, 5:8].max(axis=(1, 3))
+    # Each 64 px tile produces a 16 x 16 grid. Center cells 7..9 (px 28..36) keep
+    # the full 55 x 55 px receptive field (radius 27 px) inside their own tile.
+    peaks = logits.reshape(3, 16, 3, 16)[:, 7:10, :, 7:10].max(axis=(1, 3))
     return float(np.median(peaks))
 
 
 def _badge_peaks(image, *, minimap):
     logits = _heatmap(image)
     threshold = _MAP_CANDIDATE if minimap else _FIELD_CANDIDATE
-    direct = _MAP_DIRECT if minimap else _FIELD_DIRECT
-    median = _MAP_MEDIAN if minimap else _FIELD_DIRECT
+    median = _MAP_MEDIAN if minimap else _FIELD_MEDIAN
     maxima = cv2.dilate(logits, np.ones((3, 3), np.uint8))
     rows, cols = np.nonzero((logits >= threshold) & (logits == maxima))
     accepted = []
     for i in np.argsort(-logits[rows, cols]):
         x, y = int(cols[i]), int(rows[i])
-        score = logits[y, x]
-        if score < direct:
-            verified = _verification_score(image, x * _STRIDE, y * _STRIDE)
-            # Empty gold rings can give weak responses at every sampling phase.
-            if verified < median or (minimap and max(score, verified) < _MAP_MIN_PEAK):
-                continue
+        if _verification_score(image, x * _STRIDE, y * _STRIDE) < median:
+            continue
         # Refine the four-pixel grid before projecting a map marker to world coordinates.
         left, top = max(x - 1, 0), max(y - 1, 0)
         weights = np.exp(logits[top : y + 2, left : x + 2] - logits[y, x])

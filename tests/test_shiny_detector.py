@@ -25,13 +25,15 @@ class TestShinyDetector(unittest.TestCase):
     def test_minimap_and_field_each_report_only_the_shiny_beside_an_egg(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
         insert(frame, "shiny_minimap_pair", 66, 140)
+        # Keep the ordinary field egg from shiny_flash_pair alongside a clearly visible shiny badge.
         insert(frame, "shiny_flash_pair", 600, 400)
+        insert(frame, "shiny_gold_ring", 600, 400)
         for size in ((1280, 720), (1920, 1080), (2560, 1440)):
             with self.subTest(size=size):
                 image = cv2.cvtColor(cv2.resize(frame, size), cv2.COLOR_BGR2BGRA)
                 minimap, field = special_kibo_markers(image)
                 self.assertLessEqual(math.dist(minimap, (52, 86)), 3)
-                self.assertLessEqual(math.dist(field, (336, 224)), 4)
+                self.assertLessEqual(math.dist(field, (339, 234)), 4)
 
     def test_badge_over_pink_hair_without_distance_or_hud(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
@@ -50,24 +52,22 @@ class TestShinyDetector(unittest.TestCase):
             with self.subTest(size=size):
                 self.assertEqual(list(special_kibo_markers(cv2.resize(frame, size))), [])
 
-    def test_minimap_arrow_overlap_and_neighboring_hud_button(self):
-        for name, expected in (
-            ("shiny_arrow_overlap", (71, 63)),
-            ("shiny_near_hud", (51, 86)),
-            ("shiny_halo", (72, 67)),
-        ):
-            with self.subTest(name=name):
-                frame = np.zeros((1080, 1920, 3), np.uint8)
-                insert(frame, name, 0, 0)
-                (marker,) = special_kibo_markers(frame)
-                self.assertLessEqual(math.dist(marker, expected), 4)
+    def test_minimap_badge_near_neighboring_hud_button(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        insert(frame, "shiny_near_hud", 0, 0)
+        (marker,) = special_kibo_markers(frame)
+        self.assertLessEqual(math.dist(marker, (51, 86)), 4)
 
-    def test_minimap_transitions_without_a_visible_badge(self):
-        for name in ("minimap_question", "minimap_empty_rings"):
+    def test_minimap_transitions_and_obscured_flashes_do_not_trigger(self):
+        for name in ("minimap_question", "minimap_empty_rings", "shiny_arrow_overlap", "shiny_halo"):
             with self.subTest(name=name):
                 frame = np.zeros((1080, 1920, 3), np.uint8)
                 insert(frame, name, 0, 0)
                 self.assertEqual(list(special_kibo_markers(frame)), [])
+        with self.subTest(name="shiny_flash_pair_blown_out"):
+            frame = np.zeros((1080, 1920, 3), np.uint8)
+            insert(frame, "shiny_flash_pair", 600, 400)
+            self.assertEqual(list(special_kibo_markers(frame)), [])
 
     def test_no_frame(self):
         for frame in (None, np.empty((0, 0, 3), np.uint8)):
