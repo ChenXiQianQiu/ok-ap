@@ -132,7 +132,7 @@ class UIMixin(TaskMixinBase):
                     if page_not_found_time is None:
                         page_not_found_time = now
                     elif now - page_not_found_time > page_not_found_tolerance:
-                        raise PageNotFoundError('Unknown page.')
+                        raise PageNotFoundError("Unknown page.")
                     self.sleep(0.1)
                     continue
 

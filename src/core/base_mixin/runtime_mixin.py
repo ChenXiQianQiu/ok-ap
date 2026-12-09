@@ -91,11 +91,13 @@ class RuntimeMixin(TaskMixinBase):
         if not game_hwnd:
             return 0
         result = [0]
+
         def enum_child(hwnd, _):
             if win32gui.GetClassName(hwnd) == tool_class:
                 result[0] = hwnd
                 return False
             return True
+
         with contextlib.suppress(Exception):
             win32gui.EnumChildWindows(game_hwnd, enum_child, None)
         return result[0]
@@ -366,7 +368,10 @@ class RuntimeMixin(TaskMixinBase):
             def target_visible():
                 if match is not None and self.ocr(match=match, box=box):
                     return True
-                return bool(feature is not None and self.find_one(feature, vertical_variance=0.05, horizontal_variance=0.05, box=box))
+                return bool(
+                    feature is not None
+                    and self.find_one(feature, vertical_variance=0.05, horizontal_variance=0.05, box=box)
+                )
 
             if self.wait_until(
                 target_visible,
@@ -1180,7 +1185,8 @@ class RuntimeMixin(TaskMixinBase):
         try:
             sig = inspect.signature(action)
             pos_params = [
-                p for p in sig.parameters.values()
+                p
+                for p in sig.parameters.values()
                 if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
             ]
             has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
@@ -1282,6 +1288,7 @@ class RuntimeMixin(TaskMixinBase):
 
             # settle：要求条件「持续成立」够长时间才认为稳定
             if settle_time > 0:
+
                 def _still_holds():
                     return bool(condition.detect(self.next_frame()))
 

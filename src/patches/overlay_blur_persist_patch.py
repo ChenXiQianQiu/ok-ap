@@ -75,9 +75,7 @@ def install_overlay_blur_persist_patch():
     def set_overlay_geometry(self, visible, x, y, width, height, *, source_key=_OMITTED):
         with self._lock:
             source_switched = (
-                source_key is not _OMITTED
-                and source_key is not win32_gdi._UNSET
-                and source_key != self._source_key
+                source_key is not _OMITTED and source_key is not win32_gdi._UNSET and source_key != self._source_key
             )
             if source_switched and (self._source_key is not None or source_key is None):
                 # Do not carry blurred UID pixels across a different target window or disconnect.
@@ -93,8 +91,10 @@ def install_overlay_blur_persist_patch():
                 dimensions, patches = saved
                 if dimensions != (width, height):
                     # Cover the resized UID until a frame at the new size arrives.
-                    patches = [(a, b, w, h, np.zeros((h, w, 3), dtype=np.uint8))
-                               for a, b, w, h in get_blur_rects(proc.blur_area, width, height)]
+                    patches = [
+                        (a, b, w, h, np.zeros((h, w, 3), dtype=np.uint8))
+                        for a, b, w, h in get_blur_rects(proc.blur_area, width, height)
+                    ]
                     self._ap_uid_cache = ((width, height), patches)
                 self.blur_images = patches
             # Upstream hides the window and clears active drawing, not our cache.

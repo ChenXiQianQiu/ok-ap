@@ -138,8 +138,11 @@ def area_map_image(plan, area_id, *, progress=None, tracks=(), size=(1920, 1080)
     width, height = size
     margin_x = min(140, max(48, width // 6))
     margin_y = min(140, max(48, height // 5))
-    scale = max((max(xs) - min(xs)) / max(1, width - margin_x), (max(ys) - min(ys)) / max(1, height - margin_y),
-                45 * projection.scale / height)
+    scale = max(
+        (max(xs) - min(xs)) / max(1, width - margin_x),
+        (max(ys) - min(ys)) / max(1, height - margin_y),
+        45 * projection.scale / height,
+    )
     left = (min(xs) + max(xs) - width * scale) / 2
     top = (min(ys) + max(ys) - height * scale) / 2
 
@@ -149,8 +152,13 @@ def area_map_image(plan, area_id, *, progress=None, tracks=(), size=(1920, 1080)
 
     base = cached_map(area) or terrain(area)
     sx, sy = base.width / projection.width, base.height / projection.height
-    image = base.transform(size, Image.Transform.AFFINE, (sx*scale, 0, sx*left, 0, sy*scale, sy*top),
-                           Image.Resampling.BICUBIC, fillcolor=INK)
+    image = base.transform(
+        size,
+        Image.Transform.AFFINE,
+        (sx * scale, 0, sx * left, 0, sy * scale, sy * top),
+        Image.Resampling.BICUBIC,
+        fillcolor=INK,
+    )
     draw = ImageDraw.Draw(image)
     k = max(0.55, min(1.0, width / 1920, height / 1080))
     font = ImageFont.load_default(size=max(12, round(22 * k)))
@@ -192,7 +200,7 @@ def area_map_image(plan, area_id, *, progress=None, tracks=(), size=(1920, 1080)
         star = []
         for j in range(10):
             radius = outer_r if j % 2 == 0 else inner_r
-            star.append((x + math.sin(j*math.pi/5)*radius, y - math.cos(j*math.pi/5)*radius))
+            star.append((x + math.sin(j * math.pi / 5) * radius, y - math.cos(j * math.pi / 5) * radius))
         draw.polygon(star, fill=color, outline=INK, width=2)
         draw.text((x + label_offset, y - label_offset), str(i), font=font, fill=color, stroke_width=3, stroke_fill=INK)
     return image
@@ -221,12 +229,20 @@ def map_image(plan, *, progress=None, track=(), tracks=None, size=(1920, 1080)):
 def save_report(progress, started, seconds, track, *, tracks=None, root=REPORTS_DIR / "patrol"):
     folder = root / f"{started:%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
     all_tracks = list(tracks) if tracks is not None else ([(progress.plan.area_id, list(track))] if track else [])
-    doc = {"patrol": progress.plan.document(), "started": started.isoformat(),
-           "finished": datetime.now().astimezone().isoformat(), "active_seconds": round(seconds, 2),
-           "status": progress.state, "error": progress.error, "position": progress.position,
-           "completed_segments": [i+1 for i in sorted(progress.completed)],
-           "current_segment": None if progress.segment is None else progress.segment+1,
-           "discoveries": [asdict(d) for d in progress.discoveries], "track": track, "map": "map.png"}
+    doc = {
+        "patrol": progress.plan.document(),
+        "started": started.isoformat(),
+        "finished": datetime.now().astimezone().isoformat(),
+        "active_seconds": round(seconds, 2),
+        "status": progress.state,
+        "error": progress.error,
+        "position": progress.position,
+        "completed_segments": [i + 1 for i in sorted(progress.completed)],
+        "current_segment": None if progress.segment is None else progress.segment + 1,
+        "discoveries": [asdict(d) for d in progress.discoveries],
+        "track": track,
+        "map": "map.png",
+    }
     if tracks is not None and len(progress.plan.subroutes) > 1:
         doc["tracks"] = [{"area": area_id, "points": pts} for area_id, pts in all_tracks]
     output = BytesIO()

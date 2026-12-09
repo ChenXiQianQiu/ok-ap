@@ -56,8 +56,14 @@ class WorkshopCoreTest(unittest.TestCase):
     def release(self, number):
         version = f"{number}.0.0"
         data = package.build_package(self.folder, {**self.manifest, "version": version})
-        return data, {"work_id": 5, "version_id": number, "version": version, "type": "combat",
-                      "sha256": hashlib.sha256(data).hexdigest(), "file_size": len(data)}
+        return data, {
+            "work_id": 5,
+            "version_id": number,
+            "version": version,
+            "type": "combat",
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "file_size": len(data),
+        }
 
     def trust(self, row):
         info = installer.inspect_installed(row["id"])
@@ -220,9 +226,11 @@ class WorkshopCoreTest(unittest.TestCase):
 
     def test_static_character_alias_and_class(self):
         (self.folder / "meta.py").write_text(
-            "from .rotation import Custom as Fighter\nMETA = {'chars': (Fighter, None, None)}", encoding="utf-8")
+            "from .rotation import Custom as Fighter\nMETA = {'chars': (Fighter, None, None)}", encoding="utf-8"
+        )
         (self.folder / "rotation.py").write_text(
-            "from src.char.starborn import Starborn as Hero\nclass Custom(Hero): pass", encoding="utf-8")
+            "from src.char.starborn import Starborn as Hero\nclass Custom(Hero): pass", encoding="utf-8"
+        )
         manifest = package.suggest_manifest(self.folder, "combat")
         self.assertEqual(manifest["requires"]["characters"], ["Starborn"])
 
@@ -237,8 +245,19 @@ class WorkshopCoreTest(unittest.TestCase):
         raw = archive([*entries, ("a/b.py", "text")]).replace(b"a/b.py", b"a\\b.py")
         with self.assertRaises(ValueError):
             package.inspect_package(raw)
-        for path in ("../x.py", "C:/x.py", "aux.py", "x.py.", ".hidden.py",
-                     "META.PY", "meta.py/sub.py", "__pycache__/x.py", "x.exe", "route.json", link):
+        for path in (
+            "../x.py",
+            "C:/x.py",
+            "aux.py",
+            "x.py.",
+            ".hidden.py",
+            "META.PY",
+            "meta.py/sub.py",
+            "__pycache__/x.py",
+            "x.exe",
+            "route.json",
+            link,
+        ):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 package.inspect_package(archive([*entries, (path, "text")]))
         with self.assertRaises(ValueError):
@@ -264,7 +283,9 @@ class WorkshopCoreTest(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-m", "src.workshop.package", "validate", "route.zip"],
             env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
-            capture_output=True, timeout=45, check=False,
+            capture_output=True,
+            timeout=45,
+            check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["sha256"], details["sha256"])
@@ -299,9 +320,13 @@ class WorkshopCoreTest(unittest.TestCase):
         w1, w2 = a1.waypoint(1000003), a2.waypoint(2000001)
         source = RouteStore(Path("routes_multi"))
         r1 = source.create("北线", a1, w1, w1.spawn_xz, type_id="shiny")
-        r1 = source.save_segment(r1, 0, [RoutePose(r1.origin, False), RoutePose((r1.origin[0] + 20, r1.origin[1]), False)])
+        r1 = source.save_segment(
+            r1, 0, [RoutePose(r1.origin, False), RoutePose((r1.origin[0] + 20, r1.origin[1]), False)]
+        )
         r2 = source.create("南线", a2, w2, w2.spawn_xz, type_id="shiny")
-        r2 = source.save_segment(r2, 0, [RoutePose(r2.origin, False), RoutePose((r2.origin[0] + 30, r2.origin[1]), False)])
+        r2 = source.save_segment(
+            r2, 0, [RoutePose(r2.origin, False), RoutePose((r2.origin[0] + 30, r2.origin[1]), False)]
+        )
         merged = source.merge("双图路线", [r1.directory.name, r2.directory.name], type_id="shiny")
         manifest = package.suggest_manifest(merged.directory, "route")
         data = package.build_package(merged.directory, manifest)

@@ -103,7 +103,9 @@ class BrowserInput:
         async with self.lock:
             while not self.closed:
                 until_ms = None if deadline is None else (time.time() + (deadline - time.monotonic())) * 1000
-                grant = await self.page.evaluate("args => window.__okApArm?.(...args)", [action, control, *point, until_ms])
+                grant = await self.page.evaluate(
+                    "args => window.__okApArm?.(...args)", [action, control, *point, until_ms]
+                )
                 if not grant or self.closed:
                     return False
                 stamp, token = grant["stamp"], grant["token"]

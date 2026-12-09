@@ -22,19 +22,19 @@ def area(width, height):
 class TestUidOverlayPersistence(unittest.TestCase):
     def setUp(self):
         # Restore global framework methods after each test (other suites also use them).
-        for name in ('_set_overlay_geometry', 'update_blur_patches', 'clear_blur_patches'):
+        for name in ("_set_overlay_geometry", "update_blur_patches", "clear_blur_patches"):
             self.enterContext(patch.object(Win32GdiOverlay, name, getattr(Win32GdiOverlay, name)))
-        for name in ('__setitem__', 'reset_to_default'):
+        for name in ("__setitem__", "reset_to_default"):
             self.enterContext(patch.object(Config, name, getattr(Config, name)))
-        self.poll = self.enterContext(patch.object(Win32GdiOverlay, '_poll_input'))
-        self.enterContext(patch.object(persist, '_PATCH_INSTALLED', False))
+        self.poll = self.enterContext(patch.object(Win32GdiOverlay, "_poll_input"))
+        self.enterContext(patch.object(persist, "_PATCH_INSTALLED", False))
         self.enabled = True
         self.proc = SimpleNamespace(enabled=lambda: self.enabled, blur_area=area)
-        self.enterContext(patch.object(persist, '_processor', return_value=self.proc))
+        self.enterContext(patch.object(persist, "_processor", return_value=self.proc))
         persist.install_overlay_blur_persist_patch()
         self.overlay = Win32GdiOverlay(native=False)
         self.addCleanup(self.overlay.close)
-        self.enterContext(patch.object(persist, '_active_overlay', return_value=self.overlay))
+        self.enterContext(patch.object(persist, "_active_overlay", return_value=self.overlay))
         self.overlay.set_boxes_enabled(False)
         self.window(True)
         self.patch = [(1, 8, 10, 2, np.full((2, 10, 3), 109, dtype=np.uint8))]
@@ -152,8 +152,9 @@ class TestUidOverlayPersistence(unittest.TestCase):
             self.overlay.update_blur_patches(patches)
             received.set()
 
-        proc = BlurOverlayProcessor(area, lambda: self.enabled, emit, self.overlay.clear_blur_overlay,
-                                    finished, algorithm=lambda: 'Blur')
+        proc = BlurOverlayProcessor(
+            area, lambda: self.enabled, emit, self.overlay.clear_blur_overlay, finished, algorithm=lambda: "Blur"
+        )
         try:
             proc.set_visible(True)
             proc.next_frame(np.full((10, 20, 3), 60, dtype=np.uint8))

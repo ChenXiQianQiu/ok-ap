@@ -152,14 +152,14 @@ class RecordedLine:
     def __init__(self, poses):
         self.poses = poses
         self.xy = np.asarray([p.xz for p in poses])
-        self.lengths = [0., *accumulate(math.dist(a.xz, b.xz) for a, b in pairwise(poses))]
+        self.lengths = [0.0, *accumulate(math.dist(a.xz, b.xz) for a, b in pairwise(poses))]
         self.edge = 0
-        self.progress = 0.
+        self.progress = 0.0
 
     def sample(self, distance):
         edge = min(len(self.poses) - 2, bisect_right(self.lengths, distance) - 1)
-        length = self.lengths[edge+1] - self.lengths[edge]
-        t = min(1., max(0., (distance - self.lengths[edge]) / length)) if length else 1.
+        length = self.lengths[edge + 1] - self.lengths[edge]
+        t = min(1.0, max(0.0, (distance - self.lengths[edge]) / length)) if length else 1.0
         return edge, t
 
     def join_after_mount_change(self, position):
@@ -169,20 +169,20 @@ class RecordedLine:
 
     def _join_ahead(self, position, end, tolerance):
         first = self.edge
-        first_axis = self.xy[first+1] - self.xy[first]
-        for i in range(first, len(self.xy)-1):
+        first_axis = self.xy[first + 1] - self.xy[first]
+        for i in range(first, len(self.xy) - 1):
             if self.lengths[i] >= end or self.poses[i].jump:
                 break
-            a, b = self.xy[i:i+2]
+            a, b = self.xy[i : i + 2]
             axis = b - a
-            length = self.lengths[i+1] - self.lengths[i]
+            length = self.lengths[i + 1] - self.lengths[i]
             if not length:
                 continue
             if i > first:
-                prior = a - self.xy[i-1]
+                prior = a - self.xy[i - 1]
                 if prior @ axis < 0.7 * np.linalg.norm(prior) * length or first_axis @ axis < 0:
                     break
-            along = np.clip((position-a) @ axis / length, 0, min(length, end-self.lengths[i]))
+            along = np.clip((position - a) @ axis / length, 0, min(length, end - self.lengths[i]))
             separation = math.dist(position, a + along / length * axis)
             progress = self.lengths[i] + along
             if separation < tolerance and progress >= self.progress:
@@ -191,35 +191,35 @@ class RecordedLine:
     def steer(self, position, lookahead):
         while True:
             i = self.edge
-            a, b = self.xy[i:i+2]
+            a, b = self.xy[i : i + 2]
             axis = b - a
-            length = self.lengths[i+1] - self.lengths[i]
-            along = (position - a) @ axis / length if length else 0.
+            length = self.lengths[i + 1] - self.lengths[i]
+            along = (position - a) @ axis / length if length else 0.0
             near = math.dist(b, position)
-            if i < len(self.poses)-2:
+            if i < len(self.poses) - 2:
                 if near <= 1.15 or (along >= length and near <= 3.2):
                     self.edge = i + 1
-                    self.progress = self.lengths[i+1]
+                    self.progress = self.lengths[i + 1]
                     continue
                 if self.poses[i].flying and along >= length and near <= lookahead + 3.2:
                     # Inertia can cross several dense fixes in one bend. Rejoin only
                     # the continuous forward stretch that a flight could have crossed.
-                    self._join_ahead(position, self.lengths[i+1] + lookahead, 3.2)
+                    self._join_ahead(position, self.lengths[i + 1] + lookahead, 3.2)
                     if self.edge > i:
                         continue
             self.progress = max(self.progress, self.lengths[i] + np.clip(along, 0, length))
             break
         end = min(self.lengths[-1], self.progress + lookahead)
-        for j in range(self.edge+1, len(self.poses)-1):
+        for j in range(self.edge + 1, len(self.poses) - 1):
             if self.lengths[j] >= end:
                 break
-            incoming = self.xy[j] - self.xy[j-1]
-            outgoing = self.xy[j+1] - self.xy[j]
+            incoming = self.xy[j] - self.xy[j - 1]
+            outgoing = self.xy[j + 1] - self.xy[j]
             if incoming @ outgoing < 0.72 * np.linalg.norm(incoming) * np.linalg.norm(outgoing):
                 end = self.lengths[j]
                 break
         j, t = self.sample(end)
-        target = self.xy[j] + t * (self.xy[j+1] - self.xy[j])
+        target = self.xy[j] + t * (self.xy[j + 1] - self.xy[j])
         return target
 
 
@@ -236,21 +236,21 @@ class RouteSteering:
     def turn(self, now, dt, heading, bearing):
         while self.recent and now - self.recent[0][0] >= self.delay + 0.09:
             self.recent.popleft()
-        pending = sum(dx * min(1., (self.delay + 0.09 - (now-sent)) / 0.18) for sent, dx in self.recent)
+        pending = sum(dx * min(1.0, (self.delay + 0.09 - (now - sent)) / 0.18) for sent, dx in self.recent)
         observed_input = self.total - pending
         if self.reference is None or now - self.reference[0] >= 0.55:
             if self.reference:
                 _, last_heading, last_input = self.reference
                 counts = observed_input - last_input
                 if abs(counts) > 45:
-                    gain = _angle(heading-last_heading) / counts
+                    gain = _angle(heading - last_heading) / counts
                     if 0.015 <= gain <= 0.4:
                         self.gain = 0.8 * self.gain + 0.2 * gain
             self.reference = now, heading, observed_input
-        error = _angle(bearing - heading - pending*self.gain)
+        error = _angle(bearing - heading - pending * self.gain)
         if abs(error) <= 2.0:
             return 0
-        turn = np.clip(error * (1-math.exp(-3.8*dt)), -155*dt, 155*dt)
+        turn = np.clip(error * (1 - math.exp(-3.8 * dt)), -155 * dt, 155 * dt)
         return round(turn / self.gain)
 
     def sent(self, now, dx):
@@ -271,7 +271,7 @@ class RouteRecorder:
         # A held key spans the interval *after* its observation. Keep the release
         # even when neither the minimap nor the scenery moved between samples.
         if previous and previous.lift and self.last_time is not None and now is not None:
-            self.path[-1] = replace(previous, lift_seconds=round(min(4., now - self.last_time), 3))
+            self.path[-1] = replace(previous, lift_seconds=round(min(4.0, now - self.last_time), 3))
         scenery = Scenery(image) if flying else None
         if previous and previous.flying == flying and not jump and not (lift or previous.lift):
             travelled = math.dist(previous.xz, pose.xz)
@@ -291,19 +291,19 @@ class RouteRecorder:
     def finish(self):
         """Simplify only ground polylines. Keep bends, jumps, landings and all flight observations."""
         path = self.path
-        keep = {0, len(path)-1}
+        keep = {0, len(path) - 1}
         for i, pose in enumerate(path):
             if pose.flying or pose.jump:
-                keep.update((max(0, i-1), i, min(len(path)-1, i+1)))
+                keep.update((max(0, i - 1), i, min(len(path) - 1, i + 1)))
         anchors = sorted(keep)
         spans = list(pairwise(anchors))
         while spans:
             a, b = spans.pop()
-            if b-a < 2:
+            if b - a < 2:
                 continue
             start = np.asarray(path[a].xz)
             delta = np.asarray(path[b].xz) - start
-            offsets = np.asarray([p.xz for p in path[a+1:b]]) - start
+            offsets = np.asarray([p.xz for p in path[a + 1 : b]]) - start
             along = np.clip(offsets @ delta / max(1e-6, delta @ delta), 0, 1)
             errors = np.linalg.norm(offsets - along[:, None] * delta, axis=1)
             # A walk out, back and onward can lie entirely on the same straight
@@ -327,9 +327,8 @@ def _flight_hovers(poses):
         while j + 1 < len(poses) and math.dist(poses[i].xz, poses[j + 1].xz) <= 0.45:
             j += 1
         if j > i:
-            group = poses[i:j + 1]
-            vertical = (any(p.lift_seconds for p in group[:-1])
-                        or (len(group) >= 3 and any(p.lift for p in group)))
+            group = poses[i : j + 1]
+            vertical = any(p.lift_seconds for p in group[:-1]) or (len(group) >= 3 and any(p.lift for p in group))
             first, last = group[0].scene, group[-1].scene
             if not vertical and first and last and first != last:
                 # Pitching the camera during take-off also changes the image. Only
@@ -340,8 +339,7 @@ def _flight_hovers(poses):
                 # A small drift as the mount starts or stops climbing can split
                 # one held key across several groups. Include the release sample
                 # within the same arrival radius so its last interval is played.
-                while (j + 1 < len(poses) and poses[j].lift
-                       and math.dist(poses[i].xz, poses[j + 1].xz) <= 1.15):
+                while j + 1 < len(poses) and poses[j].lift and math.dist(poses[i].xz, poses[j + 1].xz) <= 1.15:
                     j += 1
                 yield i, j
         i = max(i + 1, j)
@@ -386,7 +384,7 @@ class FlightControl:
             if match:
                 pitch = -2 * match.rotation_and_parallax()[0][1]
         self.lift = lift
-        return lift, round(np.clip(0.65*pitch, -70, 70)) if abs(pitch) > 5 else 0
+        return lift, round(np.clip(0.65 * pitch, -70, 70)) if abs(pitch) > 5 else 0
 
 
 def _segment_target(route, index):
@@ -501,7 +499,12 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 if first or final or now - last_fix > 4:
                     raise RouteNavigationError(self.tr("无法确认位置或骑乘状态，请重新录制这一段。"))
                 continue
-            if not first and last_position is not None and now - last_fix > 1.6 and math.dist(last_position, position) > 5:
+            if (
+                not first
+                and last_position is not None
+                and now - last_fix > 1.6
+                and math.dist(last_position, position) > 5
+            ):
                 raise RouteNavigationError(self.tr("定位中断期间发生了位移，请重新录制这一段。"))
             last_fix, last_position = now, position
             jump = not riding and not jump_down and bool(key & 0x8001)
@@ -509,8 +512,9 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if riding:
                 landing = None
                 lift = int(jump_down) - int(descending)
-                recorder.observe(position, True, False, scene_image(frame), final=final, lift=lift,
-                                 steering=steering, now=captured)
+                recorder.observe(
+                    position, True, False, scene_image(frame), final=final, lift=lift, steering=steering, now=captured
+                )
             else:
                 if not first and recorder.path[-1].flying:
                     landing = LandingCheck()
@@ -593,29 +597,33 @@ class RouteNavigationMixin(_RouteNavigationBase):
 
     def _can_drive(self):
         job = self.executor.current_job
-        if (self.executor.exit_event.is_set()
-                or (self._control and self._control.cancel.is_set())
-                or (job and job.cancel_requested)
-                or (self.executor.paused and not (job and job.ignore_pause))):
+        if (
+            self.executor.exit_event.is_set()
+            or (self._control and self._control.cancel.is_set())
+            or (job and job.cancel_requested)
+            or (self.executor.paused and not (job and job.ignore_pause))
+        ):
             return False
         if is_child_session_window(self.hwnd):
             return bool(self.hwnd.exists and self.hwnd.is_foreground())
         hwnd = getattr(self.hwnd, "hwnd", None)
-        return (bool(hwnd)
-                and (hwnd == win32gui.GetForegroundWindow()
-                     or hwnd == getattr(getattr(self.executor, "interaction", None), "background_route_hwnd", None)))
+        return bool(hwnd) and (
+            hwnd == win32gui.GetForegroundWindow()
+            or hwnd == getattr(getattr(self.executor, "interaction", None), "background_route_hwnd", None)
+        )
 
     def _route_turn(self, dx, dy):
         return self._can_drive() and self.active_and_send_mouse_delta(
-            dx=dx, dy=dy, activate=False, steps=3, delay=0.002)
+            dx=dx, dy=dy, activate=False, steps=3, delay=0.002
+        )
 
     def _face_departure(self, locator, *, line=None, direction=None) -> bool:
         # A stationary rider's chevron keeps its old heading while the view cone turns.
         rotation = locator.area.projection.rotation_deg
         turn_direction = 0
-        turn_origin = 0.
+        turn_origin = 0.0
         settled_heading = None
-        stable_since = 0.
+        stable_since = 0.0
         for frame in self.loop(time_out=2.4, raise_if_time_out=False):
             here = locator.locate(frame)
             if here is None:
@@ -624,25 +632,25 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if bearing is None:
                 if line is None:
                     return False
-                target = line.steer(here, 6.)
+                target = line.steer(here, 6.0)
                 if math.dist(here, target) < 1:
                     return False
-                bearing = _turn(target[0]-here[0], target[1]-here[1])
+                bearing = _turn(target[0] - here[0], target[1] - here[1])
             camera = minimap_heading(frame, camera=True)
             if camera is None:
                 settled_heading = None
                 continue
             camera -= rotation
-            error = _angle(bearing-camera)
+            error = _angle(bearing - camera)
             if abs(error) < 5:
                 return True
             if turn_direction:
                 # Cone headings are sampled in whole degrees. Wait for movement in the
                 # commanded direction, then for a stable reading before correcting.
-                if turn_direction * _angle(camera-turn_origin) < 2:
+                if turn_direction * _angle(camera - turn_origin) < 2:
                     settled_heading = None
                     continue
-                if settled_heading is None or abs(_angle(camera-settled_heading)) > 1:
+                if settled_heading is None or abs(_angle(camera - settled_heading)) > 1:
                     settled_heading, stable_since = camera, time.monotonic()
                     continue
                 if time.monotonic() - stable_since < 0.18:
@@ -681,10 +689,10 @@ class RouteNavigationMixin(_RouteNavigationBase):
         origin = poses[0].xz
         # A single early fix can still reflect the mounting animation. Aim along
         # the first stretch, respecting the same bends as the flight controller.
-        forward = RecordedLine(poses[:8]).steer(origin, 6.)
+        forward = RecordedLine(poses[:8]).steer(origin, 6.0)
         if math.dist(forward, origin) < 2.5:
             return
-        desired = _turn(forward[0]-origin[0], forward[1]-origin[1])
+        desired = _turn(forward[0] - origin[0], forward[1] - origin[1])
         self._face_departure(locator, direction=desired)
         try:
             for frame in self.loop(time_out=0.85, raise_if_time_out=False):
@@ -695,8 +703,19 @@ class RouteNavigationMixin(_RouteNavigationBase):
         finally:
             keys.set()
 
-    def _follow_line(self, locator, poses, keys, flight=None, *, after_transition=False,
-                     align_departure=False, stop_at_end=False, dismount_at=None, coast_seconds=0.):
+    def _follow_line(
+        self,
+        locator,
+        poses,
+        keys,
+        flight=None,
+        *,
+        after_transition=False,
+        align_departure=False,
+        stop_at_end=False,
+        dismount_at=None,
+        coast_seconds=0.0,
+    ):
         land_at_release = False
         if flight and dismount_at is not None and not poses[-1].lift:
             incoming = np.subtract(poses[-1].xz, poses[-2].xz)
@@ -714,27 +733,27 @@ class RouteNavigationMixin(_RouteNavigationBase):
         now = last_motion = last_fix = self.active_time()
         sampled_at = now
         sample_position = locator.position
-        speed = 5.
+        speed = 5.0
         course = None
         best = -math.inf
         released_lock = False
         last_turn = now - 0.12
         steering = RouteSteering(flight is not None)
         braking = False
-        clearance_until = 0.
+        clearance_until = 0.0
         tried_clearance = False
         backoff_edge = None
-        backoff_until = 0.
+        backoff_until = 0.0
         brake_course = None
-        brake_probe = brake_until = 0.
+        brake_probe = brake_until = 0.0
         precise = line.lengths[-1] <= 12
         missed_edge = None
         camera_yaw, sector, changed_at = None, 0, now
         jumped = set()
-        jump_until = 0.
-        travel_time = 14 + line.lengths[-1]/1.5
+        jump_until = 0.0
+        travel_time = 14 + line.lengths[-1] / 1.5
         finish_by = now + travel_time
-        cutscene_allowance = 60.
+        cutscene_allowance = 60.0
         for frame in self.loop(time_out=travel_time + cutscene_allowance, raise_if_time_out=False):
             here = locator.locate(frame, radius=33)
             now = self.active_time()
@@ -758,7 +777,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 now = self.active_time()
                 finish_by += now - last_fix
                 sampled_at = last_motion = now
-                sample_position, speed, course = here, 0., None
+                sample_position, speed, course = here, 0.0, None
                 camera_yaw, sector, braking = None, 0, False
                 steering = RouteSteering(flight is not None)
             last_fix = now
@@ -770,9 +789,9 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if now - sampled_at >= 0.23:
                 elapsed = now - sampled_at
                 if displacement > 0.55:
-                    course = _turn(here[0]-sample_position[0], here[1]-sample_position[1])
+                    course = _turn(here[0] - sample_position[0], here[1] - sample_position[1])
                     moving_fix = True
-                speed = 0.5 * speed + 0.5 * min(35., displacement / elapsed)
+                speed = 0.5 * speed + 0.5 * min(35.0, displacement / elapsed)
                 sample_position, sampled_at = here, now
             lookahead = min(8.5, max(3.2, speed * (1.0 if flight else 0.78)))
             target = line.steer(here, lookahead)
@@ -782,22 +801,26 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 # The first on-foot fix was captured AFTER the rider pressed T. Lead the
                 # HUD confirmation and the mount's carry using its measured world velocity.
                 delta = np.subtract(dismount_at, here)
-                ahead = min(8., speed * 0.82)
+                ahead = min(8.0, speed * 0.82)
                 forward = np.array([math.sin(math.radians(course)), math.cos(math.radians(course))])
                 along_track = delta @ forward
-                sideways = abs(delta[0]*forward[1] - delta[1]*forward[0])
-                if (line.lengths[-1] - line.progress < ahead and np.linalg.norm(delta) <= ahead
-                        and along_track >= -0.5 and sideways <= 1.9):
+                sideways = abs(delta[0] * forward[1] - delta[1] * forward[0])
+                if (
+                    line.lengths[-1] - line.progress < ahead
+                    and np.linalg.norm(delta) <= ahead
+                    and along_track >= -0.5
+                    and sideways <= 1.9
+                ):
                     keys.set()
                     return True
             if not flight:
-                for i in (line.edge, line.edge+1):
+                for i in (line.edge, line.edge + 1):
                     if poses[i].jump and i not in jumped and math.dist(poses[i].xz, here) <= 1.9:
                         jump_until = now + 0.15
                         jumped.add(i)
-            a, b = line.xy[line.edge:line.edge+2]
-            passed = flight and (here-b) @ (b-a) >= 0 and remaining <= 2.2
-            at_end = line.edge == len(poses)-2 and (remaining <= 1.15 or passed)
+            a, b = line.xy[line.edge : line.edge + 2]
+            passed = flight and (here - b) @ (b - a) >= 0 and remaining <= 2.2
+            at_end = line.edge == len(poses) - 2 and (remaining <= 1.15 or passed)
             if flight and stop_at_end and line.lengths[-1] - line.progress <= 2 and remaining <= 1.9:
                 # Dense stationary fixes can be closer together than the mount's
                 # smallest nudge. Let it settle inside the arrival radius.
@@ -805,29 +828,32 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if coast_seconds:
                 # Stop even after coasting past the point. The caller rechecks the
                 # stationary fix and starts any short correction from rest.
-                lead = min(7., speed * coast_seconds, line.lengths[-1] * 0.55)
+                lead = min(7.0, speed * coast_seconds, line.lengths[-1] * 0.55)
                 at_end = at_end or braking or remaining <= lead
             if at_end and now >= jump_until:
                 if not stop_at_end or speed <= 1.8:
                     return land_at_release
                 braking = True
-            edge_length = line.lengths[line.edge+1] - line.lengths[line.edge]
-            along = (line.progress - line.lengths[line.edge]) / edge_length if edge_length else 1.
-            projection = a + along * (b-a)
+            edge_length = line.lengths[line.edge + 1] - line.lengths[line.edge]
+            along = (line.progress - line.lengths[line.edge]) / edge_length if edge_length else 1.0
+            projection = a + along * (b - a)
             cross_track = math.dist(here, projection)
-            if cross_track > max(4., 0.65*lookahead):
+            if cross_track > max(4.0, 0.65 * lookahead):
                 # Rejoin this edge before advancing around the next obstacle or bend.
-                target = projection + (target-projection) * 0.25
+                target = projection + (target - projection) * 0.25
             progress = line.progress - cross_track
             if progress > best + 0.55:
                 best, last_motion = progress, now
                 released_lock = False
             if now - last_motion > 6:
                 keys.set()
-                raise RoutePathBlocked(self.tr(
-                    "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
-                ).format(x=here[0], z=here[1], tx=b[0], tz=b[1]), next_index=line.edge + 1)
-            bearing = _turn(target[0]-here[0], target[1]-here[1])
+                raise RoutePathBlocked(
+                    self.tr(
+                        "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
+                    ).format(x=here[0], z=here[1], tx=b[0], tz=b[1]),
+                    next_index=line.edge + 1,
+                )
+            bearing = _turn(target[0] - here[0], target[1] - here[1])
             if missed_edge is not None and line.edge > missed_edge:
                 keys.set()
                 self._face_departure(locator, line=line)
@@ -840,15 +866,21 @@ class RouteNavigationMixin(_RouteNavigationBase):
             heading = minimap_heading(frame, camera=align_departure and course is None)
             if heading is not None:
                 heading -= locator.area.projection.rotation_deg
-                if moving_fix and course is not None and abs(_angle(heading-course)) > 40:
+                if moving_fix and course is not None and abs(_angle(heading - course)) > 40:
                     # Another map icon can cover part of the arrow near a destination.
                     heading = course
             else:
                 heading = course
             # A target behind scenery can become visible after leaving the spawn.
             # While locked, forward movement follows it and mouse turns have no effect.
-            if (not flight and not released_lock and now - last_motion > 0.7 and heading is not None
-                    and abs(_angle(bearing - heading)) > 25 and self.has_target_lock(frame)):
+            if (
+                not flight
+                and not released_lock
+                and now - last_motion > 0.7
+                and heading is not None
+                and abs(_angle(bearing - heading)) > 25
+                and self.has_target_lock(frame)
+            ):
                 keys.set()
                 if self._can_drive() and self.has_target_lock(self.next_frame()) and self._can_drive():
                     self.middle_click(name="release target lock", down_time=0.05, after_sleep=0.20)
@@ -857,26 +889,33 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     camera_yaw, sector = None, 0
                     last_motion = self.active_time()
                 continue
-            dt = min(0.19, max(0., now - last_turn))
+            dt = min(0.19, max(0.0, now - last_turn))
             pitch, lift = 0, 0
             if flight:
                 j, t = line.sample(line.progress)
                 lift, pitch = flight.in_motion(frame, here, poses[j if t < 0.5 else j + 1], now)
-                if (not precise and missed_edge is None and course is not None and cross_track > 3.2
-                        and along >= 0.99 and abs(_angle(bearing-course)) > 70):
+                if (
+                    not precise
+                    and missed_edge is None
+                    and course is not None
+                    and cross_track > 3.2
+                    and along >= 0.99
+                    and abs(_angle(bearing - course)) > 70
+                ):
                     # A sharp bend cannot be skipped. Translate back to the missed
                     # fix instead of banking in circles around it at cruising speed.
                     missed_edge, camera_yaw = line.edge, heading
                 if missed_edge is not None:
-                    bearing = _turn(b[0]-here[0], b[1]-here[1])
+                    bearing = _turn(b[0] - here[0], b[1] - here[1])
             if braking:
-                reversed_course = (course is not None and brake_course is not None
-                                   and abs(_angle(course-brake_course)) > 100)
+                reversed_course = (
+                    course is not None and brake_course is not None and abs(_angle(course - brake_course)) > 100
+                )
                 if (speed <= 1.8 or reversed_course) and not at_end:
                     braking = False
                     precise |= flight is None and stop_at_end
             elif flight and course is not None:
-                coast = max(2., speed * 0.48)
+                coast = max(2.0, speed * 0.48)
                 if line.lengths[-1] - line.progress < coast and remaining < coast:
                     # Release forward before a tight final bend and keep the current
                     # camera heading for the last short translation.
@@ -895,19 +934,25 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 view_yaw = minimap_heading(frame, camera=True)
                 if view_yaw is not None:
                     view_yaw -= locator.area.projection.rotation_deg
-                if view_yaw is not None and (camera_yaw is None or abs(_angle(view_yaw-camera_yaw)) < 30):
+                if view_yaw is not None and (camera_yaw is None or abs(_angle(view_yaw - camera_yaw)) < 30):
                     camera_yaw = view_yaw
                 elif camera_yaw is None:
                     camera_yaw = heading if heading is not None else bearing
                 elif moving_fix and course is not None and now - changed_at > 0.5:
-                    camera_yaw += 0.55 * _angle(course - sector*45 - camera_yaw)
-                relative = _angle(bearing-camera_yaw)
-                if abs(_angle(relative-sector*45)) > 30:
-                    sector, changed_at = round(relative/45) % 8, now
+                    camera_yaw += 0.55 * _angle(course - sector * 45 - camera_yaw)
+                relative = _angle(bearing - camera_yaw)
+                if abs(_angle(relative - sector * 45)) > 30:
+                    sector, changed_at = round(relative / 45) % 8, now
             jumping_in_place = not flight and remaining <= 1.15 and now < jump_until
             wanted = [] if braking or jumping_in_place else list(DIRECTIONS[sector])
-            if (braking and flight and speed > 2.2 and course is not None and brake_course is not None
-                    and abs(_angle(course-brake_course)) < 65):
+            if (
+                braking
+                and flight
+                and speed > 2.2
+                and course is not None
+                and brake_course is not None
+                and abs(_angle(course - brake_course)) < 65
+            ):
                 # Some mounts keep gliding after W is released. Tap against the
                 # measured motion, then let the new key-up take effect before probing again.
                 if now >= brake_probe:
@@ -917,7 +962,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     reverse = sector + 4 if camera_yaw is None else round((course + 180 - camera_yaw) / 45)
                     wanted = list(DIRECTIONS[reverse % 8])
             stalled = now - last_motion
-            on_course = heading is not None and abs(_angle(bearing-heading)) <= 50
+            on_course = heading is not None and abs(_angle(bearing - heading)) <= 50
             if flight and (braking or missed_edge is not None or not on_course or cross_track > 3.2 or stalled > 0.55):
                 # A recorded lift belongs to the distance flown. Reusing the same
                 # sample while turning back or stuck would hold Space indefinitely.
@@ -925,7 +970,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if flight and not braking and on_course and cross_track <= 3.2 and wanted == ["w"]:
                 if stalled < 0.55:
                     tried_clearance = False
-                    clearance_until = 0.
+                    clearance_until = 0.0
                 elif stalled > 1.2 and speed < 1.8 and not tried_clearance:
                     tried_clearance = True
                     clearance_until = now + 0.7
@@ -953,15 +998,16 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 if heading is not None and not translating and not braking and "w" in wanted:
                     dx = steering.turn(now, dt, heading, bearing)
                 if flight and not translating and align_departure and "w" in wanted and not braking:
-                    dx = round(np.clip(dx, -1200*dt, 1200*dt))
+                    dx = round(np.clip(dx, -1200 * dt, 1200 * dt))
                 if dx or pitch:
                     sent = self._route_turn(dx, pitch)
                     if sent and dx:
                         steering.sent(self.active_time(), dx)
                 last_turn = now
         keys.set()
-        raise RouteNavigationError(self.tr("回放超时，未能到达路点（{x:.1f}, {z:.1f}）。")
-                                   .format(x=poses[-1].xz[0], z=poses[-1].xz[1]))
+        raise RouteNavigationError(
+            self.tr("回放超时，未能到达路点（{x:.1f}, {z:.1f}）。").format(x=poses[-1].xz[0], z=poses[-1].xz[1])
+        )
 
     def _replay_hover(self, locator, poses, keys, flight):
         # X/Z cannot measure a climb. Replay consecutive vertical inputs together:
@@ -979,7 +1025,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
             seconds = sum(p.lift_seconds if p.lift_seconds is not None else UNTIMED_LIFT_SECONDS for p in group)
             previous = None
             moved = False
-            next_check = 0.
+            next_check = 0.0
             try:
                 for frame in self.loop(time_out=seconds, raise_if_time_out=False):
                     here = locator.locate(frame)
@@ -1016,13 +1062,14 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 if 3.2 < separation <= 8:
                     # A short continuous flight can coast through the same hover
                     # point in both directions. Recheck at rest after each nudge.
-                    bearing = _turn(pose.xz[0]-here[0], pose.xz[1]-here[1])
+                    bearing = _turn(pose.xz[0] - here[0], pose.xz[1] - here[1])
                     self._face_departure(locator, direction=bearing)
                     self._pulse(("w",), min(0.30, separation / 20))
                     self._resting_position(locator)
                 elif separation > 8:
-                    self._follow_line(locator, [replace(pose, xz=here), pose], keys, flight,
-                                      align_departure=True, stop_at_end=True)
+                    self._follow_line(
+                        locator, [replace(pose, xz=here), pose], keys, flight, align_departure=True, stop_at_end=True
+                    )
                     keys.set()
                 probe = None
                 continue
@@ -1120,26 +1167,41 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     keys.set()
                 begin = 0
                 for i, j in _flight_hovers(poses):
-                    coasting = (start and begin == 0 and math.dist(poses[0].xz, poses[i].xz) < 12
-                                and self._coast_to_hover(locator, poses[i], keys))
+                    coasting = (
+                        start
+                        and begin == 0
+                        and math.dist(poses[0].xz, poses[i].xz) < 12
+                        and self._coast_to_hover(locator, poses[i], keys)
+                    )
                     if begin < i and not coasting:
-                        self._follow_line(locator, poses[begin:i+1], keys, flight,
-                                          after_transition=bool(start and begin == 0), align_departure=True,
-                                          stop_at_end=True)
-                    self._replay_hover(locator, poses[i:j+1], keys, flight)
+                        self._follow_line(
+                            locator,
+                            poses[begin : i + 1],
+                            keys,
+                            flight,
+                            after_transition=bool(start and begin == 0),
+                            align_departure=True,
+                            stop_at_end=True,
+                        )
+                    self._replay_hover(locator, poses[i : j + 1], keys, flight)
                     keys.set()
                     begin = j
-                if begin < len(poses)-1:
+                if begin < len(poses) - 1:
                     release = path[end].xz if flight and end < len(path) else None
                     # A stationary dismount needs braking. The next leg verifies
                     # landing and X/Z even when lighting obscures the last air photo.
                     self._follow_line(
-                        locator, poses[begin:], keys, flight,
-                        after_transition=bool(start and begin == 0), align_departure=not flight or begin > 0,
+                        locator,
+                        poses[begin:],
+                        keys,
+                        flight,
+                        after_transition=bool(start and begin == 0),
+                        align_departure=not flight or begin > 0,
                         stop_at_end=bool(flight and (release is None or math.dist(release, poses[-1].xz) <= 1.15)),
-                        dismount_at=release)
+                        dismount_at=release,
+                    )
                 keys.set()
-                if flight and end == len(path) and begin < len(poses)-1:
+                if flight and end == len(path) and begin < len(poses) - 1:
                     self._settle_flight(locator, poses[-1], keys, flight)
                     keys.set()
                 start = end
@@ -1155,9 +1217,11 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     if flight and destination.scene:
                         self._settle_flight(locator, destination, keys, flight)
                         keys.set()
-        raise RouteNavigationError(self.tr(
-            "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
-        ).format(x=here[0], z=here[1], tx=destination.xz[0], tz=destination.xz[1]))
+        raise RouteNavigationError(
+            self.tr("停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。").format(
+                x=here[0], z=here[1], tx=destination.xz[0], tz=destination.xz[1]
+            )
+        )
 
     def rejoin_segment(self, route, index, path):
         # A point action can end far from the recorded departure, even below its ledge.
@@ -1176,8 +1240,11 @@ class RouteNavigationMixin(_RouteNavigationBase):
             # first fix after leaving a ledge can lead into the cliff.
             if airborne and all(not p.jump and math.dist(p.xz, path[airborne].xz) <= 4 for p in path[:airborne]):
                 approach = (RoutePose(here, False), RoutePose(here, True))
-                take_off = (self._take_off_beyond_point if math.dist(here, path[airborne].xz) > POINT_RADIUS
-                            else self._take_off_near_point)
+                take_off = (
+                    self._take_off_beyond_point
+                    if math.dist(here, path[airborne].xz) > POINT_RADIUS
+                    else self._take_off_near_point
+                )
                 path = (*approach, *path[airborne:])
             else:
                 self._join_ground_path(locator, path[0].xz)

@@ -123,12 +123,34 @@ class TestCommissionCombat(unittest.TestCase):
         task.ui_page_appear = lambda page: task.frame == "board"
         task.find_button = Mock(side_effect=lambda box, *, frame, thresholds: "return" if frame == "result" else None)
         states = {
-            "entry": initially_on, "before": initially_on, "investigate": False,
-            "wave1": False, "gap": False, "wave2": False, "chest": False,
-            "claim": False, "auto": True, "opening": False,
+            "entry": initially_on,
+            "before": initially_on,
+            "investigate": False,
+            "wave1": False,
+            "gap": False,
+            "wave2": False,
+            "chest": False,
+            "claim": False,
+            "auto": True,
+            "opening": False,
         }
-        frames = iter(("entry", "before", "hidden", "investigate", "wave1", "gap", "wave2",
-                       "chest", "claim", "auto", "opening", "result", "board"))
+        frames = iter(
+            (
+                "entry",
+                "before",
+                "hidden",
+                "investigate",
+                "wave1",
+                "gap",
+                "wave2",
+                "chest",
+                "claim",
+                "auto",
+                "opening",
+                "result",
+                "board",
+            )
+        )
 
         def advance(timeout):
             for frame in frames:
@@ -138,7 +160,11 @@ class TestCommissionCombat(unittest.TestCase):
 
         task.loop = Mock(side_effect=advance)
         task._game_auto_combat_enabled = lambda frame: states.get(frame)
-        labels = {"investigate": "前往调查 0/1", "gap": "击败敌人波次 1/2", "chest": "宝箱を開けて、クエスト報酬を受け取る"}
+        labels = {
+            "investigate": "前往调查 0/1",
+            "gap": "击败敌人波次 1/2",
+            "chest": "宝箱を開けて、クエスト報酬を受け取る",
+        }
         task.ocr = Mock(side_effect=lambda box, frame: [Box(0, 0, 1, 1, name=labels.get(frame, ""))])
         events = []
         task.send_key = Mock(side_effect=lambda key, **kwargs: events.append((task.frame, key)))
@@ -156,15 +182,18 @@ class TestCommissionCombat(unittest.TestCase):
             task.run_once()
 
         expected = [("before", "f1")] if initially_on else []
-        expected.extend([("investigate", "w"), ("wave1", "fight"), ("wave2", "fight"),
-                         ("claim", "f1"), ("result", "return")])
+        expected.extend(
+            [("investigate", "w"), ("wave1", "fight"), ("wave2", "fight"), ("claim", "f1"), ("result", "return")]
+        )
         self.assertEqual(events, expected)
 
 
 class TestCommissionOcr(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
+        cls.ocr = ONNXPaddleOcr(
+            logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True
+        )
 
     def make_task(self, width=1920, height=1080):
         executor = Mock(config=config, locale="zh_CN", pause_start=None, text_fix={}, ocr_po_translation=None)
@@ -246,8 +275,15 @@ class TestCommissionOcr(unittest.TestCase):
         self.assertIsNotNone(claim)
         task.ocr = Mock(return_value=task.ocr(box=task.box_of_screen(*CHEST_REWARD_BOX), frame=frame))
         for group, cost in COMMISSION_COSTS.items():
-            for power, y in ((cost - 1, None), (cost, 457), (2 * cost - 1, 457),
-                             (2 * cost, 502), (3 * cost - 1, 502), (3 * cost, 546), (300, 546)):
+            for power, y in (
+                (cost - 1, None),
+                (cost, 457),
+                (2 * cost - 1, 457),
+                (2 * cost, 502),
+                (3 * cost - 1, 502),
+                (3 * cost, 546),
+                (300, 546),
+            ):
                 with self.subTest(group=group, power=power):
                     task._read_power = Mock(return_value=power)
                     action = task._chest_action(frame, claim, cost)
@@ -396,7 +432,10 @@ class TestCommissionOcr(unittest.TestCase):
         task.loop = lambda timeout: iter(("list", "detail", "combat") if timeout == 120 else ("done",))
         task.detect_with_scroll = lambda detector, **_: task._resolve_detector(detector).detect("cards")
         task.ocr = lambda match, frame, **_: find_boxes_by_name(labels_by_frame[frame], match)
-        for group, stage, label in (("daily_boss", "凋零的挽歌", "凋落の挽歌"), ("daily_equipment", "长风之护", "大気の護り")):
+        for group, stage, label in (
+            ("daily_boss", "凋零的挽歌", "凋落の挽歌"),
+            ("daily_equipment", "长风之护", "大気の護り"),
+        ):
             with self.subTest(stage=stage):
                 target = Box(10, 20, 50, 10, name=label)
                 other = Box(80, 20, 50, 10, name="銀の輝き")

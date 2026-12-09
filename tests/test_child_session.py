@@ -150,16 +150,28 @@ class TestChildSessionConfig(unittest.TestCase):
         stack.enter_context(patch.object(cloud_launcher.win32gui, "GetClassName", return_value="Chrome_WidgetWin_1"))
         stack.enter_context(patch.object(cloud_launcher, "_bind_task_input"))
         stack.enter_context(patch.object(device_manager_module, "find_hwnd", device_manager_module.find_hwnd))
-        stack.enter_context(patch.object(device_manager_module, "update_capture_method", device_manager_module.update_capture_method))
-        stack.enter_context(patch.object(device_manager_module.DeviceManager, "stop_hwnd", device_manager_module.DeviceManager.stop_hwnd))
+        stack.enter_context(
+            patch.object(device_manager_module, "update_capture_method", device_manager_module.update_capture_method)
+        )
+        stack.enter_context(
+            patch.object(
+                device_manager_module.DeviceManager, "stop_hwnd", device_manager_module.DeviceManager.stop_hwnd
+            )
+        )
         stack.enter_context(patch.object(window_tracker, "find_hwnd", window_tracker.find_hwnd))
-        stack.enter_context(patch.object(window_tracker.HwndWindow, "bring_to_front", window_tracker.HwndWindow.bring_to_front))
+        stack.enter_context(
+            patch.object(window_tracker.HwndWindow, "bring_to_front", window_tracker.HwndWindow.bring_to_front)
+        )
         stack.enter_context(patch.object(App, "do_show_main", App.do_show_main))
-        stack.enter_context(patch.object(game_window, "foreground_capture_window", game_window.foreground_capture_window))
+        stack.enter_context(
+            patch.object(game_window, "foreground_capture_window", game_window.foreground_capture_window)
+        )
         stack.callback(
-            lambda: delattr(route_tab.RouteTab, "_return_to_editor")
-            if hasattr(route_tab.RouteTab, "_return_to_editor")
-            else None
+            lambda: (
+                delattr(route_tab.RouteTab, "_return_to_editor")
+                if hasattr(route_tab.RouteTab, "_return_to_editor")
+                else None
+            )
         )
         try:
             session = SimpleNamespace(
@@ -298,7 +310,9 @@ class TestChildSessionAgentEnhancements(unittest.TestCase):
         if hasattr(agent_input.Input, "smooth_drag"):
             self.stack.enter_context(patch.object(agent_input.Input, "smooth_drag", agent_input.Input.smooth_drag))
         else:
-            self.stack.callback(lambda: delattr(agent_input.Input, "smooth_drag") if hasattr(agent_input.Input, "smooth_drag") else None)
+            self.stack.callback(
+                lambda: delattr(agent_input.Input, "smooth_drag") if hasattr(agent_input.Input, "smooth_drag") else None
+            )
         self.stack.enter_context(patch.object(agent_server.Agent, "frame", agent_server.Agent.frame))
         self.stack.enter_context(patch.object(agent_server.Agent, "window_info", agent_server.Agent.window_info))
         self.stack.enter_context(patch.object(agent_server.Agent, "handle", agent_server.Agent.handle))
@@ -314,7 +328,9 @@ class TestChildSessionAgentEnhancements(unittest.TestCase):
         inp.mouse = Mock()
         deltas = []
         with (
-            patch.object(child_session_agent, "_send_relative_mouse_input", side_effect=lambda dx, dy: deltas.append((dx, dy))),
+            patch.object(
+                child_session_agent, "_send_relative_mouse_input", side_effect=lambda dx, dy: deltas.append((dx, dy))
+            ),
             patch.object(child_session_agent.time, "sleep") as mock_sleep,
         ):
             inp.move_relative(123, 100, -35, steps=4, delay=0.005)
@@ -587,27 +603,41 @@ class TestChildSessionHostPatch(unittest.TestCase):
         self.stack.enter_context(patch.object(child_session_patch, "recover_stale_logon_guard", return_value=False))
         self.stack.enter_context(patch.object(host, "agent_script", host.agent_script))
         self.stack.enter_context(patch.object(host, "StartupAppsLogonGuard", host.StartupAppsLogonGuard))
-        self.stack.enter_context(patch.object(ChildSessionTab, "_on_login_complete", ChildSessionTab._on_login_complete))
+        self.stack.enter_context(
+            patch.object(ChildSessionTab, "_on_login_complete", ChildSessionTab._on_login_complete)
+        )
         self.stack.enter_context(patch.object(ChildSessionTab, "_apply_status", ChildSessionTab._apply_status))
         self.stack.enter_context(patch.object(ChildSessionTab, "_on_disconnected", ChildSessionTab._on_disconnected))
         self.stack.enter_context(patch.object(ChildSessionTab, "stop_session", ChildSessionTab.stop_session))
         self.stack.enter_context(patch.object(AgentClient, "frame", AgentClient.frame))
-        self.stack.enter_context(patch.object(ChildSessionCaptureMethod, "do_get_frame", ChildSessionCaptureMethod.do_get_frame))
-        self.stack.enter_context(patch.object(ChildSessionCaptureMethod, "get_frame", ChildSessionCaptureMethod.get_frame))
+        self.stack.enter_context(
+            patch.object(ChildSessionCaptureMethod, "do_get_frame", ChildSessionCaptureMethod.do_get_frame)
+        )
+        self.stack.enter_context(
+            patch.object(ChildSessionCaptureMethod, "get_frame", ChildSessionCaptureMethod.get_frame)
+        )
         if hasattr(ChildSessionCaptureMethod, "frame_timestamp"):
-            self.stack.enter_context(patch.object(ChildSessionCaptureMethod, "frame_timestamp", ChildSessionCaptureMethod.frame_timestamp))
+            self.stack.enter_context(
+                patch.object(ChildSessionCaptureMethod, "frame_timestamp", ChildSessionCaptureMethod.frame_timestamp)
+            )
         else:
             self.stack.callback(
-                lambda: delattr(ChildSessionCaptureMethod, "frame_timestamp")
-                if hasattr(ChildSessionCaptureMethod, "frame_timestamp")
-                else None
+                lambda: (
+                    delattr(ChildSessionCaptureMethod, "frame_timestamp")
+                    if hasattr(ChildSessionCaptureMethod, "frame_timestamp")
+                    else None
+                )
             )
         self.stack.enter_context(patch.object(ChildSessionWindow, "bring_to_front", ChildSessionWindow.bring_to_front))
         self.stack.enter_context(
-            patch.object(device_manager_module, "ChildSessionInteraction", device_manager_module.ChildSessionInteraction)
+            patch.object(
+                device_manager_module, "ChildSessionInteraction", device_manager_module.ChildSessionInteraction
+            )
         )
         self.stack.enter_context(
-            patch.object(device_manager_module.DeviceManager, "stop_hwnd", device_manager_module.DeviceManager.stop_hwnd)
+            patch.object(
+                device_manager_module.DeviceManager, "stop_hwnd", device_manager_module.DeviceManager.stop_hwnd
+            )
         )
         self.stack.enter_context(
             patch.object(
@@ -688,7 +718,13 @@ class TestChildSessionHostPatch(unittest.TestCase):
         self.assertEqual(client.try_calls, [("kill_game", {})])
 
         # 6. _report_child_session_window syncs full_path.
-        window._info = {"exists": True, "hwnd": 111, "width": 1920, "height": 1080, "full_path": r"D:\Game\AzurPromiliaJP.exe"}
+        window._info = {
+            "exists": True,
+            "hwnd": 111,
+            "width": 1920,
+            "height": 1080,
+            "full_path": r"D:\Game\AzurPromiliaJP.exe",
+        }
         window._info_time = 10**9
         pc_device = {"connected": False}
         dm._report_child_session_window(pc_device)
@@ -751,7 +787,9 @@ class TestChildSessionHostPatch(unittest.TestCase):
             launch_calls = [(cmd, kw) for cmd, kw in client.calls if cmd == "launch"]
             self.assertEqual(len(launch_calls), 1)
             self.assertEqual(launch_calls[0][1]["path"], exe)
-            self.assertIn("-popupwindow -screen-fullscreen 0 -screen-width 1920 -screen-height 1080", launch_calls[0][1]["args"])
+            self.assertIn(
+                "-popupwindow -screen-fullscreen 0 -screen-width 1920 -screen-height 1080", launch_calls[0][1]["args"]
+            )
 
             # Subsequent status ticks in the same session do not launch again.
             ChildSessionTab._apply_status(tab, status)
@@ -763,7 +801,9 @@ class TestChildSessionCoreAndTasks(unittest.TestCase):
     def _make_runtime_task(self, *, foreground=True, exists=True, ap_agent=True):
         client = _FakeChildClient(ap_agent=ap_agent)
         window = _FakeChildWindow(exists=exists, foreground=foreground)
-        capture = SimpleNamespace(client=client, hwnd_window=window, get_frame=lambda busy_wait=0: np.zeros((1080, 1920, 3), dtype=np.uint8))
+        capture = SimpleNamespace(
+            client=client, hwnd_window=window, get_frame=lambda busy_wait=0: np.zeros((1080, 1920, 3), dtype=np.uint8)
+        )
         interaction = cs.GameChildSessionInteraction(capture, hwnd_window=window, client=client)
         dm = SimpleNamespace(
             hwnd_window=window,
@@ -886,7 +926,9 @@ class TestChildSessionCoreAndTasks(unittest.TestCase):
         self.assertEqual(window.bring_calls, before_bring + 1)
 
         # Scroll bypasses host run_at_window_pos.
-        with patch.object(framework_override_mixin, "run_at_window_pos", side_effect=AssertionError("host scroll called")):
+        with patch.object(
+            framework_override_mixin, "run_at_window_pos", side_effect=AssertionError("host scroll called")
+        ):
             task.scroll(0.5, 0.5, -3)
         self.assertEqual(client.calls[-1], ("scroll", {"x": 960, "y": 540, "amount": -3}))
 
@@ -1010,7 +1052,9 @@ class TestChildSessionStartupPatches(unittest.TestCase):
             return {"ok": True}
 
         client.call = fake_call
-        capture = SimpleNamespace(hwnd_window=window, connected=lambda: window.exists, get_frame=lambda busy_wait=0: None)
+        capture = SimpleNamespace(
+            hwnd_window=window, connected=lambda: window.exists, get_frame=lambda busy_wait=0: None
+        )
         dm = Mock()
         dm.uses_child_session.return_value = True
         dm.child_session_client.return_value = client
@@ -1027,7 +1071,11 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         controller = start_controller.StartController({"start_timeout": 10}, threading.Event())
         self.stack.enter_context(patch.object(controller, "_wait_until_started_window_stable", return_value=True))
         self.stack.enter_context(patch.object(controller, "check_device_error", return_value=None))
-        self.stack.enter_context(patch.object(controller, "_wait_until_login_page", side_effect=lambda: (wait_login_calls.append(1), True)[1]))
+        self.stack.enter_context(
+            patch.object(
+                controller, "_wait_until_login_page", side_effect=lambda: (wait_login_calls.append(1), True)[1]
+            )
+        )
 
         dm.do_refresh.reset_mock()
         with patch.object(controller, "check_device_error", return_value=None):

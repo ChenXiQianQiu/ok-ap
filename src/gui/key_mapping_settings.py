@@ -19,7 +19,7 @@ def captured_key(event: QKeyEvent) -> str | None:
     if vk == 16:
         return "rshift" if scan == 0x36 else "shift"
     if vk in (17, 18):
-        return ("r" if scan > 0xff else "") + ("ctrl" if vk == 17 else "alt")
+        return ("r" if scan > 0xFF else "") + ("ctrl" if vk == 17 else "alt")
     if vk:
         return _BY_VK.get(vk)
     # Qt 合成事件或没有 Windows 虚拟键的平台。
@@ -102,10 +102,16 @@ class KeyMappingSettings(QWidget):
         body = QVBoxLayout(card)
         body.setContentsMargins(18, 14, 18, 14)
         body.setSpacing(12)
-        body.addWidget(Label(self.tr(
-            "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。"
-            "点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
-        ), "secondary", word_wrap=True))
+        body.addWidget(
+            Label(
+                self.tr(
+                    "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。"
+                    "点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+                ),
+                "secondary",
+                word_wrap=True,
+            )
+        )
         self.grid = QGridLayout()
         self.grid.setColumnStretch(0, 1)
         self.grid.setColumnStretch(2, 1)

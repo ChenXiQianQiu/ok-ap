@@ -65,9 +65,7 @@ def route_summary(folder: Path, *, draw_cover: bool = False) -> tuple[dict, byte
         raise ValueError("Every subroute in a shared route needs at least one segment")
     if route.is_multi:
         expected = {
-            f"{SUBROUTES_DIR}/{sub.id}/{i + 1:04}.jsonl"
-            for sub in route.subroutes
-            for i in range(len(sub.points))
+            f"{SUBROUTES_DIR}/{sub.id}/{i + 1:04}.jsonl" for sub in route.subroutes for i in range(len(sub.points))
         }
     else:
         expected = {f"{i + 1:04}.jsonl" for i in range(len(route.points))}
@@ -102,16 +100,18 @@ def route_summary(folder: Path, *, draw_cover: bool = False) -> tuple[dict, byte
             raise ValueError("Invalid route distance")
         total_distance += sub_distance
         total_flying |= sub_flying
-        sub_summaries.append({
-            "name": sub.name or waypoint.name,
-            "area": area.id,
-            "area_name": area.name,
-            "waypoint": waypoint.id,
-            "waypoint_name": waypoint.name,
-            "segments": len(sub.points),
-            "length_m": round(sub_distance),
-            "flying": sub_flying,
-        })
+        sub_summaries.append(
+            {
+                "name": sub.name or waypoint.name,
+                "area": area.id,
+                "area_name": area.name,
+                "waypoint": waypoint.id,
+                "waypoint_name": waypoint.name,
+                "segments": len(sub.points),
+                "length_m": round(sub_distance),
+                "flying": sub_flying,
+            }
+        )
         if draw_cover:
             stops = [area.projection.world_to_pixel(*point.xz) for point in sub.points]
             tracks_by_area.setdefault(area.id, []).append((points, stops))
@@ -144,8 +144,7 @@ def _render_route_panel(area: MapArea, tracks, size: tuple[int, int]) -> Image.I
     width, height = size
     margin_x = min(220, max(64, width // 6))
     margin_y = min(180, max(54, height // 5))
-    scale = max((max(xs) - min(xs)) / max(1, width - margin_x),
-                (max(ys) - min(ys)) / max(1, height - margin_y), 0.25)
+    scale = max((max(xs) - min(xs)) / max(1, width - margin_x), (max(ys) - min(ys)) / max(1, height - margin_y), 0.25)
     left = (min(xs) + max(xs) - width * scale) / 2
     top = (min(ys) + max(ys) - height * scale) / 2
 
@@ -158,8 +157,13 @@ def _render_route_panel(area: MapArea, tracks, size: tuple[int, int]) -> Image.I
             base = reference.convert("L")
     sx, sy = base.width / area.projection.width, base.height / area.projection.height
     transform = (sx * scale, 0, sx * left, 0, sy * scale, sy * top)
-    image = base.transform(size, Image.Transform.AFFINE, transform,
-                           Image.Resampling.BICUBIC, fillcolor=0 if base.mode == "L" else "#142d40")
+    image = base.transform(
+        size,
+        Image.Transform.AFFINE,
+        transform,
+        Image.Resampling.BICUBIC,
+        fillcolor=0 if base.mode == "L" else "#142d40",
+    )
     if image.mode == "L":
         image = ImageOps.colorize(image, "#142d40", "#e7e8bb", "#587d6a")
     draw = ImageDraw.Draw(image)

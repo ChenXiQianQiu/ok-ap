@@ -149,7 +149,11 @@ class RouteQueueEditor(ConfigEditor):
         if saving:
             for position, key in enumerate(self._values(), 1):
                 if not key:
-                    text = _tr("请为队列第 {number} 项选择巡游。") if self.patrol else _tr("请为队列第 {number} 项选择路线。")
+                    text = (
+                        _tr("请为队列第 {number} 项选择巡游。")
+                        if self.patrol
+                        else _tr("请为队列第 {number} 项选择路线。")
+                    )
                     self._show_message(text.format(number=position))
                     return
         try:
@@ -173,8 +177,14 @@ class RouteQueueEditor(ConfigEditor):
         queue = self._values()
         repeat = self.config.get(self.repeat_key, False) if self.repeat_key else False
         if not store.save_route_plan(name, queue, repeat, path=self.plans_file):
-            dialog = Dialog(self, _tr("保存方案"), _tr("覆盖已有方案「{name}」？").format(name=name),
-                            ok_text=_tr("覆盖"), cancel_text=_tr("取消"), danger=True)
+            dialog = Dialog(
+                self,
+                _tr("保存方案"),
+                _tr("覆盖已有方案「{name}」？").format(name=name),
+                ok_text=_tr("覆盖"),
+                cancel_text=_tr("取消"),
+                danger=True,
+            )
             dialog.message_label.setTextFormat(Qt.TextFormat.PlainText)
             try:
                 if not dialog.exec():

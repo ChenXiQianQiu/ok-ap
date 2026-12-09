@@ -26,7 +26,7 @@ class PatrolMap(QWidget):
         self.subroute = 0
         self.selected = -1
         self.editable = False
-        self.zoom = 1.
+        self.zoom = 1.0
         self.center = QPointF()
         self._press = None
         self._drag = False
@@ -85,22 +85,22 @@ class PatrolMap(QWidget):
     def scale(self):
         assert self.area is not None
         p = self.area.projection
-        return self.zoom * min(self.width()/p.width, self.height()/p.height)
+        return self.zoom * min(self.width() / p.width, self.height() / p.height)
 
     def to_screen(self, xz):
         assert self.area is not None
         pixel = QPointF(*self.area.projection.world_to_pixel(*xz))
-        return QPointF(self.width()/2, self.height()/2) + (pixel - self.center) * self.scale()
+        return QPointF(self.width() / 2, self.height() / 2) + (pixel - self.center) * self.scale()
 
     def native(self, pos):
-        return self.center + (pos - QPointF(self.width()/2, self.height()/2)) / self.scale()
+        return self.center + (pos - QPointF(self.width() / 2, self.height() / 2)) / self.scale()
 
     def fit(self, route=True):
         if not self.area:
             return
         p = self.area.projection
-        self.zoom = 1.
-        self.center = QPointF(p.width/2, p.height/2)
+        self.zoom = 1.0
+        self.center = QPointF(p.width / 2, p.height / 2)
         if route and self.plan:
             points = []
             area_subs = self._area_subroutes()
@@ -120,22 +120,25 @@ class PatrolMap(QWidget):
                         points.extend(sub.path)
             if points:
                 xs, ys = zip(*(p.world_to_pixel(*pt) for pt in points), strict=True)
-                self.center = QPointF((min(xs)+max(xs))/2, (min(ys)+max(ys))/2)
-                self.zoom = min(120., (self.width()-60) / max(max(xs)-min(xs), p.scale*90) / self.scale(),
-                                (self.height()-60) / max(max(ys)-min(ys), p.scale*90) / self.scale())
+                self.center = QPointF((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+                self.zoom = min(
+                    120.0,
+                    (self.width() - 60) / max(max(xs) - min(xs), p.scale * 90) / self.scale(),
+                    (self.height() - 60) / max(max(ys) - min(ys), p.scale * 90) / self.scale(),
+                )
         self.update()
 
     def zoom_by(self, factor, anchor=None):
         if not self.area:
             return
-        anchor = anchor if anchor is not None else QPointF(self.width()/2, self.height()/2)
+        anchor = anchor if anchor is not None else QPointF(self.width() / 2, self.height() / 2)
         before = self.native(anchor)
-        self.zoom = max(0.6, min(160., self.zoom * factor))
+        self.zoom = max(0.6, min(160.0, self.zoom * factor))
         self.center += before - self.native(anchor)
         self.update()
 
     def wheelEvent(self, event):
-        self.zoom_by(1.22 ** (event.angleDelta().y()/120), event.position())
+        self.zoom_by(1.22 ** (event.angleDelta().y() / 120), event.position())
         event.accept()
 
     def mousePressEvent(self, event):
@@ -208,16 +211,19 @@ class PatrolMap(QWidget):
         assert self.area is not None
         projection = self.area.projection
         scale = self.scale()
-        top = QPointF(self.width()/2, self.height()/2) - self.center * scale
-        painter.drawPixmap(QRectF(top.x(), top.y(), projection.width*scale, projection.height*scale),
-                           self.base, QRectF(self.base.rect()))
+        top = QPointF(self.width() / 2, self.height() / 2) - self.center * scale
+        painter.drawPixmap(
+            QRectF(top.x(), top.y(), projection.width * scale, projection.height * scale),
+            self.base,
+            QRectF(self.base.rect()),
+        )
 
         def dot(pos, color, radius, text=""):
             painter.setPen(QPen(QColor(INK), 2))
             painter.setBrush(QColor(color))
             painter.drawEllipse(pos, radius, radius)
             if text:
-                painter.drawText(QRectF(pos.x()-22, pos.y()-12, 44, 24), Qt.AlignmentFlag.AlignCenter, text)
+                painter.drawText(QRectF(pos.x() - 22, pos.y() - 12, 44, 24), Qt.AlignmentFlag.AlignCenter, text)
 
         def arrow(a, b, color, *, dashed=False, width=3, outline=6):
             painter.setPen(QPen(QColor(INK), outline))
@@ -227,12 +233,12 @@ class PatrolMap(QWidget):
                 pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.drawLine(a, b)
-            length = math.hypot((b-a).x(), (b-a).y())
+            length = math.hypot((b - a).x(), (b - a).y())
             if length > 45:
-                axis = (b-a)/length
-                side = QPointF(-axis.y(), axis.x())*4
-                tip = (a+b)/2 + axis*5
-                painter.drawPolyline(QPolygonF([tip-axis*9+side, tip, tip-axis*9-side]))
+                axis = (b - a) / length
+                side = QPointF(-axis.y(), axis.x()) * 4
+                tip = (a + b) / 2 + axis * 5
+                painter.drawPolyline(QPolygonF([tip - axis * 9 + side, tip, tip - axis * 9 - side]))
 
         if not self.plan:
             for point in departures(self.area):
@@ -271,7 +277,7 @@ class PatrolMap(QWidget):
                 star = QPolygonF()
                 for j in range(10):
                     radius = 15 if j % 2 == 0 else 7
-                    star.append(pos + QPointF(math.sin(j*math.pi/5), -math.cos(j*math.pi/5))*radius)
+                    star.append(pos + QPointF(math.sin(j * math.pi / 5), -math.cos(j * math.pi / 5)) * radius)
                 painter.drawPolygon(star)
                 dot(pos + QPointF(16, -14), color, 10, str(i))
             active_sub = self._active_subroute()

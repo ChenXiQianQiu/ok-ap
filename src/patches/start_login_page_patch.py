@@ -182,9 +182,7 @@ def _require_upstream_contract(StartController) -> None:
     required = ("start_device", "_wait_until_device_ready", "check_device_error", "_cancelled")
     missing = [name for name in required if not hasattr(StartController, name)]
     if missing:
-        raise RuntimeError(
-            f"start_login_page_patch missing StartController attrs: {missing}"
-        )
+        raise RuntimeError(f"start_login_page_patch missing StartController attrs: {missing}")
 
 
 class _PatchableStartController(Protocol):

@@ -42,9 +42,13 @@ class RunRouteTask(CloudRouteRecovery):
                 return super()._follow_line(locator, poses, keys, flight, **options)
             except RoutePathBlocked as exc:
                 index = exc.next_index
-                if (not index or index >= len(poses) or not self._can_drive()
-                        or not (options.get("align_departure") or options.get("stop_at_end"))
-                        or (not flight and any(p.jump for p in poses[index-1:index+1]))):
+                if (
+                    not index
+                    or index >= len(poses)
+                    or not self._can_drive()
+                    or not (options.get("align_departure") or options.get("stop_at_end"))
+                    or (not flight and any(p.jump for p in poses[index - 1 : index + 1]))
+                ):
                     raise
                 keys.set()
                 target = poses[index]
@@ -97,7 +101,7 @@ class RunRouteTask(CloudRouteRecovery):
             stopped = self._resting_position(locator)
             travelled = math.dist(here, stopped)
             if travelled > 0.35:
-                speed = max(2.5, min(35., travelled / duration))
+                speed = max(2.5, min(35.0, travelled / duration))
             here = stopped
             if math.dist(here, pose.xz) <= radius:
                 return True

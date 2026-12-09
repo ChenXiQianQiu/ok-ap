@@ -62,6 +62,7 @@ class EventTestTask(BaseGameTask):
         if key in ("1", "2", "3"):
             self.hud = (True, int(key) - 1, self.hud[2])
 
+
 def make_combat(meta=None, slots=None, task=None):
     task = EventTestTask() if task is None else task
     manager = TeamManager()
@@ -92,17 +93,21 @@ class TestCombatEventInterfaces(unittest.TestCase):
                     combat.check_combat()
                     continued()
 
-                with (ThreadPoolExecutor(max_workers=1) as worker,
-                      patch.object(defense, "_is_game_foreground", return_value=True),
-                      patch.object(defense, "_send_flash_key", return_value=True),
-                      patch.object(current, "perform", side_effect=perform),
-                      patch.object(scheduler, "choose_switch_target") as choose_switch):
+                with (
+                    ThreadPoolExecutor(max_workers=1) as worker,
+                    patch.object(defense, "_is_game_foreground", return_value=True),
+                    patch.object(defense, "_send_flash_key", return_value=True),
+                    patch.object(current, "perform", side_effect=perform),
+                    patch.object(scheduler, "choose_switch_target") as choose_switch,
+                ):
                     scheduler.step()
                     continued.assert_not_called()
                     choose_switch.assert_not_called()
 
-                with (patch.object(current, "perform", side_effect=combat.check_combat),
-                      patch.object(scheduler, "choose_switch_target", return_value=None) as choose_switch):
+                with (
+                    patch.object(current, "perform", side_effect=combat.check_combat),
+                    patch.object(scheduler, "choose_switch_target", return_value=None) as choose_switch,
+                ):
                     scheduler.step()
                     choose_switch.assert_called_once_with(current)
 
@@ -118,10 +123,12 @@ class TestCombatEventInterfaces(unittest.TestCase):
             combat.check_combat()
             self.assertTrue(worker.submit(defense._execute_flash_defense, "yellow", monitor=monitor).result())
 
-        with (ThreadPoolExecutor(max_workers=1) as worker,
-              patch.object(defense, "_is_game_foreground", return_value=True),
-              patch.object(current, "do_perform", side_effect=perform_action),
-              patch.object(scheduler, "choose_switch_target", return_value=None) as choose_switch):
+        with (
+            ThreadPoolExecutor(max_workers=1) as worker,
+            patch.object(defense, "_is_game_foreground", return_value=True),
+            patch.object(current, "do_perform", side_effect=perform_action),
+            patch.object(scheduler, "choose_switch_target", return_value=None) as choose_switch,
+        ):
             scheduler.step()
 
         self.assertGreater(current.last_perform_end, 0)
@@ -135,11 +142,13 @@ class TestCombatEventInterfaces(unittest.TestCase):
         self.assertTrue(combat.in_combat())
         defense = CombatFlashDefense(combat, FlashDefenseSettings(enabled=True, parry_key="mouse_middle"))
 
-        with (combat.preempt_perform_on_flash() as preempted,
-              patch("src.combat.flash_defense.win32gui.GetForegroundWindow", return_value=42),
-              patch("src.interaction.game_interaction.active_and_send_mouse_delta", return_value=False) as activate,
-              patch("src.interaction.game_interaction.ctypes.windll.user32.mouse_event") as mouse_event,
-              patch.object(combat, "on_flash_defense_sent", wraps=combat.on_flash_defense_sent) as notify):
+        with (
+            combat.preempt_perform_on_flash() as preempted,
+            patch("src.combat.flash_defense.win32gui.GetForegroundWindow", return_value=42),
+            patch("src.interaction.game_interaction.active_and_send_mouse_delta", return_value=False) as activate,
+            patch("src.interaction.game_interaction.ctypes.windll.user32.mouse_event") as mouse_event,
+            patch.object(combat, "on_flash_defense_sent", wraps=combat.on_flash_defense_sent) as notify,
+        ):
             self.assertFalse(defense._execute_flash_defense("yellow"))
             self.assertFalse(preempted.is_set())
 
@@ -159,8 +168,7 @@ class TestCombatEventInterfaces(unittest.TestCase):
                     self.assertFalse(defense._execute_flash_defense("yellow"))
                 self.assertFalse(preempted.is_set())
 
-            with (combat.preempt_perform_on_flash() as preempted,
-                  combat.uninterruptible(InterruptKind.PREEMPT)):
+            with combat.preempt_perform_on_flash() as preempted, combat.uninterruptible(InterruptKind.PREEMPT):
                 self.assertTrue(defense._execute_flash_defense("yellow"))
                 self.assertFalse(preempted.is_set())
 
@@ -197,7 +205,6 @@ class TestCombatEventInterfaces(unittest.TestCase):
             pass
         self.assertEqual(combat.blocked_interrupts, InterruptKind.NONE)
 
-
     def test_frame_action_blocked_by_default_and_allowed_when_selective(self):
         combat = make_combat()
         self.assertTrue(combat.in_combat())
@@ -217,7 +224,6 @@ class TestCombatEventInterfaces(unittest.TestCase):
                 self.assertTrue(combat.handle_frame_action())
                 self.assertEqual(combat.task.sent_keys, ["f"])
 
-
     def test_switch_to_guard_blocks_switch_unless_selective_switch_false(self):
         combat = make_combat()
         self.assertTrue(combat.in_combat())
@@ -230,12 +236,20 @@ class TestCombatEventInterfaces(unittest.TestCase):
             switched = combat.switch_to(target)
             self.assertIs(switched, target)
 
-
     def test_system_exceptions_still_abort_inside_uninterruptible(self):
         for exc_cls, setup in (
             (NotInCombatException, lambda combat: setattr(combat.task, "battle_visible", False)),
-            (CharDeadException, lambda combat: (setattr(combat.task, "battle_visible", False), setattr(combat, "is_char_dead", lambda: True))),
-            (TaskDisabledException, lambda combat: setattr(combat.task, "next_frame", Mock(side_effect=TaskDisabledException()))),
+            (
+                CharDeadException,
+                lambda combat: (
+                    setattr(combat.task, "battle_visible", False),
+                    setattr(combat, "is_char_dead", lambda: True),
+                ),
+            ),
+            (
+                TaskDisabledException,
+                lambda combat: setattr(combat.task, "next_frame", Mock(side_effect=TaskDisabledException())),
+            ),
         ):
             with self.subTest(exc_cls=exc_cls.__name__):
                 combat = make_combat()
@@ -246,7 +260,6 @@ class TestCombatEventInterfaces(unittest.TestCase):
                     for _ in char.action_frames(1.0):
                         pass
                 self.assertEqual(combat.blocked_interrupts, InterruptKind.NONE)
-
 
     def test_slot_change_drops_stale_events_and_preempt_requests(self):
         from src.combat.combat_events import CombatEvent
@@ -266,7 +279,6 @@ class TestCombatEventInterfaces(unittest.TestCase):
         remaining_names = [ev.name for ev in combat.state.events.drain()]
         self.assertEqual(remaining_names, ["boss.broken"])
         self.assertIsNone(combat.consume_preempt())
-
 
     def test_event_switch_to_cancels_when_manual_override_takes_third_slot(self):
         post_action = Mock()
@@ -289,7 +301,6 @@ class TestCombatEventInterfaces(unittest.TestCase):
         self.assertIs(combat.get_current_char(), combat.chars[1])
         post_action.assert_not_called()
 
-
     def test_combat_event_copies_payload_and_boss_broken_survives_slot_switch(self):
         from src.combat.combat_events import CombatEvent
 
@@ -307,7 +318,6 @@ class TestCombatEventInterfaces(unittest.TestCase):
         combat.task.hud = (True, 1, 3)
         combat.update_state()
         self.assertIn("boss.broken", [item.name for item in combat.state.events.drain()])
-
 
     def test_update_state_clears_old_slot_action_timers_before_tick(self):
         combat = make_combat()

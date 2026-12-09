@@ -64,7 +64,9 @@ class TestKeyMapping(MappingTest):
         with patch.object(game_interaction, "Controller"):
             device = game_interaction.GameInteraction(Mock(), window)
         self.enterContext(patch.object(game_interaction.win32gui, "GetForegroundWindow", return_value=42))
-        self.activate = self.enterContext(patch.object(game_interaction, "active_and_send_mouse_delta", return_value=True))
+        self.activate = self.enterContext(
+            patch.object(game_interaction, "active_and_send_mouse_delta", return_value=True)
+        )
         return device
 
     def test_tap_swap_and_long_press_keep_original_target(self):
@@ -77,10 +79,17 @@ class TestKeyMapping(MappingTest):
         device.send_key_up("shift")
         device.send_key("shift", down_time=0)
         g = KeyCode.from_vk(ord("G"))
-        self.assertEqual(device.keyboard.mock_calls, [
-            call.press(g), call.release(g), call.press(Key.tab), call.release(Key.tab),
-            call.press(Key.enter), call.release(Key.enter),
-        ])
+        self.assertEqual(
+            device.keyboard.mock_calls,
+            [
+                call.press(g),
+                call.release(g),
+                call.press(Key.tab),
+                call.release(Key.tab),
+                call.press(Key.enter),
+                call.release(Key.enter),
+            ],
+        )
 
     def test_shared_target_and_failed_activation_do_not_release_a_held_key(self):
         device = self.desktop()
@@ -130,11 +139,20 @@ class TestKeyMapping(MappingTest):
         device.send_key_up("w")
         device.send_key("w", down_time=0)
         events = [(c.kwargs["type"], c.kwargs["code"]) for c in session.call.call_args_list if c.args == ("key",)]
-        self.assertEqual(events, [
-            ("keyDown", "KeyI"), ("keyDown", "KeyI"), ("keyUp", "KeyI"),
-            ("keyDown", "AltLeft"), ("keyUp", "AltLeft"), ("keyDown", "KeyI"),
-            ("keyUp", "KeyI"), ("keyDown", "KeyO"), ("keyUp", "KeyO"),
-        ])
+        self.assertEqual(
+            events,
+            [
+                ("keyDown", "KeyI"),
+                ("keyDown", "KeyI"),
+                ("keyUp", "KeyI"),
+                ("keyDown", "AltLeft"),
+                ("keyUp", "AltLeft"),
+                ("keyDown", "KeyI"),
+                ("keyUp", "KeyI"),
+                ("keyDown", "KeyO"),
+                ("keyUp", "KeyO"),
+            ],
+        )
         self.assertFalse(device.keys)
 
     def test_cloud_retries_failed_release_before_reusing_target_for_another_key(self):
@@ -222,19 +240,26 @@ class TestKeyMappingSettings(MappingTest):
         self.assertEqual(self.mapping.bindings(), {"f": "g"})
 
     def test_native_keys_distinguish_sides_keypad_and_punctuation(self):
-        for vk, scan, expected in [(16, 0x36, "rshift"), (17, 0x1d, "ctrl"), (17, 0x11d, "rctrl"),
-                                   (0x61, 0, "num1"), (0x31, 0, "1"), (0xba, 0, ";"), (0, 0, None)]:
+        for vk, scan, expected in [
+            (16, 0x36, "rshift"),
+            (17, 0x1D, "ctrl"),
+            (17, 0x11D, "rctrl"),
+            (0x61, 0, "num1"),
+            (0x31, 0, "1"),
+            (0xBA, 0, ";"),
+            (0, 0, None),
+        ]:
             with self.subTest(vk=vk, scan=scan):
-                event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_unknown, Qt.KeyboardModifier.NoModifier,
-                                  scan, vk, 0)
+                event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_unknown, Qt.KeyboardModifier.NoModifier, scan, vk, 0)
                 self.assertEqual(ui.captured_key(event), expected)
 
     def test_every_recordable_key_can_be_sent_with_the_same_virtual_key(self):
         for name, (_, _, vk) in KEYS.items():
             with self.subTest(name=name):
                 native = SIDE_VKS.get(name, vk)
-                event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_unknown, Qt.KeyboardModifier.NoModifier,
-                                  0, native, 0)
+                event = QKeyEvent(
+                    QEvent.Type.KeyPress, Qt.Key.Key_unknown, Qt.KeyboardModifier.NoModifier, 0, native, 0
+                )
                 self.assertEqual(ui.captured_key(event), name)
                 output = game_interaction.keyboard_key(name)
                 code = output.value if isinstance(output, Key) else output

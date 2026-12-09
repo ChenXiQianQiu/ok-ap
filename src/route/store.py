@@ -38,8 +38,11 @@ def _type_id(value):
 
 
 def _subroute_id(value):
-    if (not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value)
-            or PureWindowsPath(value).is_reserved()):
+    if (
+        not isinstance(value, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value)
+        or PureWindowsPath(value).is_reserved()
+    ):
         raise ValueError(f"Invalid subroute id: {value!r}")
     return value
 
@@ -55,16 +58,22 @@ class DisconnectedSegment(ValueError):
 
 
 def _xz(values):
-    if (not isinstance(values, (list, tuple)) or len(values) != 2
-            or not all(type(v) in (int, float) and math.isfinite(v) for v in values)):
+    if (
+        not isinstance(values, (list, tuple))
+        or len(values) != 2
+        or not all(type(v) in (int, float) and math.isfinite(v) for v in values)
+    ):
         raise ValueError("Invalid world coordinates")
     return float(values[0]), float(values[1])
 
 
 def _origin(area, waypoint, values):
     origin = _xz(values)
-    if (waypoint.spawn_xz is None or waypoint.target_scene_id != area.scene_id
-            or math.dist(origin, waypoint.spawn_xz) > POINT_RADIUS):
+    if (
+        waypoint.spawn_xz is None
+        or waypoint.target_scene_id != area.scene_id
+        or math.dist(origin, waypoint.spawn_xz) > POINT_RADIUS
+    ):
         raise ValueError("Invalid route origin")
     return origin
 
@@ -86,8 +95,11 @@ class RoutePose:
         if self.flying and not self.scene:
             raise ValueError("Missing flight observation")
         if self.lift_seconds is not None and (
-                not self.flying or not self.lift or type(self.lift_seconds) not in (int, float)
-                or not 0 <= self.lift_seconds <= 4):
+            not self.flying
+            or not self.lift
+            or type(self.lift_seconds) not in (int, float)
+            or not 0 <= self.lift_seconds <= 4
+        ):
             raise ValueError("Invalid flight input duration")
 
     def dump(self):
@@ -99,8 +111,7 @@ class RoutePose:
 
     @classmethod
     def load(cls, row):
-        if (not isinstance(row, list) or len(row) not in (5, 6)
-                or (len(row) == 6 and type(row[5]) not in (int, float))):
+        if not isinstance(row, list) or len(row) not in (5, 6) or (len(row) == 6 and type(row[5]) not in (int, float)):
             raise ValueError("Expected five fields and an optional lift duration in route observation")
         xz, flying, jump, scene, lift, *duration = row
         if not isinstance(scene, str):
@@ -152,8 +163,13 @@ class SubRoute:
         with (self.directory / f"{index + 1:04}.jsonl").open(encoding="utf-8") as stream:
             start, end = _read_header(stream)
             path = tuple(RoutePose.load(json.loads(line)) for line in stream)
-        if (len(path) < 2 or path[0].xz != start or path[-1].xz != end.xz
-                or end != self.points[index] or not self.can_start(index, start)):
+        if (
+            len(path) < 2
+            or path[0].xz != start
+            or path[-1].xz != end.xz
+            or end != self.points[index]
+            or not self.can_start(index, start)
+        ):
             raise ValueError(f"Invalid route segment {index + 1}")
         return path
 
@@ -196,8 +212,17 @@ class Route:
         if not subs:
             raise ValueError("Route needs at least one subroute")
         first = subs[0]
-        return cls(directory, name, first.area_id, first.waypoint_id, first.origin, type_id,
-                   (), {} if options is None else options, _subroutes=subs)
+        return cls(
+            directory,
+            name,
+            first.area_id,
+            first.waypoint_id,
+            first.origin,
+            type_id,
+            (),
+            {} if options is None else options,
+            _subroutes=subs,
+        )
 
     @property
     def is_multi(self) -> bool:
@@ -411,9 +436,20 @@ class RouteStore:
             folder.mkdir()
             try:
                 _ensure_meta(folder)
-                _write_lines(folder / "route.json", [{"version": ROUTE_VERSION, "type": type_id, "name": name.strip(),
-                                                      "area": area.id, "waypoint": waypoint.id,
-                                                      "origin": origin, "options": options}])
+                _write_lines(
+                    folder / "route.json",
+                    [
+                        {
+                            "version": ROUTE_VERSION,
+                            "type": type_id,
+                            "name": name.strip(),
+                            "area": area.id,
+                            "waypoint": waypoint.id,
+                            "origin": origin,
+                            "options": options,
+                        }
+                    ],
+                )
             except BaseException:
                 (folder / ROUTE_META_NAME).unlink(missing_ok=True)
                 folder.rmdir()
@@ -456,8 +492,12 @@ class RouteStore:
                 allowed = {"id", "name", "area", "waypoint", "origin", "options"}
                 required = {"id", "area", "waypoint", "origin"}
                 for entry in raw_subs:
-                    if (not isinstance(entry, dict) or not required <= set(entry) <= allowed
-                            or type(entry["area"]) is not int or type(entry["waypoint"]) is not int):
+                    if (
+                        not isinstance(entry, dict)
+                        or not required <= set(entry) <= allowed
+                        or type(entry["area"]) is not int
+                        or type(entry["waypoint"]) is not int
+                    ):
                         raise ValueError(f"Invalid subroute manifest in {key}")
                     sub_id = _subroute_id(entry["id"])
                     if sub_id.casefold() in seen_ids:
@@ -474,8 +514,11 @@ class RouteStore:
                 _ensure_meta(folder)
                 return Route.of(folder, data["name"], type_id, subs, options)
 
-            if (data.keys() != {"version", "type", "name", "area", "waypoint", "origin", "options"}
-                    or type(data["area"]) is not int or type(data["waypoint"]) is not int):
+            if (
+                data.keys() != {"version", "type", "name", "area", "waypoint", "origin", "options"}
+                or type(data["area"]) is not int
+                or type(data["waypoint"]) is not int
+            ):
                 raise ValueError(f"Invalid route manifest in {key}")
             area = map_catalog()[data["area"]]
             waypoint = area.waypoint(data["waypoint"])
@@ -555,14 +598,16 @@ class RouteStore:
                 new_dir = current.directory / SUBROUTES_DIR / new_id
                 new_dir.mkdir(parents=True, exist_ok=True)
                 created.append(new_dir)
-                entries.append({
-                    "id": new_id,
-                    "name": name,
-                    "area": area.id,
-                    "waypoint": waypoint.id,
-                    "origin": origin,
-                    "options": options,
-                })
+                entries.append(
+                    {
+                        "id": new_id,
+                        "name": name,
+                        "area": area.id,
+                        "waypoint": waypoint.id,
+                        "origin": origin,
+                        "options": options,
+                    }
+                )
                 _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
             except BaseException:
                 for path in reversed(created):
@@ -602,14 +647,16 @@ class RouteStore:
                     new_dir = current.directory / SUBROUTES_DIR / new_id
                     _copy_segments(sub.directory, new_dir, len(sub.points))
                     created.append(new_dir)
-                    entries.append({
-                        "id": new_id,
-                        "name": sub_name,
-                        "area": sub.area_id,
-                        "waypoint": sub.waypoint_id,
-                        "origin": sub.origin,
-                        "options": sub_options,
-                    })
+                    entries.append(
+                        {
+                            "id": new_id,
+                            "name": sub_name,
+                            "area": sub.area_id,
+                            "waypoint": sub.waypoint_id,
+                            "origin": sub.origin,
+                            "options": sub_options,
+                        }
+                    )
                 _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
             except BaseException:
                 for path in reversed(created):
@@ -637,21 +684,28 @@ class RouteStore:
                 for index, (sub, sub_name, sub_options) in enumerate(collected, 1):
                     sub_id = f"{index:04}"
                     _copy_segments(sub.directory, folder / SUBROUTES_DIR / sub_id, len(sub.points))
-                    entries.append({
-                        "id": sub_id,
-                        "name": sub_name,
-                        "area": sub.area_id,
-                        "waypoint": sub.waypoint_id,
-                        "origin": sub.origin,
-                        "options": sub_options,
-                    })
-                _write_lines(folder / "route.json", [{
-                    "version": ROUTE_VERSION,
-                    "type": type_id,
-                    "name": name,
-                    "options": options,
-                    "subroutes": entries,
-                }])
+                    entries.append(
+                        {
+                            "id": sub_id,
+                            "name": sub_name,
+                            "area": sub.area_id,
+                            "waypoint": sub.waypoint_id,
+                            "origin": sub.origin,
+                            "options": sub_options,
+                        }
+                    )
+                _write_lines(
+                    folder / "route.json",
+                    [
+                        {
+                            "version": ROUTE_VERSION,
+                            "type": type_id,
+                            "name": name,
+                            "options": options,
+                            "subroutes": entries,
+                        }
+                    ],
+                )
             except BaseException:
                 shutil.rmtree(folder, ignore_errors=True)
                 raise
@@ -741,13 +795,15 @@ class RouteStore:
                 options = sub.points[index].options if index < len(sub.points) else {}
             point = RoutePoint(end, _options(options))
             sub.directory.mkdir(parents=True, exist_ok=True)
-            _write_lines(sub.directory / f"{index + 1:04}.jsonl",
-                         chain([{"start": start, "end": end, "options": options}], (p.dump() for p in path)))
-            points = (*sub.points[:index], point, *sub.points[index + 1:])
+            _write_lines(
+                sub.directory / f"{index + 1:04}.jsonl",
+                chain([{"start": start, "end": end, "options": options}], (p.dump() for p in path)),
+            )
+            points = (*sub.points[:index], point, *sub.points[index + 1 :])
             if not current.is_multi:
                 return replace(current, origin=start if index == 0 else current.origin, points=points)
             updated_sub = replace(sub, origin=start if index == 0 else sub.origin, points=points)
-            subroutes = (*current.subroutes[:subroute], updated_sub, *current.subroutes[subroute + 1:])
+            subroutes = (*current.subroutes[:subroute], updated_sub, *current.subroutes[subroute + 1 :])
             return Route.of(current.directory, current.name, current.type_id, subroutes, current.options)
 
 

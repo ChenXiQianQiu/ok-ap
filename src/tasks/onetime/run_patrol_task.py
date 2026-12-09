@@ -71,8 +71,11 @@ class RunPatrolTask(BaseRouteTask):
             try:
                 plan = patrol_store.load(key)
             except (OSError, ValueError) as exc:
-                raise ValueError(self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
-                    number=position, route=key, error=exc)) from exc
+                raise ValueError(
+                    self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
+                        number=position, route=key, error=exc
+                    )
+                ) from exc
             self.info_set(self.tr("巡游"), f"{position}/{len(queue)} · {plan.name}")
             self.run_patrol(plan.directory)
 

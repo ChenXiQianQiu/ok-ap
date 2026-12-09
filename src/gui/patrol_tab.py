@@ -152,8 +152,9 @@ class PatrolTab(CustomTab):
             self.coords.append(field)
             form.addRow(label, field)
         panel.addLayout(form)
-        panel.addWidget(Label(self.tr("正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"),
-                              "secondary", word_wrap=True))
+        panel.addWidget(
+            Label(self.tr("正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"), "secondary", word_wrap=True)
+        )
         self.capture = button(panel, self.tr("从游戏添加途径点"), self._capture)
         split.addWidget(right)
         split.setStretchFactor(0, 1)
@@ -202,7 +203,9 @@ class PatrolTab(CustomTab):
 
     def _busy(self):
         task = self.task
-        return bool(task and self.executor and (task.enabled or start_pending(task) or self.executor.current_task is task))
+        return bool(
+            task and self.executor and (task.enabled or start_pending(task) or self.executor.current_task is task)
+        )
 
     def _current_subroute(self):
         if self.plan and 0 <= self.subroute_index < len(self.plan.subroutes):
@@ -309,17 +312,23 @@ class PatrolTab(CustomTab):
         self.start_height.setText("" if height is None else f"{height:+}")
         points = sub.points if sub else ()
         if self.plan and len(self.plan.subroutes) > 1:
-            self.summary.setText(self.tr("本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米").format(
-                sub_count=len(points), count=len(self.plan.points), distance=self.plan.distance))
+            self.summary.setText(
+                self.tr("本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米").format(
+                    sub_count=len(points), count=len(self.plan.points), distance=self.plan.distance
+                )
+            )
         else:
-            self.summary.setText(self.tr("{count} 个途径点 · {distance:.0f} 米").format(
-                count=len(points), distance=self.plan.distance if self.plan else 0))
+            self.summary.setText(
+                self.tr("{count} 个途径点 · {distance:.0f} 米").format(
+                    count=len(points), distance=self.plan.distance if self.plan else 0
+                )
+            )
         with QSignalBlocker(self.points):
             self.points.clear()
             for _ in points:
                 self.points.addItem("")
             self._label_points(self.canvas.progress)
-            self.points.setCurrentRow(min(index, len(points)-1))
+            self.points.setCurrentRow(min(index, len(points) - 1))
         self._point(self.points.currentRow())
 
     def _label_points(self, progress):
@@ -334,7 +343,7 @@ class PatrolTab(CustomTab):
             if progress:
                 prefix = "✓  " if global_i in progress.completed else "▶  " if global_i == progress.segment else "·  "
             height = f"  {point.height:+g} m" if point.height else ""
-            self.points.item(i).setText(f"{prefix}{i+1}    {point.x:.1f}, {point.z:.1f}{height}")
+            self.points.item(i).setText(f"{prefix}{i + 1}    {point.x:.1f}, {point.z:.1f}{height}")
 
     def _point(self, index):
         self.canvas.selected = index
@@ -371,7 +380,7 @@ class PatrolTab(CustomTab):
         self.capture.setEnabled(edit and self.task is not None)
         self.start_height.setEnabled(edit)
         self.up.setEnabled(edit and index > 0)
-        self.down.setEnabled(bool(edit and 0 <= index < len(sub_points)-1))
+        self.down.setEnabled(bool(edit and 0 <= index < len(sub_points) - 1))
         self.remove.setEnabled(edit and index >= 0)
         for field in self.coords:
             field.setEnabled(edit and index >= 0)
@@ -430,8 +439,8 @@ class PatrolTab(CustomTab):
             return
         i = self.points.currentRow()
         points = list(sub.points)
-        points.insert(i+offset, points.pop(i))
-        self._save_subroute(i+offset, points=tuple(points))
+        points.insert(i + offset, points.pop(i))
+        self._save_subroute(i + offset, points=tuple(points))
 
     def _remove(self):
         sub = self._current_subroute()
@@ -439,7 +448,7 @@ class PatrolTab(CustomTab):
             return
         i = self.points.currentRow()
         points = sub.points
-        self._save_subroute(i, points=points[:i] + points[i+1:])
+        self._save_subroute(i, points=points[:i] + points[i + 1 :])
 
     def _edit(self):
         i = self.points.currentRow()
@@ -447,8 +456,11 @@ class PatrolTab(CustomTab):
         if not self.plan or not sub or i < 0:
             return
         points = list(sub.points)
-        changes = {key: field.value() for key, field in zip(("x", "z", "height"), self.coords, strict=True)
-                   if field.value() != round(getattr(points[i], key), 2)}
+        changes = {
+            key: field.value()
+            for key, field in zip(("x", "z", "height"), self.coords, strict=True)
+            if field.value() != round(getattr(points[i], key), 2)
+        }
         if changes:
             points[i] = replace(points[i], **changes)
             self._save_subroute(i, points=tuple(points))
@@ -461,7 +473,9 @@ class PatrolTab(CustomTab):
                 if plan.runnable:
                     area_names = "、".join(self.tr(map_catalog()[a].name) for a in plan.areas)
                     suffix = (
-                        self.tr("{count} 条子路线 · {points} 点").format(count=len(plan.subroutes), points=len(plan.points))
+                        self.tr("{count} 条子路线 · {points} 点").format(
+                            count=len(plan.subroutes), points=len(plan.points)
+                        )
                         if len(plan.subroutes) > 1
                         else self.tr("{points} 点").format(points=len(plan.points))
                     )
@@ -587,8 +601,13 @@ class PatrolTab(CustomTab):
         sub = self._current_subroute()
         if not self.plan or not sub or self._busy() or self.job:
             return
-        dialog = Dialog(self, self.tr("重命名子路线"), self.tr("留空使用传送点名称。"),
-                        ok_text=self.tr("保存"), cancel_text=self.tr("取消"))
+        dialog = Dialog(
+            self,
+            self.tr("重命名子路线"),
+            self.tr("留空使用传送点名称。"),
+            ok_text=self.tr("保存"),
+            cancel_text=self.tr("取消"),
+        )
         field = QLineEdit(sub.name)
         field.selectAll()
         dialog.body.addWidget(field)
@@ -659,8 +678,9 @@ class PatrolTab(CustomTab):
     def _rename(self):
         if not self.plan:
             return
-        dialog = Dialog(self, self.tr("重命名"), self.tr("路线名称"),
-                        ok_text=self.tr("保存"), cancel_text=self.tr("取消"))
+        dialog = Dialog(
+            self, self.tr("重命名"), self.tr("路线名称"), ok_text=self.tr("保存"), cancel_text=self.tr("取消")
+        )
         name = QLineEdit(self.plan.name)
         name.selectAll()
         name.textChanged.connect(lambda text: dialog.ok_button.setEnabled(bool(text.strip())))
@@ -677,8 +697,14 @@ class PatrolTab(CustomTab):
     def _delete(self):
         if not self.plan:
             return
-        dialog = Dialog(self, self.tr("删除巡游"), self.tr("将巡游「{name}」及其配置移到回收站？").format(name=self.plan.name),
-                        ok_text=self.tr("删除巡游"), cancel_text=self.tr("取消"), danger=True)
+        dialog = Dialog(
+            self,
+            self.tr("删除巡游"),
+            self.tr("将巡游「{name}」及其配置移到回收站？").format(name=self.plan.name),
+            ok_text=self.tr("删除巡游"),
+            cancel_text=self.tr("取消"),
+            danger=True,
+        )
         dialog.message_label.setTextFormat(Qt.TextFormat.PlainText)
         QTimer.singleShot(0, dialog.cancel_button.setFocus)
         try:
@@ -777,12 +803,20 @@ class PatrolTab(CustomTab):
         if progress and self._busy() and self.plans.currentData() != progress.plan.directory.name:
             self._refresh(progress.plan.directory.name)
         previous = self.canvas.progress
-        if (progress and self.plan and progress.plan.directory.name == self.plan.directory.name
-                and replace(progress.plan, directory=self.plan.directory) == self.plan):
+        if (
+            progress
+            and self.plan
+            and progress.plan.directory.name == self.plan.directory.name
+            and replace(progress.plan, directory=self.plan.directory) == self.plan
+        ):
             target_sub = progress.subroute
             if target_sub is None and progress.segment is not None and 0 <= progress.segment < len(self.plan.points):
                 target_sub = self.plan.subroute_of(progress.segment)[0]
-            if target_sub is not None and target_sub != self.subroute_index and 0 <= target_sub < len(self.plan.subroutes):
+            if (
+                target_sub is not None
+                and target_sub != self.subroute_index
+                and 0 <= target_sub < len(self.plan.subroutes)
+            ):
                 self.subroute_index = target_sub
                 with QSignalBlocker(self.subroutes):
                     self.subroutes.setCurrentIndex(target_sub)
@@ -790,22 +824,34 @@ class PatrolTab(CustomTab):
             if previous is None or (progress.state == "running" and previous.state != "running"):
                 self.canvas.request_color()
             self.canvas.progress = progress
-            if (not previous or previous.segment != progress.segment or previous.completed != progress.completed
-                    or previous.subroute != progress.subroute):
+            if (
+                not previous
+                or previous.segment != progress.segment
+                or previous.completed != progress.completed
+                or previous.subroute != progress.subroute
+            ):
                 self._label_points(progress)
-            self.hint.setText(self.tr("绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"))
-            states = {"starting": self.tr("正在传送"), "running": self.tr("巡游中"), "completed": self.tr("已完成"),
-                      "stopped": self.tr("已停止"), "failed": self.tr("失败")}
+            self.hint.setText(
+                self.tr("绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处")
+            )
+            states = {
+                "starting": self.tr("正在传送"),
+                "running": self.tr("巡游中"),
+                "completed": self.tr("已完成"),
+                "stopped": self.tr("已停止"),
+                "failed": self.tr("失败"),
+            }
             parts = [states[progress.state], f"{len(progress.completed)}/{len(self.plan.points)}"]
             if len(self.plan.subroutes) > 1 and target_sub is not None:
-                parts.append(self.tr("子路线 {current}/{total}").format(
-                    current=target_sub + 1, total=len(self.plan.subroutes)))
+                parts.append(
+                    self.tr("子路线 {current}/{total}").format(current=target_sub + 1, total=len(self.plan.subroutes))
+                )
             if progress.segment is not None:
-                parts.append(self.tr("第 {number} 段").format(number=progress.segment+1))
+                parts.append(self.tr("第 {number} 段").format(number=progress.segment + 1))
             if progress.position:
                 x, z = progress.position
                 parts.append(f"X {x:.1f}  Z {z:.1f}")
-            parts.append(f'{self.tr("特殊奇波")} {len(progress.discoveries)}')
+            parts.append(f"{self.tr('特殊奇波')} {len(progress.discoveries)}")
             if progress.remaining is not None:
                 eta = datetime.now() + timedelta(seconds=progress.remaining)
                 parts.append(self.tr("预计完成 {time}").format(time=eta.strftime("%H:%M:%S")))
@@ -821,6 +867,9 @@ class PatrolTab(CustomTab):
                 self.canvas.update()
             self.status.clear()
             self.status.hide()
-            self.hint.setText(self.tr("点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。") if self.plan else
-                              self.tr("选择地图和传送点，再新建巡游。绿色圆点是可选起点。"))
+            self.hint.setText(
+                self.tr("点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。")
+                if self.plan
+                else self.tr("选择地图和传送点，再新建巡游。绿色圆点是可选起点。")
+            )
         self._buttons()

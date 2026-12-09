@@ -122,8 +122,9 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                     scheduler = stack.enter_context(route_scheduler(route))
                     instance = self._create_scheduler(route, scheduler)
                 except Exception as exc:
-                    raise RouteNavigationError(self.tr("无法加载 {path}。请检查路线配置。{error}").format(
-                        path=route.meta_file, error=exc)) from exc
+                    raise RouteNavigationError(
+                        self.tr("无法加载 {path}。请检查路线配置。{error}").format(path=route.meta_file, error=exc)
+                    ) from exc
             else:
                 if route is not None and managed(route.directory):
                     stack.enter_context(execution_path(route.meta_file))
@@ -145,9 +146,12 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         # A stale map-title box can otherwise be read as a second map and send Esc on the HUD.
         app = og.app
         overlay = getattr(app, "overlay_window", None)
-        hide_boxes = (app is not None and overlay is not None
-                      and isinstance(self.executor.method, ForegroundBitBltCaptureMethod)
-                      and app.ok_config.get("use_overlay", False))
+        hide_boxes = (
+            app is not None
+            and overlay is not None
+            and isinstance(self.executor.method, ForegroundBitBltCaptureMethod)
+            and app.ok_config.get("use_overlay", False)
+        )
         self._control = control
         self.scheduler = instance
         self._next_inspection = 0.0
@@ -176,8 +180,12 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         frame = self._manual_frame()
         # The atlas also lists fast-travel destinations at bosses and other landmarks.
         # Use the arrival position of every local teleport, independent of its map icon.
-        nodes = [(area, point, point.spawn_xz) for area in map_catalog().values() for point in area.waypoints
-                 if point.spawn_xz is not None and point.target_scene_id == area.scene_id]
+        nodes = [
+            (area, point, point.spawn_xz)
+            for area in map_catalog().values()
+            for point in area.waypoints
+            if point.spawn_xz is not None and point.target_scene_id == area.scene_id
+        ]
         # The player is standing at a known teleport. Verify the local terrain on two
         # fresh frames before falling back to the regional map.
         candidates = []
@@ -190,8 +198,11 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                 candidates.append((locator, point, spawn_xz))
         if candidates:
             confirmation = self._manual_frame()
-            matches = [(locator.area, point, here) for locator, point, spawn_xz in candidates
-                       if (here := locator.locate(confirmation)) and math.dist(here, spawn_xz) <= POINT_RADIUS]
+            matches = [
+                (locator.area, point, here)
+                for locator, point, spawn_xz in candidates
+                if (here := locator.locate(confirmation)) and math.dist(here, spawn_xz) <= POINT_RADIUS
+            ]
             if len(matches) == 1:
                 return matches[0]
 
@@ -199,8 +210,11 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
             position = self.get_player_position()
         except MapUnavailableError as exc:
             raise RouteNavigationError(self.tr("无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。")) from exc
-        nearby = [(area, point) for area, point, spawn_xz in nodes if area.id == position.area_id
-                  and math.dist((position.x, position.z), spawn_xz) <= POINT_RADIUS]
+        nearby = [
+            (area, point)
+            for area, point, spawn_xz in nodes
+            if area.id == position.area_id and math.dist((position.x, position.z), spawn_xz) <= POINT_RADIUS
+        ]
         if len(nearby) != 1:
             raise RouteNavigationError(self.tr("请站到一个已解锁的传送点旁，再新建路线。"))
         area, point = nearby[0]

@@ -11,8 +11,11 @@ from uuid import uuid4
 def literal_fields(node):
     if not isinstance(node, ast.Dict):
         return {}
-    return {key.value: value for key, value in zip(node.keys, node.values, strict=True)
-            if isinstance(key, ast.Constant) and isinstance(key.value, str)}
+    return {
+        key.value: value
+        for key, value in zip(node.keys, node.values, strict=True)
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
 
 
 def meta_label(fields, fallback):
@@ -35,9 +38,13 @@ def meta_fields(path: Path) -> dict:
         for target in targets:
             if isinstance(target, ast.Name) and target.id == "META":
                 entries = literal_fields(statement.value)
-            elif (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
-                  and target.value.id == "META" and isinstance(target.slice, ast.Constant)
-                  and isinstance(target.slice.value, str)):
+            elif (
+                isinstance(target, ast.Subscript)
+                and isinstance(target.value, ast.Name)
+                and target.value.id == "META"
+                and isinstance(target.slice, ast.Constant)
+                and isinstance(target.slice.value, str)
+            ):
                 entries[target.slice.value] = statement.value
     return entries
 

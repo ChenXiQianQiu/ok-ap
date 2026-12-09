@@ -94,8 +94,12 @@ class TestCathbelle(unittest.TestCase):
 
         with (
             patch.object(cath, "skill_ready", return_value=False),
-            patch.object(cath, "hold_attack", side_effect=lambda dur, settle=0.0: actions.append(f"hold:{dur}") or True),
-            patch.object(cath, "normal_attack", side_effect=lambda count=1, **_: actions.append(f"normal:{count}") or True),
+            patch.object(
+                cath, "hold_attack", side_effect=lambda dur, settle=0.0: actions.append(f"hold:{dur}") or True
+            ),
+            patch.object(
+                cath, "normal_attack", side_effect=lambda count=1, **_: actions.append(f"normal:{count}") or True
+            ),
         ):
             cath.perform()
 
@@ -112,8 +116,12 @@ class TestCathbelle(unittest.TestCase):
         with (
             patch.object(cath, "skill_ready", side_effect=lambda key, frame=None: key == "e" and "e" not in actions),
             patch.object(cath, "cast_skill", side_effect=lambda key: actions.append(key) or True),
-            patch.object(cath, "hold_attack", side_effect=lambda dur, settle=0.0: actions.append(f"hold:{dur}") or True),
-            patch.object(cath, "normal_attack", side_effect=lambda count=1, **_: actions.append(f"normal:{count}") or True),
+            patch.object(
+                cath, "hold_attack", side_effect=lambda dur, settle=0.0: actions.append(f"hold:{dur}") or True
+            ),
+            patch.object(
+                cath, "normal_attack", side_effect=lambda count=1, **_: actions.append(f"normal:{count}") or True
+            ),
         ):
             cath.perform()
 
@@ -166,7 +174,9 @@ class TestCathbelle(unittest.TestCase):
             patch.object(defense, "_is_game_foreground", return_value=True),
             patch.object(defense, "_send_flash_key", return_value=True),
             patch.object(cath, "skill_ready", return_value=False),
-            patch.object(cath, "hold_attack", side_effect=lambda dur, settle=0.0: actions.append(f"hold:{dur}") or True),
+            patch.object(
+                cath, "hold_attack", side_effect=lambda dur, settle=0.0: actions.append(f"hold:{dur}") or True
+            ),
             patch.object(cath, "normal_attack", side_effect=normal),
             patch.object(scheduler, "choose_switch_target", return_value=None),
         ):
@@ -178,11 +188,13 @@ class TestCathbelle(unittest.TestCase):
     def test_cathbelle_team_order_and_broken_priority(self):
         combat = make_combat()
         combat.task.hud = (True, 2, 3)
-        combat.team_manager.observe = Mock(return_value=(
-            TeamSlot(char_name="Starborn", similarity=1.0),
-            TeamSlot(char_name="Mitty", similarity=1.0),
-            TeamSlot(char_name="Cathbelle", similarity=1.0),
-        ))
+        combat.team_manager.observe = Mock(
+            return_value=(
+                TeamSlot(char_name="Starborn", similarity=1.0),
+                TeamSlot(char_name="Mitty", similarity=1.0),
+                TeamSlot(char_name="Cathbelle", similarity=1.0),
+            )
+        )
         order = []
 
         def record_turn(char):
@@ -201,11 +213,13 @@ class TestCathbelle(unittest.TestCase):
 
         # 无其他主 C 时，破防后姬瑟贝露保持高优先级；有其他爆发/猛攻位时让位
         combat2 = make_combat()
-        combat2.team_manager.observe = Mock(return_value=(
-            TeamSlot(char_name="Starborn", similarity=1.0),
-            TeamSlot(char_name="Mitty", similarity=1.0),
-            TeamSlot(char_name="Cathbelle", similarity=1.0),
-        ))
+        combat2.team_manager.observe = Mock(
+            return_value=(
+                TeamSlot(char_name="Starborn", similarity=1.0),
+                TeamSlot(char_name="Mitty", similarity=1.0),
+                TeamSlot(char_name="Cathbelle", similarity=1.0),
+            )
+        )
         self.assertTrue(combat2.in_combat())
         cath2 = combat2.require_char(Cathbelle)
         combat2.state.boss = BossState(present=True, broken=True)
@@ -214,11 +228,13 @@ class TestCathbelle(unittest.TestCase):
         self.assertEqual(cath2.get_switch_priority(), SwitchPriority.HIGH + 15)
 
         combat3 = make_combat()
-        combat3.team_manager.observe = Mock(return_value=(
-            TeamSlot(char_name="Mitty", similarity=1.0),
-            TeamSlot(char_name="Cathbelle", similarity=1.0),
-            TeamSlot(char_name="Morwyn", similarity=1.0),
-        ))
+        combat3.team_manager.observe = Mock(
+            return_value=(
+                TeamSlot(char_name="Mitty", similarity=1.0),
+                TeamSlot(char_name="Cathbelle", similarity=1.0),
+                TeamSlot(char_name="Morwyn", similarity=1.0),
+            )
+        )
         self.assertTrue(combat3.in_combat())
         cath3 = combat3.require_char(Cathbelle)
         combat3.state.boss = BossState(present=True, broken=True)

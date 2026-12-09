@@ -61,34 +61,64 @@ class TestMainRecovery(unittest.TestCase):
         return clicked
 
     def test_login_waits_through_both_brief_main_screens(self):
-        clicked = self.replay_login([
-            (0, page_login), (2, "loading"), (54, page_main), (54.8, page_main),
-            (55, page_small_month_card), (57, page_small_month_card), (59, None),
-            (61, page_main), (63, page_main), (64, page_claim_popup),
-            (66, page_main), (66.8, page_main), (67.6, page_main),
-        ])
+        clicked = self.replay_login(
+            [
+                (0, page_login),
+                (2, "loading"),
+                (54, page_main),
+                (54.8, page_main),
+                (55, page_small_month_card),
+                (57, page_small_month_card),
+                (59, None),
+                (61, page_main),
+                (63, page_main),
+                (64, page_claim_popup),
+                (66, page_main),
+                (66.8, page_main),
+                (67.6, page_main),
+            ]
+        )
         self.assertEqual(clicked, [page_login, page_small_month_card, page_claim_popup])
         self.assertEqual(self.now, 67.6)
 
     def test_card_may_have_disappeared_before_detection(self):
-        clicked = self.replay_login([
-            (0, page_main), (0.5, None), (1, page_claim_popup),
-            (3, page_main), (3.8, page_main), (4.6, page_main),
-        ])
+        clicked = self.replay_login(
+            [
+                (0, page_main),
+                (0.5, None),
+                (1, page_claim_popup),
+                (3, page_main),
+                (3.8, page_main),
+                (4.6, page_main),
+            ]
+        )
         self.assertEqual(clicked, [page_claim_popup])
         self.assertEqual(self.now, 4.6)
 
     def test_login_without_card_needs_no_reward_click(self):
-        clicked = self.replay_login([
-            (0, page_login), (2, "loading"), (20, page_main), (20.8, page_main), (21.6, page_main),
-        ])
+        clicked = self.replay_login(
+            [
+                (0, page_login),
+                (2, "loading"),
+                (20, page_main),
+                (20.8, page_main),
+                (21.6, page_main),
+            ]
+        )
         self.assertEqual(clicked, [page_login])
 
     def test_capture_gap_can_skip_the_entire_animation(self):
-        clicked = self.replay_login([
-            (0, page_main), (0.6, page_main), (8, page_main), (8.4, page_claim_popup),
-            (10, page_main), (10.8, page_main), (11.6, page_main),
-        ])
+        clicked = self.replay_login(
+            [
+                (0, page_main),
+                (0.6, page_main),
+                (8, page_main),
+                (8.4, page_claim_popup),
+                (10, page_main),
+                (10.8, page_main),
+                (11.6, page_main),
+            ]
+        )
         self.assertEqual(clicked, [page_claim_popup])
 
     def test_missing_reward_obeys_timeout_without_repeated_clicks(self):
@@ -109,10 +139,13 @@ class TestMainRecovery(unittest.TestCase):
         task.ui_ensure = Mock(side_effect=[PageNotFoundError(), True])
         task.handle_login = Mock(return_value=True)
         task.ensure_main(time_out=600)
-        self.assertEqual(task.ui_ensure.call_args_list, [
-            call(page_main, time_out=600),
-            call(page_main, time_out=600 - task.once_sleep_time),
-        ])
+        self.assertEqual(
+            task.ui_ensure.call_args_list,
+            [
+                call(page_main, time_out=600),
+                call(page_main, time_out=600 - task.once_sleep_time),
+            ],
+        )
 
     def test_cancelled_navigation_does_not_mark_logged_in(self):
         task = self.navigation_task()

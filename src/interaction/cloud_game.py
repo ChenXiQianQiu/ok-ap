@@ -103,8 +103,16 @@ class CloudInteraction(BaseInteraction):
         limit = {} if expires is None else {"key_deadline": expires}
         if keep_held:
             limit["keepHeld"] = True
-        if not self._call("key", type="keyDown", key=name, code=code, windowsVirtualKeyCode=vk,
-                          modifiers=self._modifiers(keys), autoRepeat=code in self.keys, **limit):
+        if not self._call(
+            "key",
+            type="keyDown",
+            key=name,
+            code=code,
+            windowsVirtualKeyCode=vk,
+            modifiers=self._modifiers(keys),
+            autoRepeat=code in self.keys,
+            **limit,
+        ):
             return False
         self.keys = keys
         self._targets[key] = target
@@ -130,8 +138,9 @@ class CloudInteraction(BaseInteraction):
                 keys = self.keys.copy()
                 del keys[code]
                 self._releasing_keys[code] = key
-                self._call("key", type="keyUp", key=name, code=code, windowsVirtualKeyCode=vk,
-                           modifiers=self._modifiers(keys))
+                self._call(
+                    "key", type="keyUp", key=name, code=code, windowsVirtualKeyCode=vk, modifiers=self._modifiers(keys)
+                )
                 self.keys = keys
                 self.key_deadlines.pop(code, None)
                 self._route_checks.pop(code, None)
@@ -156,8 +165,13 @@ class CloudInteraction(BaseInteraction):
             held.add(button)
         elif event == "mouseReleased":
             held.discard(button)
-        fields = {"x": round(x), "y": round(y), "buttons": sum(bits[b] for b in held - self._releasing_buttons),
-                  "modifiers": self._modifiers(self.keys), **extra}
+        fields = {
+            "x": round(x),
+            "y": round(y),
+            "buttons": sum(bits[b] for b in held - self._releasing_buttons),
+            "modifiers": self._modifiers(self.keys),
+            **extra,
+        }
         if button:
             fields["button"] = button
         self._call("mouse", type=event, **fields)

@@ -197,7 +197,7 @@ def _recover(state: dict) -> None:
         if tx["preserve"] and old.exists():
             BACKUPS.mkdir(exist_ok=True)
             require_plain(BACKUPS)
-            old.rename(BACKUPS / f'{target.name}-{tx["id"]}')
+            old.rename(BACKUPS / f"{target.name}-{tx['id']}")
     elif old.exists() or not tx["had_target"]:
         if target.exists():
             require_plain(target)
@@ -217,8 +217,14 @@ def replace(state: dict, key: str, kind: str, files: dict[str, bytes] | None, *,
     require_plain(target.parent)
     if target.exists():
         require_plain(target)
-    tx = {"id": str(uuid4()), "key": key, "type": kind, "remove": files is None,
-          "had_target": target.exists(), "preserve": expected is None}
+    tx = {
+        "id": str(uuid4()),
+        "key": key,
+        "type": kind,
+        "remove": files is None,
+        "had_target": target.exists(),
+        "preserve": expected is None,
+    }
     staging = WORKSHOP_DIR / tx["id"]
     staging.mkdir()
     try:

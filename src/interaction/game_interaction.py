@@ -5,6 +5,7 @@
 输入处理方式。模板提供最常见的默认实现，可直接在 src/config.py 的
 windows.interaction 中引用。
 """
+
 import ctypes
 import time
 from functools import wraps
@@ -28,10 +29,7 @@ MOUSEEVENTF_MIDDLEUP = 0x0040
 
 
 class RECT(ctypes.Structure):
-    _fields_ = [("left", ctypes.c_long),
-                ("top", ctypes.c_long),
-                ("right", ctypes.c_long),
-                ("bottom", ctypes.c_long)]
+    _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
 
 
 def _serialized_input(method):
@@ -44,9 +42,17 @@ def _serialized_input(method):
 
 
 _SPECIAL_KEYS = {
-    "shift": Key.shift_l, "rshift": Key.shift_r, "ctrl": Key.ctrl_l, "rctrl": Key.ctrl_r,
-    "alt": Key.alt_l, "ralt": Key.alt_r, "pageup": Key.page_up, "pagedown": Key.page_down,
-    "capslock": Key.caps_lock, "numlock": Key.num_lock, "scrolllock": Key.scroll_lock,
+    "shift": Key.shift_l,
+    "rshift": Key.shift_r,
+    "ctrl": Key.ctrl_l,
+    "rctrl": Key.ctrl_r,
+    "alt": Key.alt_l,
+    "ralt": Key.alt_r,
+    "pageup": Key.page_up,
+    "pagedown": Key.page_down,
+    "capslock": Key.caps_lock,
+    "numlock": Key.num_lock,
+    "scrolllock": Key.scroll_lock,
     "printscreen": Key.print_screen,
 }
 
@@ -66,7 +72,6 @@ def keyboard_key(name: str, *, use_vk: bool = True):
 
 
 class GameInteraction(PostMessageInteraction):
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.input_lock = RLock()

@@ -1,4 +1,5 @@
 """Refresh the existing official tab and wait for a playable stream on the task thread."""
+
 from pathlib import Path
 
 from ok.task.exceptions import TaskDisabledException
@@ -11,9 +12,18 @@ PAGE = Path(__file__).with_name("recovery_page.js").read_text(encoding="utf-8")
 LOGIN_WAIT = 300
 ERROR_WAIT = 15
 NO_FIELD_WAIT = 180
-PHASES = {"play": "游戏加载", "lobby": "大厅加载", "login": "等待官网登录", "queue": "官网排队",
-          "error": "初始化或网络失败", "resume": "继续游戏", "start": "开始游戏", "outside": "等待返回官网",
-          "navigating": "页面切换", "ended": "游戏退出"}
+PHASES = {
+    "play": "游戏加载",
+    "lobby": "大厅加载",
+    "login": "等待官网登录",
+    "queue": "官网排队",
+    "error": "初始化或网络失败",
+    "resume": "继续游戏",
+    "start": "开始游戏",
+    "outside": "等待返回官网",
+    "navigating": "页面切换",
+    "ended": "游戏退出",
+}
 
 
 class CloudStreamInterrupted(ConnectionError):
@@ -33,8 +43,11 @@ def _page(session, action="read", phase=None):
 def _check_task(task):
     task.executor.check_enabled()
     if not task._can_drive():
-        if (getattr(task, "_repeat_queue", False) and not task.executor.exit_event.is_set()
-                and not (task._control and task._control.cancel.is_set())):
+        if (
+            getattr(task, "_repeat_queue", False)
+            and not task.executor.exit_event.is_set()
+            and not (task._control and task._control.cancel.is_set())
+        ):
             raise ConnectionError("等待云游戏窗口重新就绪")
         raise TaskDisabledException()
 
@@ -43,7 +56,7 @@ def _title_point(task, frame):
     if task.find_feature(page_login.check_feature, frame=frame, **page_login.check_kwargs):
         # Center of the title button used by the native page_login -> page_main transition.
         height, width = frame.shape[:2]
-        return round(.5015 * width), round(.8921 * height)
+        return round(0.5015 * width), round(0.8921 * height)
     return None
 
 
@@ -87,8 +100,9 @@ def recover_stream(task, *, allow_start=False, title_point=_title_point):
         if field_hits >= 2:
             task.logger.info(f"Cloud recovery: 已连续确认野外画面 ({now - start:.0f}s)")
             return
-        retry_due = ((phase in ("error", "ended") and now - since >= ERROR_WAIT) or
-                     (phase in ("play", "lobby") and not field and not target and now - since >= NO_FIELD_WAIT))
+        retry_due = (phase in ("error", "ended") and now - since >= ERROR_WAIT) or (
+            phase in ("play", "lobby") and not field and not target and now - since >= NO_FIELD_WAIT
+        )
         if retry_due and refreshes >= 2 and phase in ("error", "ended") and getattr(task, "_repeat_queue", False):
             break  # Retry with backoff. A confirmed error screen will not finish loading.
         if not protected and (initial or (refreshes < 2 and retry_due)):
@@ -117,8 +131,10 @@ def recover_stream(task, *, allow_start=False, title_point=_title_point):
         elif target is not None and title_hits >= 2 and now - last_title >= 45:
             _check_task(task)
             if _page(session) == "play":
-                device.click(*target, down_time=.09)
+                device.click(*target, down_time=0.09)
                 last_title = now
-        task.executor.sleep(.8)
+        task.executor.sleep(0.8)
     elapsed = round(task.active_time() - start)
-    raise TimeoutError(f"云游戏恢复等待了 {elapsed} 秒，最后状态为{PHASES.get(previous, '等待官网')}，已请求刷新 {refreshes} 次")
+    raise TimeoutError(
+        f"云游戏恢复等待了 {elapsed} 秒，最后状态为{PHASES.get(previous, '等待官网')}，已请求刷新 {refreshes} 次"
+    )

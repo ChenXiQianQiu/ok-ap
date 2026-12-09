@@ -105,7 +105,9 @@ def _set_session_awake(awake: bool) -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(flags)
 
 
-def _has_running_game_process(exe_names: list[str] | tuple[str, ...], session: int, extra_path: str | None = None) -> bool:
+def _has_running_game_process(
+    exe_names: list[str] | tuple[str, ...], session: int, extra_path: str | None = None
+) -> bool:
     """Return True if a matching game executable is already running inside ``session``."""
     import psutil
     from ok.child_session import win_api
@@ -185,7 +187,11 @@ def _fit_window_on_screen(hwnd: int) -> bool:
         )
         style = int(win32gui.GetWindowLong(hwnd, win32con.GWL_STYLE))
         has_chrome = bool(style & chrome_mask)
-        if not has_chrome and (left, top, right, bottom) == (0, 0, screen_w, screen_h) and (client_w, client_h) == (screen_w, screen_h):
+        if (
+            not has_chrome
+            and (left, top, right, bottom) == (0, 0, screen_w, screen_h)
+            and (client_w, client_h) == (screen_w, screen_h)
+        ):
             return False
         flags = win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE
         if has_chrome:
@@ -503,7 +509,9 @@ def install_agent_enhancements() -> None:
             try:
                 pid = proc.info["pid"]
                 name = (proc.info["name"] or "").lower()
-                if (pid in pids or (exe_names and name in exe_names)) and win_api.process_session_id(pid) == self.session:
+                if (pid in pids or (exe_names and name in exe_names)) and win_api.process_session_id(
+                    pid
+                ) == self.session:
                     proc.kill()
                     killed += 1
             except Exception:

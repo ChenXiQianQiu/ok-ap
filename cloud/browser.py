@@ -35,7 +35,8 @@ RELAY = (HERE / "frame_relay.html").read_text(encoding="utf-8")
 PICK = "const current = pick();"
 if TAP_JS.count(PICK) != 1:
     raise RuntimeError("Unsupported ok-script WebRTC track selector")
-GAME_TAP = """async relay => {
+GAME_TAP = (
+    """async relay => {
   const s = window.__okApSurface?.();
   if (!s) return 'no-video';
   const el = s.el, wsUrl = relay + '/' + s.stamp;
@@ -70,7 +71,9 @@ GAME_TAP = """async relay => {
     send(buffer) { this.port.postMessage(buffer,[buffer]); }
     close() { this.readyState = 3; this.port.postMessage('close'); this.port.close(); this.frame.remove(); this.onclose?.(); }
   }
-  const result = await (""" + TAP_JS.replace(PICK, "const current = chosen;") + """)({wsUrl});
+  const result = await ("""
+    + TAP_JS.replace(PICK, "const current = chosen;")
+    + """)({wsUrl});
   if (!video && source && source !== old?.source) {
     if (result === 'ok') {
       const tap = window.__okWebRtcTap, close = tap.close;
@@ -79,6 +82,7 @@ GAME_TAP = """async relay => {
   }
   return result;
 }"""
+)
 
 # ok-script can serve tap.latest repeatedly while a track is stalled. Sample the
 # decoded frames in-page even while the route is busy or waiting to retry capture.
@@ -179,17 +183,29 @@ class BrowserSession(BrowserCaptureMethod):
         # Keep its private Playwright pipe, create our first window minimized and
         # find it by the dedicated browser process, independently of its page title.
         self.browser = await self.playwright.chromium.launch_persistent_context(
-            str(self.profile), channel="msedge", headless=False, ignore_default_args=True,
-            viewport={"width": SIZE[0], "height": SIZE[1]}, device_scale_factor=1,
-            args=["--remote-debugging-pipe", f"--user-data-dir={self.profile}", "--no-startup-window",
-                  "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-networking",
-                  "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-                  "--disable-backgrounding-occluded-windows", "--disable-features=CalculateNativeWinOcclusion",
-                  "--force-device-scale-factor=1", "--window-size=1920,1080"],
+            str(self.profile),
+            channel="msedge",
+            headless=False,
+            ignore_default_args=True,
+            viewport={"width": SIZE[0], "height": SIZE[1]},
+            device_scale_factor=1,
+            args=[
+                "--remote-debugging-pipe",
+                f"--user-data-dir={self.profile}",
+                "--no-startup-window",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-sync",
+                "--disable-background-networking",
+                "--disable-background-timer-throttling",
+                "--disable-renderer-backgrounding",
+                "--disable-backgrounding-occluded-windows",
+                "--disable-features=CalculateNativeWinOcclusion",
+                "--force-device-scale-factor=1",
+                "--window-size=1920,1080",
+            ],
         )
-        await self.browser.add_init_script(
-            script=f"({FAKE_POINTER_LOCK_JS})();\n{GUARD};\n{STREAM_STATE}"
-        )
+        await self.browser.add_init_script(script=f"({FAKE_POINTER_LOCK_JS})();\n{GUARD};\n{STREAM_STATE}")
         browser = self.browser.browser
         if browser is None:
             raise ConnectionError("无法连接云游戏浏览器")
@@ -198,8 +214,10 @@ class BrowserSession(BrowserCaptureMethod):
         pid = next(p["id"] for p in info["processInfo"] if p["type"] == "browser")
         self.exe_full_path = psutil.Process(pid).exe()
         async with self.browser.expect_page() as new_page:
-            await browser_cdp.send("Target.createTarget", {"url": "about:blank", "newWindow": True,
-                                                          "background": True, "windowState": "minimized"})
+            await browser_cdp.send(
+                "Target.createTarget",
+                {"url": "about:blank", "newWindow": True, "background": True, "windowState": "minimized"},
+            )
         self.page = page = await new_page.value
         await browser_cdp.detach()
         self.hwnd = await self._window_for(pid)
@@ -230,35 +248,56 @@ class BrowserSession(BrowserCaptureMethod):
     async def _serve_relay(self, route):
         request = route.request
         page, receiver, inputs = self.page, self._webrtc, self.inputs
-        if (page is not None and receiver is not None and inputs is not None
-                and request.is_navigation_request() and request.frame.parent_frame == page.main_frame):
+        if (
+            page is not None
+            and receiver is not None
+            and inputs is not None
+            and request.is_navigation_request()
+            and request.frame.parent_frame == page.main_frame
+        ):
             stamp = await page.evaluate("() => window.__okApSurface?.()?.stamp")
             if stamp is not None and request.url == f"{self._relay}/{stamp}":
                 url = receiver.url
                 if self._relay not in self._loopback_origins:
                     try:
-                        await inputs.cdp.send("Browser.setPermission", {
-                            "permission": {"name": "loopback-network"}, "setting": "granted", "origin": self._relay,
-                        })
+                        await inputs.cdp.send(
+                            "Browser.setPermission",
+                            {
+                                "permission": {"name": "loopback-network"},
+                                "setting": "granted",
+                                "origin": self._relay,
+                            },
+                        )
                     except PlaywrightError:
                         await self._allow_loopback_async(self._relay)
                     else:
                         self._loopback_origins.add(self._relay)
                 nonce = token_hex(16)
-                policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; worker-src blob:; "
-                          f"connect-src {url}; frame-ancestors {ORIGIN}")
-                html = (RELAY.replace("SCRIPT_NONCE", nonce).replace("EXPECTED_PARENT", json.dumps(ORIGIN))
-                        .replace("RECEIVER_URL", json.dumps(url)))
-                await route.fulfill(content_type="text/html", headers={"Cache-Control": "no-store",
-                                    "Content-Security-Policy": policy}, body=html)
+                policy = (
+                    f"default-src 'none'; script-src 'nonce-{nonce}'; worker-src blob:; "
+                    f"connect-src {url}; frame-ancestors {ORIGIN}"
+                )
+                html = (
+                    RELAY.replace("SCRIPT_NONCE", nonce)
+                    .replace("EXPECTED_PARENT", json.dumps(ORIGIN))
+                    .replace("RECEIVER_URL", json.dumps(url))
+                )
+                await route.fulfill(
+                    content_type="text/html",
+                    headers={"Cache-Control": "no-store", "Content-Security-Policy": policy},
+                    body=html,
+                )
                 return
         await route.abort()
 
     @staticmethod
     async def _window_for(pid):
         def collect(hwnd, found):
-            if (win32gui.GetClassName(hwnd) == "Chrome_WidgetWin_1" and win32gui.IsWindowVisible(hwnd)
-                    and win32process.GetWindowThreadProcessId(hwnd)[1] == pid):
+            if (
+                win32gui.GetClassName(hwnd) == "Chrome_WidgetWin_1"
+                and win32gui.IsWindowVisible(hwnd)
+                and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
+            ):
                 found.append(hwnd)
             return True
 
@@ -267,7 +306,7 @@ class BrowserSession(BrowserCaptureMethod):
             win32gui.EnumWindows(collect, windows)
             if len(windows) == 1:
                 return windows[0]
-            await asyncio.sleep(.05)
+            await asyncio.sleep(0.05)
         raise RuntimeError("无法确定云游戏专用浏览器窗口")
 
     async def _open_lobby(self, page):
@@ -289,9 +328,16 @@ class BrowserSession(BrowserCaptureMethod):
             # Keep its compositor active. Game images still come from ok-script's WebRTC tap.
             self._screencasting = True
             try:
-                await inputs.cdp.send("Page.startScreencast", {
-                    "format": "jpeg", "quality": 10, "maxWidth": 16, "maxHeight": 9, "everyNthFrame": 30,
-                })
+                await inputs.cdp.send(
+                    "Page.startScreencast",
+                    {
+                        "format": "jpeg",
+                        "quality": 10,
+                        "maxWidth": 16,
+                        "maxHeight": 9,
+                        "everyNthFrame": 30,
+                    },
+                )
             except (PlaywrightError, asyncio.CancelledError):
                 self._screencasting = False
                 raise
@@ -309,11 +355,18 @@ class BrowserSession(BrowserCaptureMethod):
             return None
         frame = self._webrtc_frame()
         after = self._run_quietly(page.evaluate(probe))
-        if (frame is None or not after or before[:-1] != after[:-1] or before[-1] is None or after[-1] is None
-                or before[-1] + (time.monotonic() - started) * 1000 > 650 or after[-1] > 650):
+        if (
+            frame is None
+            or not after
+            or before[:-1] != after[:-1]
+            or before[-1] is None
+            or after[-1] is None
+            or before[-1] + (time.monotonic() - started) * 1000 > 650
+            or after[-1] > 650
+        ):
             return None
         _, _, x, y, width, height, _ = after
-        game = frame[max(0, round(y)):round(y + height), max(0, round(x)):round(x + width)]
+        game = frame[max(0, round(y)) : round(y + height), max(0, round(x)) : round(x + width)]
         if game.size == 0:
             return None
         return game if game.shape[:2] == SIZE[::-1] else cv2.resize(game, SIZE)
@@ -349,7 +402,9 @@ class BrowserSession(BrowserCaptureMethod):
                     try:
                         self._run(self.inputs.release_all(closing=True), timeout=2, closing=True)
                     except (TimeoutError, PlaywrightError) as exc:
-                        logging.getLogger(__name__).warning("Closing the cloud browser after input cleanup failed: %s", exc)
+                        logging.getLogger(__name__).warning(
+                            "Closing the cloud browser after input cleanup failed: %s", exc
+                        )
             finally:
                 super().close()
                 self._closer = None

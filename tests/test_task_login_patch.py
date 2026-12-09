@@ -297,15 +297,17 @@ class TestTaskLoginPatch(unittest.TestCase):
         executor = _make_executor()
         task = self._build_task(DailyTask, executor)
         task._logged_in = True  # 模拟上一轮遗留状态
-        task.config = _ConfigDict({
-            **task.default_config,
-            "多账户模式": True,
-            "账号列表": "13800001111\n13800002222",
-            "家园每日": False,
-            "委托每日": False,
-            "每日收菜": False,
-            "生成汇总文件": False,
-        })
+        task.config = _ConfigDict(
+            {
+                **task.default_config,
+                "多账户模式": True,
+                "账号列表": "13800001111\n13800002222",
+                "家园每日": False,
+                "委托每日": False,
+                "每日收菜": False,
+                "生成汇总文件": False,
+            }
+        )
         task.resolve_account_id = lambda username: f"acc_{username}"
         executor.onetime_tasks = [task]
         executor.next_frame = Mock(return_value=np.zeros((1080, 1920, 3), dtype=np.uint8))
@@ -594,16 +596,18 @@ class TestTaskLoginPatch(unittest.TestCase):
         task = self._build_task(RunRouteTask, executor)
         executor.onetime_tasks = [task]
 
-        timeline = iter([
-            (0.0, frames_by_name["login"]),
-            (2.0, frames_by_name["main"]),
-            (2.8, frames_by_name["card"]),
-            (4.5, frames_by_name["main"]),
-            (5.5, frames_by_name["claim"]),
-            (7.5, frames_by_name["main"]),
-            (8.3, frames_by_name["main"]),
-            (9.1, frames_by_name["main"]),
-        ])
+        timeline = iter(
+            [
+                (0.0, frames_by_name["login"]),
+                (2.0, frames_by_name["main"]),
+                (2.8, frames_by_name["card"]),
+                (4.5, frames_by_name["main"]),
+                (5.5, frames_by_name["claim"]),
+                (7.5, frames_by_name["main"]),
+                (8.3, frames_by_name["main"]),
+                (9.1, frames_by_name["main"]),
+            ]
+        )
         now = 0.0
         clicked_boxes = []
 

@@ -30,8 +30,12 @@ class CombatPolicyTest(unittest.TestCase):
                 combat = self.combat
                 combat.update_state()
                 combat.state.events.emit(CombatEvent("test.event"))
-                runs(combat.state.hud_visible, combat.state.clock.now, combat.state.events.drain(),
-                     combat.request_preempt())
+                runs(
+                    combat.state.hud_visible,
+                    combat.state.clock.now,
+                    combat.state.events.drain(),
+                    combat.request_preempt(),
+                )
                 combat.handle_frame_action()
 
         combat = make_combat(meta={"scheduler": Scheduler, "chars": (None, None, None)})

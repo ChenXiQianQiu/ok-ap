@@ -52,7 +52,7 @@ class PatrolScheduler:
         self.track = []
         self.tracks: list[tuple[int, list[tuple[float, float]]]] = []
         self.discoveries = Discoveries()
-        self._next_scan = self._next_switch = 0.
+        self._next_scan = self._next_switch = 0.0
         self._slot = 1
         self._speed = self.cruise_speed
         self._lifting_until = None
@@ -72,9 +72,9 @@ class PatrolScheduler:
         return abs(height) / speed
 
     def remaining_seconds(self):
-        seconds = 0.
+        seconds = 0.0
         if self._lifting_until is not None:
-            seconds = max(0., self._lifting_until - self.task.active_time())
+            seconds = max(0.0, self._lifting_until - self.task.active_time())
         offset = 0
         for sub_index, sub in enumerate(self.plan.subroutes):
             pending = [
@@ -101,9 +101,15 @@ class PatrolScheduler:
 
     def _publish(self, state="running", error=""):
         self.task.progress = Progress(
-            self.plan, state, self.segment, frozenset(self.completed), self.position,
-            tuple(self.discoveries.items), self.remaining_seconds() if state == "running" else None,
-            error=error, subroute=self.subroute,
+            self.plan,
+            state,
+            self.segment,
+            frozenset(self.completed),
+            self.position,
+            tuple(self.discoveries.items),
+            self.remaining_seconds() if state == "running" else None,
+            error=error,
+            subroute=self.subroute,
         )
         self._last_publish = self.task.active_time()
 
@@ -195,7 +201,7 @@ class PatrolScheduler:
         self.completed.discard(index)
         self._speed_sample = self.task.active_time(), math.dist(self.locator.position, point.xz)
         self._publish()
-        self.task.info_set(self.task.tr("途径点"), f"{index+1}/{len(self.plan.points)}")
+        self.task.info_set(self.task.tr("途径点"), f"{index + 1}/{len(self.plan.points)}")
         self.approach(point)
         self._speed_sample = None
         self._arrived = True
@@ -220,8 +226,15 @@ class PatrolScheduler:
                 distance = math.dist((x, z), point.xz)
                 if distance > 8:
                     poses = [RoutePose((x, z), True), RoutePose(point.xz, True)]
-                    self.task._follow_line(self.locator, poses, keys, FlightControl(), align_departure=True,
-                                           stop_at_end=True, coast_seconds=self.coast_seconds)
+                    self.task._follow_line(
+                        self.locator,
+                        poses,
+                        keys,
+                        FlightControl(),
+                        align_departure=True,
+                        stop_at_end=True,
+                        coast_seconds=self.coast_seconds,
+                    )
                 elif distance > 2:
                     # Translate briefly, then measure again. Sustained steering at this
                     # range can make a fast mount orbit the destination indefinitely.
@@ -278,7 +291,7 @@ class PatrolScheduler:
             elapsed = now - previous
             if elapsed >= 2:
                 remaining = math.dist(position, self.plan.points[self.segment].xz)
-                measured = max(1., (distance - remaining) / elapsed)
+                measured = max(1.0, (distance - remaining) / elapsed)
                 self._speed = 0.55 * self._speed + 0.45 * measured
                 self._speed_sample = now, remaining
         if now >= self._next_scan:
@@ -308,8 +321,12 @@ class PatrolScheduler:
     def mark(self, xz, source="minimap"):
         sub = self._current_subroute()
         found = self.discoveries.add(
-            xz, source, self.segment + 1 if self.segment is not None else 0, self._seconds(),
-            area_id=sub.area_id, subroute=(self.subroute + 1 if self.subroute is not None else 1),
+            xz,
+            source,
+            self.segment + 1 if self.segment is not None else 0,
+            self._seconds(),
+            area_id=sub.area_id,
+            subroute=(self.subroute + 1 if self.subroute is not None else 1),
         )
         if found:
             self._publish()

@@ -540,8 +540,7 @@ class ChildSessionLogonGuard:
         _write_guard_state(self._state_path, self._saved_registry, self._paused_tasks)
 
         logger.info(
-            f"child session logon guard enabled: registry={len(self._saved_registry)}, "
-            f"tasks={self._paused_tasks}"
+            f"child session logon guard enabled: registry={len(self._saved_registry)}, tasks={self._paused_tasks}"
         )
         atexit.register(self.restore)
         if task_timeout > 0 and self._paused_tasks:

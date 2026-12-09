@@ -167,9 +167,7 @@ class DailyTaskRunner:
         }
         self.final_summary.setdefault("per_round", []).append(round_summary)
         if round_summary["failed"]:
-            self.final_summary.setdefault("all_fail_tasks", []).append(
-                (round_index, list(round_summary["failed"]))
-            )
+            self.final_summary.setdefault("all_fail_tasks", []).append((round_index, list(round_summary["failed"])))
         return round_summary
 
     def _reset_task_status(self):
@@ -276,9 +274,7 @@ class DailyTaskRunner:
                             idx=round_index, failed=self.task_status["failed"]
                         )
                     else:
-                        message = self._tr("以下任务未完成或失败: {failed}").format(
-                            failed=self.task_status["failed"]
-                        )
+                        message = self._tr("以下任务未完成或失败: {failed}").format(failed=self.task_status["failed"])
                     self.task.log_info(message, notify=True)
                 else:
                     if repeat_total > 1:
@@ -302,10 +298,7 @@ class DailyTaskRunner:
                 if self.final_summary["all_fail_tasks"]:
                     self.task.log_info(
                         self._tr("执行完成，失败统计: {failed}").format(
-                            failed=[
-                                (idx, list(keys))
-                                for idx, keys in self.final_summary["all_fail_tasks"]
-                            ]
+                            failed=[(idx, list(keys)) for idx, keys in self.final_summary["all_fail_tasks"]]
                         ),
                         notify=True,
                     )
@@ -322,9 +315,7 @@ class DailyTaskRunner:
         self.final_summary["exception"] = reason
         key = self.current_task_key
         self.final_summary["current_task"] = key or self.final_summary.get("current_task", "")
-        if key is not None and not any(
-            key in self.task_status[state] for state in ("success", "failed", "aborted")
-        ):
+        if key is not None and not any(key in self.task_status[state] for state in ("success", "failed", "aborted")):
             self.task_status["aborted" if stopped else "failed"].append(key)
             if not stopped:
                 self.set_task_failure(self._tr("异常: {err}").format(err=reason), task_name=key)

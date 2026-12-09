@@ -71,17 +71,36 @@ class TestMorwynTeam(unittest.TestCase):
         def ready(frame, key):
             return key == "e" or (key == "q" and key not in task.sent_keys)
 
-        with (patch.object(task, "click", side_effect=lambda **_: actions.append("attack")),
-              patch.object(task, "send_key", side_effect=send_key),
-              patch.object(defense, "_is_game_foreground", return_value=True),
-              patch.object(defense, "_send_flash_key", return_value=True),
-              patch("src.char.base_char.skill_ready", side_effect=ready)):
+        with (
+            patch.object(task, "click", side_effect=lambda **_: actions.append("attack")),
+            patch.object(task, "send_key", side_effect=send_key),
+            patch.object(defense, "_is_game_foreground", return_value=True),
+            patch.object(defense, "_send_flash_key", return_value=True),
+            patch("src.char.base_char.skill_ready", side_effect=ready),
+        ):
             DefaultScheduler(combat).step()
 
-        self.assertEqual(actions, [
-            "q", "attack", "attack", "e", "flash", "attack", "attack", "e", "attack", "attack",
-            "attack", "attack", "attack", "attack", "attack", "2",
-        ])
+        self.assertEqual(
+            actions,
+            [
+                "q",
+                "attack",
+                "attack",
+                "e",
+                "flash",
+                "attack",
+                "attack",
+                "e",
+                "attack",
+                "attack",
+                "attack",
+                "attack",
+                "attack",
+                "attack",
+                "attack",
+                "2",
+            ],
+        )
 
     def test_morwyn_stops_on_external_switch_or_combat_end(self):
         for end_battle in (False, True):
@@ -125,11 +144,10 @@ class TestMorwynTeam(unittest.TestCase):
                             if len(turns) == size * 3:
                                 char.task.battle_visible = False
 
-                        with (patch.object(BaseChar, "do_perform", act),
-                              patch.object(Morwyn, "do_perform", act)):
+                        with patch.object(BaseChar, "do_perform", act), patch.object(Morwyn, "do_perform", act):
                             self.assertTrue(combat.combat_once())
                         for start in range(0, len(turns), size):
-                            self.assertCountEqual(turns[start:start + size], range(size))
+                            self.assertCountEqual(turns[start : start + size], range(size))
                             self.assertEqual(turns[start + size - 1], morwyn_slot)
                         if opener != morwyn_slot:
                             self.assertEqual(turns[0], opener)
@@ -159,7 +177,7 @@ class TestMorwynTeam(unittest.TestCase):
         self.assertEqual(events[:3], ["r", "e", "q"])
         down, up, switch = events[3:]
         self.assertEqual((down[0], up[0], switch), ("left", "left", "2"))
-        self.assertAlmostEqual(up[1] - down[1], Metsa.HEAVY_DOWN_TIME, delta=.051)
+        self.assertAlmostEqual(up[1] - down[1], Metsa.HEAVY_DOWN_TIME, delta=0.051)
 
     def test_mitty_casts_skills_hold_attack_then_burst(self):
         combat = make_rotation_combat(Mitty)
@@ -186,7 +204,7 @@ class TestMorwynTeam(unittest.TestCase):
         self.assertEqual(events[:2], ["e", "q"])
         down, up, burst, switch = events[2:]
         self.assertEqual((down[0], up[0], burst, switch), ("left", "left", "r", "2"))
-        self.assertAlmostEqual(up[1] - down[1], Mitty.HOLD_ATTACK_TIME, delta=.051)
+        self.assertAlmostEqual(up[1] - down[1], Mitty.HOLD_ATTACK_TIME, delta=0.051)
 
     def test_morwyn_team_runs_metsa_mitty_morwyn_even_when_slotted_morwyn_mitty_metsa(self):
         combat = make_combat()
@@ -204,9 +222,11 @@ class TestMorwynTeam(unittest.TestCase):
             if len(order) == 6:
                 char.task.battle_visible = False
 
-        with (patch.object(Metsa, "do_perform", record_turn),
-              patch.object(Mitty, "do_perform", record_turn),
-              patch.object(Morwyn, "do_perform", record_turn)):
+        with (
+            patch.object(Metsa, "do_perform", record_turn),
+            patch.object(Mitty, "do_perform", record_turn),
+            patch.object(Morwyn, "do_perform", record_turn),
+        ):
             self.assertTrue(combat.combat_once())
 
         self.assertEqual(order, ["Metsa", "Mitty", "Morwyn", "Metsa", "Mitty", "Morwyn"])

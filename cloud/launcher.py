@@ -23,8 +23,13 @@ def _bind_task_input(session):
 
     def controls(hwnd):
         backend = getattr(og.device_manager, "interaction", None)
-        if (not hwnd or hwnd != session.hwnd or not isinstance(backend, CloudInteraction)
-                or backend.capture is None or backend.capture.session is not session):
+        if (
+            not hwnd
+            or hwnd != session.hwnd
+            or not isinstance(backend, CloudInteraction)
+            or backend.capture is None
+            or backend.capture.session is not session
+        ):
             raise ConnectionError("任务的目标窗口与云游戏窗口不一致")
         return backend
 
@@ -38,8 +43,10 @@ def _bind_task_input(session):
         backend = controls(hwnd)
         if func.__module__ == "pyautogui" and func.__name__ == "click":
             return backend.click(x, y)
-        if (getattr(func, "__func__", None) in (BaseTask.scroll, BaseTask.scroll_relative)
-                and func.__self__.executor.interaction is backend):
+        if (
+            getattr(func, "__func__", None) in (BaseTask.scroll, BaseTask.scroll_relative)
+            and func.__self__.executor.interaction is backend
+        ):
             return func(*args, **kwargs)
         raise ValueError(f"云游戏不支持此鼠标操作 {func.__name__}")
 
@@ -125,22 +132,29 @@ def configure(session):
     RouteTab._return_to_editor = lambda self: None  # ty: ignore[missing-attribute]
 
     config.pop("child_session", None)
-    config.update({
-        "windows": {
-            "title": host_title, "hwnd_class": host_class,
-            "exe": [Path(host_path).name], "capture_method": [CloudCapture.name], "interaction": [CloudInteraction],
-            # Starting msedge.exe by path would open the user's ordinary Edge profile.
-            "calculate_pc_exe_path": lambda path: None,
-            "require_bg": True, "check_hdr": False,
-        },
-        "gui_title": "ok-ap · 云游戏", "config_folder": "configs/cloud",
-        "onetime_tasks": [
-            ["cloud.route", name] if name == "RunRouteTask" else [module, name]
-            for module, name in config["onetime_tasks"]
-        ],
-        # This optional task intercepts physical Shift globally and emits system keystrokes.
-        "trigger_tasks": [item for item in config["trigger_tasks"] if item[1] != "AutoSprintTask"],
-    })
+    config.update(
+        {
+            "windows": {
+                "title": host_title,
+                "hwnd_class": host_class,
+                "exe": [Path(host_path).name],
+                "capture_method": [CloudCapture.name],
+                "interaction": [CloudInteraction],
+                # Starting msedge.exe by path would open the user's ordinary Edge profile.
+                "calculate_pc_exe_path": lambda path: None,
+                "require_bg": True,
+                "check_hdr": False,
+            },
+            "gui_title": "ok-ap · 云游戏",
+            "config_folder": "configs/cloud",
+            "onetime_tasks": [
+                ["cloud.route", name] if name == "RunRouteTask" else [module, name]
+                for module, name in config["onetime_tasks"]
+            ],
+            # This optional task intercepts physical Shift globally and emits system keystrokes.
+            "trigger_tasks": [item for item in config["trigger_tasks"] if item[1] != "AutoSprintTask"],
+        }
+    )
 
 
 def check(session, timeout, enter):

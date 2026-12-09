@@ -153,7 +153,7 @@ class SubmissionDialog(ConfirmDialog):
         self.content.addWidget(plain(manifest["name"], "title"))
         summary = [parent.page.kind_name(manifest["type"]), manifest["version"]]
         if parent.work:
-            summary.append(f'AP-{parent.work["id"]}')
+            summary.append(f"AP-{parent.work['id']}")
         self.content.addWidget(plain("   ·   ".join(summary), "secondary"))
         self.content.addSpacing(4)
         files = info["files"]
@@ -286,7 +286,7 @@ class SourceDialog(WorkshopDialog):
         super().__init__(page, page.tr("查看源码"), 810)
         self.resize(810, 650)
         self.sources = info["sources"]
-        summary = f'{info["manifest"]["name"]}   {info["manifest"]["version"]}'
+        summary = f"{info['manifest']['name']}   {info['manifest']['version']}"
         if info.get("digest"):
             summary += "\n" + self.tr("本地文件摘要") + "   SHA-256   " + info["digest"]
         else:
@@ -312,7 +312,9 @@ class SourceDialog(WorkshopDialog):
         self.files.currentTextChanged.connect(lambda: self._part(0))
         self._part(0)
         if trust:
-            self.body.addWidget(plain(self.tr("此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。")))
+            self.body.addWidget(
+                plain(self.tr("此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"))
+            )
             row = QHBoxLayout()
             row.addStretch()
             row.addWidget(button(self.tr("取消"), self.reject))
@@ -327,7 +329,7 @@ class SourceDialog(WorkshopDialog):
         source = self.sources.get(self.files.currentText(), "")
         self.part = index
         start = index * self.chunk_size
-        self.editor.setPlainText(source[start:start + self.chunk_size])
+        self.editor.setPlainText(source[start : start + self.chunk_size])
         count = max(1, (len(source) + self.chunk_size - 1) // self.chunk_size)
         self.position.setText(f"{index + 1} / {count}")
         for control in (self.previous, self.next, self.position):
@@ -371,7 +373,9 @@ class PublishDialog(WorkshopDialog):
         form.addRow(self.tr("更新说明"), self.changelog)
         form.addRow(self.tr("封面"), cover_row)
         self.body.addLayout(form)
-        self.body.addWidget(plain(self.tr("包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"), "secondary"))
+        self.body.addWidget(
+            plain(self.tr("包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"), "secondary")
+        )
         actions = QHBoxLayout()
         actions.addWidget(button(self.tr("取消"), self.reject))
         actions.addWidget(button(self.tr("从 ZIP 投稿"), self._submit_zip))
@@ -384,7 +388,7 @@ class PublishDialog(WorkshopDialog):
         self._enable(False)
         self.source.currentIndexChanged.connect(self._source_changed)
         if work:
-            self.status.setText(self.tr("发布新版本") + f'  AP-{work["id"]}  ·  {work["name"]}')
+            self.status.setText(self.tr("发布新版本") + f"  AP-{work['id']}  ·  {work['name']}")
 
         def list_sources(entries):
             for category, path in entries:
@@ -418,7 +422,7 @@ class PublishDialog(WorkshopDialog):
                     manifest["requires"] = {"characters": characters}
                 major, minor, patch = manifest["version"].split(".")
                 self.version.setText(f"{major}.{minor}.{int(patch) + 1}")
-                self.status.setText(self.tr("发布新版本") + f'  AP-{self.work["id"]}  ·  {self.work["name"]}')
+                self.status.setText(self.tr("发布新版本") + f"  AP-{self.work['id']}  ·  {self.work['name']}")
             else:
                 self.version.setText(manifest.get("version", "1.0.0"))
                 self.status.clear()
@@ -463,10 +467,15 @@ class PublishDialog(WorkshopDialog):
         kind, folder = self.source.currentData()
         cover = self.cover.text()
         manifest = {
-            "schema_version": 1, "api_version": 1, "type": kind, "name": self.name.text().strip(),
-            "version": self.version.text().strip(), "tags": fields(self.tags.text()),
+            "schema_version": 1,
+            "api_version": 1,
+            "type": kind,
+            "name": self.name.text().strip(),
+            "version": self.version.text().strip(),
+            "tags": fields(self.tags.text()),
             "requires": {"characters": fields(self.characters.text())},
-            "description": self.description.toPlainText().strip(), "changelog": self.changelog.toPlainText().strip(),
+            "description": self.description.toPlainText().strip(),
+            "changelog": self.changelog.toPlainText().strip(),
         }
 
         def build():
@@ -501,7 +510,7 @@ class PublishDialog(WorkshopDialog):
     def _upload(self, data):
         self.setEnabled(False)
         self.status.setText(self.tr("正在上传…"))
-        path = f'/works/{self.work["id"]}/versions' if self.work else "/works"
+        path = f"/works/{self.work['id']}/versions" if self.work else "/works"
         self.jobs.run(lambda: self.client.post(path, data), self._submitted)
 
     def _exported(self, destination):
@@ -509,7 +518,7 @@ class PublishDialog(WorkshopDialog):
         self.status.setText(self.tr("已导出到 {path}").format(path=destination))
 
     def _submitted(self, version):
-        code = f'AP-{version["work_id"]}'
+        code = f"AP-{version['work_id']}"
         QApplication.clipboard().setText(code)
         self.page.show_scope("mine")
         self.page.message(self.tr("已提交审核，分享码 {code} 已复制。").format(code=code))

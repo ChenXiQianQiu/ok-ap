@@ -43,8 +43,7 @@ class SkipDialogTask(BaseGameTask, TriggerTask):
         self.icon = Icons.Trigger
         self.default_config.update({"确认提示弹窗": False})
         self.config_description["确认提示弹窗"] = (
-            "识别到带「取消 / 确认」按钮的系统提示框时自动点击确认；"
-            "弹窗上有「本次登录不再提示」时一并勾选。"
+            "识别到带「取消 / 确认」按钮的系统提示框时自动点击确认；弹窗上有「本次登录不再提示」时一并勾选。"
         )
 
     def _switch_on(self, key: str) -> bool:

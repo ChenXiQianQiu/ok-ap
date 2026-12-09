@@ -15,7 +15,7 @@ _GEAR_Y = 180
 def _draw_region_rect(frame: np.ndarray, x: int, y: int, w: int, h: int, value: int = 255) -> None:
     fx = _ORIGIN_X + x
     fy = _ORIGIN_Y + y
-    frame[fy:fy + h, fx:fx + w] = value
+    frame[fy : fy + h, fx : fx + w] = value
 
 
 def _draw_hud_anchor(

@@ -32,16 +32,20 @@ def read_ruby_ammo(
             continue
         if x < 54 or y < 32 or x + 50 >= white.shape[1]:
             continue
-        star = white[y - 5:y + 9, x + 31:x + 50]
-        arc = white[y - 28:y - 13, x + 5:x + 30]
+        star = white[y - 5 : y + 9, x + 31 : x + 50]
+        arc = white[y - 28 : y - 13, x + 5 : x + 30]
         if cv2.countNonZero(star) < 17 or cv2.countNonZero(arc) < 13:
             continue
 
         digits = [
             (index, dx, dy, dw, dh)
             for index, (dx, dy, dw, dh, pixels) in enumerate(stats[1:], 1)
-            if x - 53 <= dx and dx + dw <= x + 3 and y - 1 <= dy + dh <= y + 9
-            and 5 <= dw <= 26 and 25 <= dh <= 33 and pixels >= (45 if dw <= 12 else 70)
+            if x - 53 <= dx
+            and dx + dw <= x + 3
+            and y - 1 <= dy + dh <= y + 9
+            and 5 <= dw <= 26
+            and 25 <= dh <= 33
+            and pixels >= (45 if dw <= 12 else 70)
         ]
         if len(digits) == 1:
             if x - 29 <= digits[0][1] <= x - 12:
@@ -51,9 +55,12 @@ def read_ruby_ammo(
             continue
         digits.sort(key=lambda digit: digit[1])
         (_, left_x, left_y, left_w, _), (_, right_x, right_y, _, _) = digits
-        if (left_w <= 15 and abs(left_y - right_y) <= 4
-                and 0 <= right_x - left_x - left_w <= 8
-                and x - 25 <= right_x <= x - 2):
+        if (
+            left_w <= 15
+            and abs(left_y - right_y) <= 4
+            and 0 <= right_x - left_x - left_w <= 8
+            and x - 25 <= right_x <= x - 2
+        ):
             candidates.append(digits)
 
     if len(candidates) != 1:
@@ -69,18 +76,19 @@ def read_ruby_ammo(
         contours, hierarchy = cv2.findContours(ink.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
         if hierarchy is not None:
             holes = [
-                cv2.boundingRect(contour)
-                for contour, node in zip(contours, hierarchy[0], strict=True)
-                if node[3] >= 0
+                cv2.boundingRect(contour) for contour, node in zip(contours, hierarchy[0], strict=True) if node[3] >= 0
             ]
             height = bottom - top
             # 单字 0 的内孔贯穿中段，6、8、9 的内孔更短或偏向一端。
             if len(holes) == 1:
                 _, hole_top, _, hole_height = holes[0]
-                if hole_height >= height * .63 and hole_top <= height * .23 and hole_top + hole_height >= height * .77:
+                if (
+                    hole_height >= height * 0.63
+                    and hole_top <= height * 0.23
+                    and hole_top + hole_height >= height * 0.77
+                ):
                     return 0
-    image = cv2.copyMakeBorder(np.where(ink, 0, 255).astype(np.uint8), 4, 4, 5, 5,
-                               cv2.BORDER_CONSTANT, value=255)
+    image = cv2.copyMakeBorder(np.where(ink, 0, 255).astype(np.uint8), 4, 4, 5, 5, cv2.BORDER_CONSTANT, value=255)
     text, confidence = recognize(cv2.cvtColor(image, cv2.COLOR_GRAY2BGR))
     if confidence >= 0.85 and len(text) == len(digits) and text in _AMMO_COUNTS:
         return int(text)

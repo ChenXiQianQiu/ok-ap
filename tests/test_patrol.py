@@ -46,10 +46,13 @@ class PatrolTest(unittest.TestCase):
         self.store = PatrolStore()
         plan = self.store.create("Test", 200000, 2000001)
         self.x, self.z = plan.origin
-        self.plan = self.store.update(plan, points=(
-            PatrolPoint(self.x+18, self.z, 6, {"wait": 1}),
-            PatrolPoint(self.x+18, self.z+12, -3),
-        ))
+        self.plan = self.store.update(
+            plan,
+            points=(
+                PatrolPoint(self.x + 18, self.z, 6, {"wait": 1}),
+                PatrolPoint(self.x + 18, self.z + 12, -3),
+            ),
+        )
 
     def test_edits_are_atomic_preserve_custom_code_and_reject_stale_or_invalid_data(self):
         meta = self.plan.directory / "meta.py"
@@ -71,12 +74,15 @@ class PatrolTest(unittest.TestCase):
         self.plan = self.store.update(self.plan, start_height=-4.5)
         folder = self.plan.directory
         (folder / "meta.py").write_text(
-            "from .custom import Scheduler\nMETA = {'scheduler': Scheduler}\n", encoding="utf-8")
+            "from .custom import Scheduler\nMETA = {'scheduler': Scheduler}\n", encoding="utf-8"
+        )
         (folder / "custom.py").write_text(
             "from src.patrol import PatrolScheduler\n"
             "class Scheduler(PatrolScheduler):\n"
             "    def run(self):\n"
-            "        self.task.record_options(self.plan.points[0].options)\n", encoding="utf-8")
+            "        self.task.record_options(self.plan.points[0].options)\n",
+            encoding="utf-8",
+        )
         manifest = package.suggest_manifest(folder, "patrol")
         data = package.build_package(folder, manifest)
         details = package.inspect_package(data)
@@ -85,7 +91,7 @@ class PatrolTest(unittest.TestCase):
         row = installer.install(data)
         task = Mock()
         task._watch_frames.return_value = nullcontext()
-        task.active_time.return_value = 1.
+        task.active_time.return_value = 1.0
         with self.assertRaises(ValueError):
             RunPatrolTask.run_patrol(task, row["path"])
         task.record_options.assert_not_called()
@@ -145,7 +151,7 @@ class PatrolTest(unittest.TestCase):
         combo.hidePopup()
         for key in (self.plan.directory.name, other.directory.name):
             editor.add_button.click()
-            row = editor.rows.itemAt(editor.rows.count()-1).widget()
+            row = editor.rows.itemAt(editor.rows.count() - 1).widget()
             row.combo.setCurrentIndex(row.combo.findData(key))
         editor.rows.itemAt(1).widget().up.click()
         editor._save_plan("常用")
@@ -156,7 +162,9 @@ class PatrolTest(unittest.TestCase):
         self.assertFalse(Path("user_data/configs/route_plans.json").exists())
         with patch.object(task, "run_patrol") as run, patch.object(task, "info_set"):
             task.run()
-            self.assertEqual(run.call_args_list, [call(self.plan.directory), call(other.directory), call(other.directory)])
+            self.assertEqual(
+                run.call_args_list, [call(self.plan.directory), call(other.directory), call(other.directory)]
+            )
             run.reset_mock()
             task.single_route_key = other.directory.name
             task.run()
@@ -173,9 +181,11 @@ class PatrolTest(unittest.TestCase):
         frame = np.zeros((1080, 1920, 3), np.uint8)
         frame[298:782, 548:1372] = cv2.imread(str(FIXTURES / "map/village.webp"))
         task = object.__new__(RunPatrolTask)
-        with (patch.object(RunPatrolTask, "executor", Mock()),
-              patch.object(RunPatrolTask, "tr", staticmethod(str)),
-              patch("src.tasks.onetime.run_patrol_task.capture_manual_frame", return_value=frame) as capture):
+        with (
+            patch.object(RunPatrolTask, "executor", Mock()),
+            patch.object(RunPatrolTask, "tr", staticmethod(str)),
+            patch("src.tasks.onetime.run_patrol_task.capture_manual_frame", return_value=frame) as capture,
+        ):
             point = task.capture_point(200000)
             self.assertLess(math.dist(point.xz, self.plan.origin), 1)
             with self.assertRaises(ValueError):
@@ -187,20 +197,20 @@ class PatrolTest(unittest.TestCase):
 
     def test_minimap_projection_and_refinement(self):
         area = self.plan.area
-        locator = SimpleNamespace(area=area, position=self.plan.origin, ratio=.25, scale=.4)
+        locator = SimpleNamespace(area=area, position=self.plan.origin, ratio=0.25, scale=0.4)
         pos, source = marker_position(locator, 85, 60)
         self.assertEqual(source, "minimap")
         px, py = area.projection.world_to_pixel(*pos)
         x, y = area.projection.world_to_pixel(*self.plan.origin)
-        self.assertAlmostEqual(px-x, (2*(85-2.6)-145)*1.6)
-        self.assertAlmostEqual(py-y, (2*(60+1.3)-123)*1.6)
+        self.assertAlmostEqual(px - x, (2 * (85 - 2.6) - 145) * 1.6)
+        self.assertAlmostEqual(py - y, (2 * (60 + 1.3) - 123) * 1.6)
         items = Discoveries()
         items.add(*marker_position(locator, 400, 200), 1, 1)
         self.assertEqual(items.items[0].source, "sighting")
         items.add(pos, source, 1, 2)
         self.assertIsNone(items.add(pos, source, 2, 9))
         self.assertEqual([item.source for item in items.items], ["minimap"])
-        items.add((pos[0]+15, pos[1]), source, 2, 10)
+        items.add((pos[0] + 15, pos[1]), source, 2, 10)
         self.assertEqual(len(items.items), 2)
 
     def test_actual_hud_terrain_and_badge_feed_the_same_discovery(self):
@@ -213,7 +223,7 @@ class PatrolTest(unittest.TestCase):
         scheduler.locator = MinimapLocator(plan.area, plan.origin)
         here = scheduler.locator.locate(frame)
         self.assertIsNotNone(here)
-        (position, source), = scheduler.detect(frame)
+        ((position, source),) = scheduler.detect(frame)
         self.assertEqual(source, "minimap")
         self.assertGreater(math.dist(position, here), 5)
         self.assertLess(math.dist(position, here), 60)
@@ -237,10 +247,10 @@ class PatrolTest(unittest.TestCase):
 
         anchor = canvas.native(pos)
         canvas.zoom_by(1.5, pos)
-        self.assertLess((canvas.native(pos)-anchor).manhattanLength(), 1e-6)
+        self.assertLess((canvas.native(pos) - anchor).manhattanLength(), 1e-6)
         mouse(QEvent.Type.MouseButtonPress, pos)
-        mouse(QEvent.Type.MouseMove, pos+QPointF(40, 20))
-        mouse(QEvent.Type.MouseButtonRelease, pos+QPointF(40, 20))
+        mouse(QEvent.Type.MouseMove, pos + QPointF(40, 20))
+        mouse(QEvent.Type.MouseButtonRelease, pos + QPointF(40, 20))
         self.assertEqual(len(tab.plan.points), 2)
         self.assertNotEqual(canvas.native(pos), anchor)
         expected = tab.plan.area.projection.pixel_to_world(*canvas.native(pos).toTuple())
@@ -281,8 +291,9 @@ class PatrolTest(unittest.TestCase):
         tab.show()
         app.processEvents()
         key = self.plan.directory.name
-        task = SimpleNamespace(enabled=False, progress=None, route_config_key="巡游队列",
-                               config={"巡游队列": [key, "other", key]})
+        task = SimpleNamespace(
+            enabled=False, progress=None, route_config_key="巡游队列", config={"巡游队列": [key, "other", key]}
+        )
         tab.executor = Mock(current_task=None)
         tab.executor.get_task_by_class.return_value = task
         seen = []
@@ -315,7 +326,7 @@ class PatrolTest(unittest.TestCase):
         task._set_mounted.return_value = True
         task.teleport_to.return_value = SimpleNamespace(area_id=200000, x=self.x, z=self.z)
         task.active_time.side_effect = lambda: self.now
-        self.now = 0.
+        self.now = 0.0
         self.frames = []
         self.held = set()
         self.presses = []
@@ -336,7 +347,7 @@ class PatrolTest(unittest.TestCase):
 
         def loop(time_out, **kwargs):
             for _ in range(math.ceil(time_out * 10)):
-                self.now += .1
+                self.now += 0.1
                 self.frames.append(task.progress)
                 yield None
 
@@ -411,7 +422,7 @@ class PatrolTest(unittest.TestCase):
 
         def hover(index, point):
             self.assertEqual(scheduler.task.progress.remaining, 0)
-            scheduler.wait(.3)
+            scheduler.wait(0.3)
 
         scheduler.on_point = hover
         scheduler.execute()
@@ -436,16 +447,18 @@ class PatrolTest(unittest.TestCase):
 
         def loop(time_out, **kwargs):
             for _ in range(math.ceil(time_out * 10)):
-                self.now += .1
+                self.now += 0.1
                 if "w" in self.held:
-                    self.position = (min(self.x+18, self.position[0]+.8), self.z)
+                    self.position = (min(self.x + 18, self.position[0] + 0.8), self.z)
                 yield None
 
         task.loop = loop
         scheduler.plan = replace(self.plan, points=self.plan.points[:1])
-        heading = (90+self.plan.area.projection.rotation_deg) % 360
-        with (patch("src.route.navigation.minimap_heading", return_value=heading),
-              patch("src.patrol.scheduler.minimap_heading", return_value=heading)):
+        heading = (90 + self.plan.area.projection.rotation_deg) % 360
+        with (
+            patch("src.route.navigation.minimap_heading", return_value=heading),
+            patch("src.patrol.scheduler.minimap_heading", return_value=heading),
+        ):
             scheduler.execute()
         self.assertGreaterEqual(len(stops), 3)
         self.assertLess(stops[1][0], self.plan.points[0].x - 2)
@@ -483,10 +496,19 @@ class PatrolTest(unittest.TestCase):
 
         # Invalid mixed or empty subroutes are rejected on parse/publish.
         with self.assertRaises(ValueError):
-            self.plan.parse(self.plan.directory, json.dumps({
-                "version": 1, "name": "Bad", "area": 200000, "waypoint": 2000001, "points": [],
-                "subroutes": [{"area": 200000, "waypoint": 2000001, "points": []}],
-            }))
+            self.plan.parse(
+                self.plan.directory,
+                json.dumps(
+                    {
+                        "version": 1,
+                        "name": "Bad",
+                        "area": 200000,
+                        "waypoint": 2000001,
+                        "points": [],
+                        "subroutes": [{"area": 200000, "waypoint": 2000001, "points": []}],
+                    }
+                ),
+            )
         with_empty = self.store.update(
             merged, subroutes=(*merged.subroutes, PatrolSubroute(100000, 1000003, (), "Empty"))
         )

@@ -82,18 +82,25 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
                 task.use_sleep_check = Mock(side_effect=lambda *_: nullcontext())
                 task.combat.detect_enter_combat = Mock(return_value=entered)
                 task.combat.load_chars = Mock(return_value=True)
-                task.combat._create_scheduler = Mock(return_value=SimpleNamespace(policy=CombatPolicy(), run=actions.run))
+                task.combat._create_scheduler = Mock(
+                    return_value=SimpleNamespace(policy=CombatPolicy(), run=actions.run)
+                )
                 task.combat.combat_end = Mock()
 
                 with patch(
-                    "src.combat.combat.has_kibo_target_lock", return_value=already_locked,
+                    "src.combat.combat.has_kibo_target_lock",
+                    return_value=already_locked,
                 ) as check_lock:
                     task.run()
 
-                locking = [
-                    call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20),
-                    call.next_frame(),
-                ] if entered and not already_locked else []
+                locking = (
+                    [
+                        call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20),
+                        call.next_frame(),
+                    ]
+                    if entered and not already_locked
+                    else []
+                )
                 self.assertEqual(actions.mock_calls, locking + ([call.run()] if entered else []))
                 self.assertEqual(check_lock.call_count, int(entered))
 
@@ -173,7 +180,7 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
                 ready_to_send.set()
                 results.append(defense._execute_flash_defense("red"))
 
-        with (patch.object(defense, "_is_game_foreground", return_value=True), ExitStack() as protection):
+        with patch.object(defense, "_is_game_foreground", return_value=True), ExitStack() as protection:
             with combat.input_lock:
                 worker = threading.Thread(target=defend, daemon=True)
                 worker.start()
@@ -330,9 +337,12 @@ class TestAsyncFlashDefenseMonitor(unittest.TestCase):
 
         task.use_sleep_check = Mock(side_effect=lambda *_: nullcontext())
         task.combat.in_combat = enter_combat
-        task.combat._create_scheduler = Mock(return_value=SimpleNamespace(
-            policy=CombatPolicy(auto_lock=False), run=perform,
-        ))
+        task.combat._create_scheduler = Mock(
+            return_value=SimpleNamespace(
+                policy=CombatPolicy(auto_lock=False),
+                run=perform,
+            )
+        )
         task.combat.combat_end = Mock()
 
         def next_frame_gen():

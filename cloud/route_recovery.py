@@ -1,4 +1,5 @@
 """Bound recovery of cloud input failures without changing a recorded route."""
+
 import math
 from itertools import count
 
@@ -26,7 +27,7 @@ class NoRouteProgress(RouteNavigationError):
 class CloudRouteRecovery(NativeRunRouteTask):
     _repeat_queue = False
     _watch_stream = False
-    _next_stream_check = 0.
+    _next_stream_check = 0.0
 
     def reconnect_cloud_stream(self, task):
         return recover_stream(task, allow_start=self._repeat_queue)
@@ -126,8 +127,7 @@ class CloudRouteRecovery(NativeRunRouteTask):
             state = self._map_input_state()
             self.logger.warning(f"Cloud map unconfirmed: {exc}; browser M before={before}, after={state}")
             frame = self.next_frame()  # Includes the route's shiny and cancel checks.
-            if (not state or state["focus"] not in ("page", "game") or not self._map_hud(frame)
-                    or not self._can_drive()):
+            if not state or state["focus"] not in ("page", "game") or not self._map_hud(frame) or not self._can_drive():
                 raise
             # Re-arm the official stream's input just as a click on the field would.
             # CloudInteraction targets only the authorized surface via the private browser.

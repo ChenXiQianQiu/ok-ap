@@ -45,8 +45,9 @@ class GameTask(BaseGameTask):
     """实际任务基类搭配可控时钟和队伍 HUD。每次取帧都经过框架的 scene 失效边界。"""
 
     def __init__(self, *, with_scene=True):
-        executor = SimpleNamespace(frame=object(), scene=CombatScene() if with_scene else None, debug=False,
-                                   interaction=Mock())
+        executor = SimpleNamespace(
+            frame=object(), scene=CombatScene() if with_scene else None, debug=False, interaction=Mock()
+        )
         super().__init__(executor, SimpleNamespace(tr=str))
         self.now = 100.0
         self.hud = (True, 0, 3)
@@ -102,7 +103,7 @@ class TestCombatState(unittest.TestCase):
             self.assertIsNone(combat.scheduler)
 
             combat.update_state()
-            event, = combat.state.events.drain()
+            (event,) = combat.state.events.drain()
             self.assertEqual((event.name, event.source_index), ("boss.broken", None))
 
             combat.task.hud = (False, -1, 0)
@@ -125,7 +126,7 @@ class TestCombatState(unittest.TestCase):
             started = combat.state.started_at
             task.battle_visible = False
             # 演出中可能误读一个槽位。完整队伍也可能比首领血条先淡入。
-            for now, hud in [(100.2, (False, -1, 0)), (102., (True, 0, 1)), (103., (True, 0, 3))]:
+            for now, hud in [(100.2, (False, -1, 0)), (102.0, (True, 0, 1)), (103.0, (True, 0, 3))]:
                 task.now, task.hud = now, hud
                 task.next_frame()
                 self.assertTrue(combat.in_combat())
@@ -141,7 +142,7 @@ class TestCombatState(unittest.TestCase):
             task.next_frame()
             self.assertTrue(combat.in_combat())
             task.hud = (True, 0, 3)
-            task.now = 107.
+            task.now = 107.0
             task.next_frame()
             self.assertTrue(combat.in_combat())
             task.now += 1.5
@@ -155,7 +156,14 @@ class TestCombatState(unittest.TestCase):
         with patch("src.combat.combat.battle_visible", side_effect=lambda frame: task.battle_visible):
             self.assertTrue(combat.in_combat())
             task.battle_visible = False
-            for now, visible in [(100.1, False), (103., True), (103.1, False), (104.0, True), (104.5, True), (106., False)]:
+            for now, visible in [
+                (100.1, False),
+                (103.0, True),
+                (103.1, False),
+                (104.0, True),
+                (104.5, True),
+                (106.0, False),
+            ]:
                 task.now = now
                 task.hud = (True, 0, 3) if visible else (False, -1, 0)
                 task.next_frame()
@@ -165,15 +173,19 @@ class TestCombatState(unittest.TestCase):
         task = Mock()
         combat = make_combat(task)
         self.assertIs(combat.acquire_target(), task.next_frame.return_value)
-        self.assertEqual(task.method_calls, [call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20),
-                                             call.next_frame()])
+        self.assertEqual(
+            task.method_calls,
+            [call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20), call.next_frame()],
+        )
 
     def test_shared_hud_gaps_and_new_fights(self):
         combat = make_combat()
         empty = dict.fromkeys(ELEMENTS, 0)
         marks = empty | {"ice": 5, "dark": 2}
-        with (patch("src.combat.combat_state.read_element_marks", return_value=marks),
-              patch("src.combat.combat_state.read_boss_state", return_value=BossState(can_break_shield=True))):
+        with (
+            patch("src.combat.combat_state.read_element_marks", return_value=marks),
+            patch("src.combat.combat_state.read_boss_state", return_value=BossState(can_break_shield=True)),
+        ):
             self.assertTrue(combat.in_combat())
             ally = combat.chars[2]
             self.assertEqual(ally.state.element_marks, marks)
@@ -211,14 +223,14 @@ class TestCombatState(unittest.TestCase):
             task.sent_keys.append(key)
 
         def boss(frame):
-            visible = presses and presses[0][1] < task.now < presses[0][1] + .85
+            visible = presses and presses[0][1] < task.now < presses[0][1] + 0.85
             return BossState(can_break_shield=bool(visible))
 
         task.send_key = key
         with patch("src.combat.combat_state.read_boss_state", side_effect=boss):
             self.assertTrue(combat.combat_once())
         self.assertEqual(task.sent_keys, ["e", "f", "f", "q"])
-        self.assertGreaterEqual(presses[2][1] - presses[1][1], .35)
+        self.assertGreaterEqual(presses[2][1] - presses[1][1], 0.35)
         self.assertIsNone(combat.frame_action)
 
     def test_one_frame_glare_does_not_remove_neighboring_marks_or_delay_a_prompt(self):
@@ -226,8 +238,10 @@ class TestCombatState(unittest.TestCase):
         marks = dict.fromkeys(ELEMENTS, 0) | {"water": 2, "wood": 3}
         glare = marks | {"wood": 2}
         prompt = BossState(can_break_shield=True)
-        with (patch("src.combat.combat_state.read_element_marks", side_effect=[marks, glare, marks, glare, glare]),
-              patch("src.combat.combat_state.read_boss_state", side_effect=[BossState(), prompt] + [BossState()] * 3)):
+        with (
+            patch("src.combat.combat_state.read_element_marks", side_effect=[marks, glare, marks, glare, glare]),
+            patch("src.combat.combat_state.read_boss_state", side_effect=[BossState(), prompt] + [BossState()] * 3),
+        ):
             state.read_hud(None)
             state.read_hud(None)
             self.assertEqual(state.element_marks, marks)
@@ -560,8 +574,8 @@ class TestCombatRotations(unittest.TestCase):
         task.click = Mock()
         for char, expected in ((other, False), (actor, True)):
             self.assertEqual([char.dodge(), char.jump(), char.block()], [expected] * 3)
-        self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=.08), call("space", down_time=.08)])
-        task.click.assert_called_once_with(key="right", down_time=.08)
+        self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=0.08), call("space", down_time=0.08)])
+        task.click.assert_called_once_with(key="right", down_time=0.08)
 
     def test_hold_releases_original_input_on_interruption(self):
         for interruption in ("switch", "reconnect", "disabled", "combat_end"):
@@ -647,7 +661,8 @@ class TestCombatRotations(unittest.TestCase):
         held_at = []
         task.executor.interaction.mouse_down.side_effect = lambda **kw: held_at.append(task.now)
         task.executor.interaction.mouse_up.side_effect = lambda **kw: attacks.append(
-            (held_at[-1] - start, round(task.now - held_at[-1], 2)))
+            (held_at[-1] - start, round(task.now - held_at[-1], 2))
+        )
 
         def fan(frame):
             elapsed = task.now - start
@@ -659,8 +674,10 @@ class TestCombatRotations(unittest.TestCase):
                 return FanReading(60 - 6 * (elapsed - 19), True)
             return FanReading(60, False)
 
-        with (patch("src.char.base_char.skill_ready", return_value=False),
-              patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", side_effect=fan)):
+        with (
+            patch("src.char.base_char.skill_ready", return_value=False),
+            patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", side_effect=fan),
+        ):
             DefaultScheduler(combat).step()
         self.assertEqual(task.sent_keys, ["2"])
         self.assertGreaterEqual(task.now - start, 29)
@@ -685,8 +702,10 @@ class TestCombatRotations(unittest.TestCase):
                 return FanReading(60, False)
             return FanReading(60 if elapsed < 5.5 else 24, True)
 
-        with (patch.object(TushanXiaoyu, "cast_rotation", return_value=True),
-              patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", side_effect=after_burst)):
+        with (
+            patch.object(TushanXiaoyu, "cast_rotation", return_value=True),
+            patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", side_effect=after_burst),
+        ):
             DefaultScheduler(combat).step()
         self.assertLess(attacks[0], 1)
         self.assertGreater(attacks[-1], 7)
@@ -705,8 +724,10 @@ class TestCombatRotations(unittest.TestCase):
         def obscured(frame):
             return FanReading(42, True) if 7 < task.now - start < 8 else None
 
-        with (patch("src.char.base_char.skill_ready", side_effect=ready),
-              patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", side_effect=obscured)):
+        with (
+            patch("src.char.base_char.skill_ready", side_effect=ready),
+            patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", side_effect=obscured),
+        ):
             DefaultScheduler(combat).step()
         self.assertEqual(task.sent_keys, ["r", "2"])
         self.assertGreater(task.click.call_count, 30)
@@ -718,14 +739,18 @@ class TestCombatRotations(unittest.TestCase):
                 combat = make_rotation_combat(TushanXiaoyu)
                 self.assertTrue(combat.in_combat())
                 task = combat.task
+
                 def interrupt(**kwargs):
                     if end_battle:
                         task.battle_visible = False
                     else:
                         task.hud = (True, 2, 3)
+
                 task.click = Mock(side_effect=interrupt)
-                with (patch("src.char.base_char.skill_ready", return_value=False),
-                      patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", return_value=None)):
+                with (
+                    patch("src.char.base_char.skill_ready", return_value=False),
+                    patch("src.char.tushan_xiaoyu.read_xiaoyu_fan", return_value=None),
+                ):
                     if end_battle:
                         with self.assertRaises(NotInCombatException):
                             DefaultScheduler(combat).step()
@@ -760,8 +785,13 @@ class TestCharFactory(unittest.TestCase):
 
     def test_invalid_register(self):
         factory = CharFactory()
-        for name, cls in (("", Starborn), ((), Starborn), ("OtherName", Starborn),
-                          ("Starborn", BaseChar), ("BaseChar", BaseChar)):
+        for name, cls in (
+            ("", Starborn),
+            ((), Starborn),
+            ("OtherName", Starborn),
+            ("Starborn", BaseChar),
+            ("BaseChar", BaseChar),
+        ):
             with self.subTest(name=name, cls=cls), self.assertRaises(ValueError):
                 # ty: ignore[invalid-argument-type]  刻意传入非法非字符串名测试 ValueError
                 factory.register(name, cls)
@@ -794,8 +824,9 @@ class TestCharFactory(unittest.TestCase):
         self.assertEqual(BaseChar(combat, 0), BaseChar(combat, 0))
         self.assertNotEqual(BaseChar(combat, 0), BaseChar(combat, 1))
         self.assertNotEqual(BaseChar(combat, 0), Starborn(combat, 0))
-        self.assertTrue(SwitchPriority.NO < SwitchPriority.LOW < SwitchPriority.NORMAL
-                        < SwitchPriority.HIGH < SwitchPriority.MUST)
+        self.assertTrue(
+            SwitchPriority.NO < SwitchPriority.LOW < SwitchPriority.NORMAL < SwitchPriority.HIGH < SwitchPriority.MUST
+        )
 
 
 class TestMetadataDictionary(unittest.TestCase):
@@ -837,7 +868,8 @@ class TestMetadataDictionary(unittest.TestCase):
             folder = directory / key
             folder.mkdir(parents=True)
             (folder / "helper.py").write_text(f"tag = {key!r}", encoding="utf-8")
-            (folder / "meta.py").write_text(dedent("""\
+            (folder / "meta.py").write_text(
+                dedent("""\
                 from src.combat import BaseScheduler
                 from src.char.starborn import Starborn
                 class Opening(Starborn):
@@ -848,7 +880,9 @@ class TestMetadataDictionary(unittest.TestCase):
                         self.combat.require_char(Opening)
                         self.combat.task.events.append((tag, __name__))
                 META = {"name": "Same label", "scheduler": Rotation, "chars": (Opening, None, None)}
-            """), encoding="utf-8")
+            """),
+                encoding="utf-8",
+            )
             registry.select_plan(key)
             self.assertTrue(combat.combat_once())
         self.assertEqual([tag for tag, _ in task.events], ["first", "second"])
@@ -896,7 +930,10 @@ class TestMetadataDictionary(unittest.TestCase):
         combat.team_manager._read_slots = Mock(return_value=(TeamSlot(char_name="CustomA"), TeamSlot(), TeamSlot()))
         combat.task.hud = (True, 0, 3)
         selected = {"scheduler": DefaultScheduler, "chars": (CustomA, CustomB, None)}
-        with patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(selected)), self.assertRaises(CombatTeamError):
+        with (
+            patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(selected)),
+            self.assertRaises(CombatTeamError),
+        ):
             combat.load_chars()
 
     def test_explicit_plan_mismatch_raises_combat_team_error(self):
@@ -1033,9 +1070,9 @@ class TestMetadataDictionary(unittest.TestCase):
             combat = make_combat(meta=meta)
         for order in permutations(("Starborn", "Support", "Healer")):
             with self.subTest(order=order):
-                combat.team_manager.observe = Mock(return_value=tuple(
-                    TeamSlot(char_name=name, similarity=0.93) for name in order
-                ))
+                combat.team_manager.observe = Mock(
+                    return_value=tuple(TeamSlot(char_name=name, similarity=0.93) for name in order)
+                )
                 combat.task.hud = (True, order.index("Healer"), 3)
                 combat.task.sent_keys.clear()
                 with patch.object(BaseChar, "perform", side_effect=AssertionError("unexpected perform")):
@@ -1046,18 +1083,25 @@ class TestMetadataDictionary(unittest.TestCase):
                     char = combat.require_char(name)
                     self.assertIs(type(char), cls)
                     self.assertEqual((char.index, char.confidence), (order.index(name), 0.93))
-                self.assertEqual(combat.task.sent_keys, [
-                    str(order.index("Starborn") + 1), "e", str(order.index("Support") + 1),
-                ])
+                self.assertEqual(
+                    combat.task.sent_keys,
+                    [
+                        str(order.index("Starborn") + 1),
+                        "e",
+                        str(order.index("Support") + 1),
+                    ],
+                )
 
     def test_missing_or_ambiguous_roles_error_before_dispatch_and_can_retry(self):
         factory = Mock(side_effect=DefaultScheduler)
         combat = make_combat(meta={"scheduler": factory, "chars": (None, Starborn, None)})
         named = TeamSlot(char_name="Starborn")
         portrait = TeamSlot(template_id="26c91f8d-6b06-48bb-8740-ea7873dc117c")
-        for slots, message in (((TeamSlot(char_name="TushanXiaoyu"), TeamSlot(), TeamSlot()), "missing.*Starborn"),
-                               ((named, TeamSlot(), named), "Duplicate.*Starborn"),
-                               ((portrait, named, portrait), "Duplicate.*26c91f8d")):
+        for slots, message in (
+            ((TeamSlot(char_name="TushanXiaoyu"), TeamSlot(), TeamSlot()), "missing.*Starborn"),
+            ((named, TeamSlot(), named), "Duplicate.*Starborn"),
+            ((portrait, named, portrait), "Duplicate.*26c91f8d"),
+        ):
             with self.subTest(message=message), self.assertRaisesRegex(CombatTeamError, message):
                 combat.team_manager.observe = Mock(return_value=slots)
                 combat.combat_once(raise_if_not_found=False)
@@ -1097,13 +1141,13 @@ class TestCombatScheduling(unittest.TestCase):
     def test_result_distinguishes_a_switch_timeout_from_hud_exit(self):
         combat = make_combat()
         self.assertIsNone(combat.last_result)
-        combat.switch_char_time_out = .25
+        combat.switch_char_time_out = 0.25
         combat.task.send_key = Mock()
         with patch.object(DefaultScheduler, "run", side_effect=lambda: combat.switch_to(combat.chars[1])):
             self.assertTrue(combat.combat_once())
         self.assertIs(combat.last_result.outcome, CombatOutcome.SWITCH_TIMEOUT)
         self.assertTrue(combat.last_result.entered)
-        self.assertGreaterEqual(combat.last_result.duration, .25)
+        self.assertGreaterEqual(combat.last_result.duration, 0.25)
         self.assertIn("failed switch", combat.last_result.reason)
         with patch.object(DefaultScheduler, "step", side_effect=lambda: setattr(combat.task, "battle_visible", False)):
             self.assertTrue(combat.combat_once())
@@ -1127,11 +1171,10 @@ class TestCombatScheduling(unittest.TestCase):
                             if len(turns) == size * 3:
                                 char.task.battle_visible = False
 
-                        with (patch.object(BaseChar, "do_perform", act),
-                              patch.object(TushanXiaoyu, "do_perform", act)):
+                        with patch.object(BaseChar, "do_perform", act), patch.object(TushanXiaoyu, "do_perform", act):
                             self.assertTrue(combat.combat_once())
                         for start in range(0, len(turns), size):
-                            self.assertCountEqual(turns[start:start + size], range(size))
+                            self.assertCountEqual(turns[start : start + size], range(size))
                             self.assertEqual(turns[start + size - 1], xiaoyu_slot)
                         if opener != xiaoyu_slot:
                             self.assertEqual(turns[0], opener)
@@ -1208,9 +1251,15 @@ class TestCombatScheduling(unittest.TestCase):
         self.assertTrue(combat.in_combat())
         first, target = combat.chars
         target.wait_switch = Mock(side_effect=[True, False])
-        combat.team_manager.team_state = Mock(side_effect=[
-            (True, 0, 2), (True, 0, 2), (False, -1, 0), (True, 1, 2), (True, 1, 2),
-        ])
+        combat.team_manager.team_state = Mock(
+            side_effect=[
+                (True, 0, 2),
+                (True, 0, 2),
+                (False, -1, 0),
+                (True, 1, 2),
+                (True, 1, 2),
+            ]
+        )
         observed = []
         clock = combat.state.clock
         before_switch = clock.now
@@ -1360,7 +1409,11 @@ class TestCombatScheduling(unittest.TestCase):
         factory = Mock()
         combat = make_combat(meta=META | {"scheduler": factory})
         factory.side_effect = [None, DefaultScheduler(make_combat()), RuntimeError("construction failed")]
-        for error, message in ((TypeError, "BaseScheduler"), (ValueError, "bound"), (RuntimeError, "construction failed")):
+        for error, message in (
+            (TypeError, "BaseScheduler"),
+            (ValueError, "bound"),
+            (RuntimeError, "construction failed"),
+        ):
             with self.subTest(error=error):
                 with self.assertRaisesRegex(error, message):
                     combat.combat_once()
@@ -1403,9 +1456,11 @@ class TestCombatScheduling(unittest.TestCase):
         self.assertIsNone(combat.scheduler)
 
     def test_errors_clear_shared_state_and_restore_host_without_normal_end_hook(self):
-        for error, expected in ((TaskDisabledException(), CombatOutcome.TASK_DISABLED),
-                                (CharDeadException("char died"), CombatOutcome.CHAR_DEAD),
-                                (RuntimeError("action failed"), CombatOutcome.INTERRUPTED)):
+        for error, expected in (
+            (TaskDisabledException(), CombatOutcome.TASK_DISABLED),
+            (CharDeadException("char died"), CombatOutcome.CHAR_DEAD),
+            (RuntimeError("action failed"), CombatOutcome.INTERRUPTED),
+        ):
             with self.subTest(error=type(error)):
                 combat = make_combat()
                 combat.task.sleep_check_interval = 0.75

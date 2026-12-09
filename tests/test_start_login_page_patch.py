@@ -113,8 +113,18 @@ class TestStartLoginPagePatch(unittest.TestCase):
         return controller, device_manager, communicate, exit_event
 
     def test_launch_refocuses_for_first_frame_and_retries_interrupted_login_capture(self):
-        window = Mock(hwnd=73, top_hwnd=73, pos_valid=True, exists=True, x=0, y=0,
-                      real_x_offset=0, real_y_offset=0, real_width=1920, real_height=1080)
+        window = Mock(
+            hwnd=73,
+            top_hwnd=73,
+            pos_valid=True,
+            exists=True,
+            x=0,
+            y=0,
+            real_x_offset=0,
+            real_y_offset=0,
+            real_width=1920,
+            real_height=1080,
+        )
         front, minimized = 12, True
         reads = 0
         stale_login = _load_login_source_frame()
@@ -143,7 +153,10 @@ class TestStartLoginPagePatch(unittest.TestCase):
         # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         features = Mock(wraps=FeatureSet(debug=False, coco_json=None, **config["template_matching"]))
         controller, _, _, exit_event = self._build_controller_env(
-            connected=False, capture_method=method, feature_set=features, mock_ready=False,
+            connected=False,
+            capture_method=method,
+            feature_set=features,
+            mock_ready=False,
         )
         method.exit_event = exit_event
         with (
@@ -173,7 +186,10 @@ class TestStartLoginPagePatch(unittest.TestCase):
         # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         controller, _, _, _ = self._build_controller_env(
-            connected=False, capture_method=method, feature_set=features, mock_ready=False,
+            connected=False,
+            capture_method=method,
+            feature_set=features,
+            mock_ready=False,
         )
         with (
             patch.object(game_window.win32gui, "IsIconic", side_effect=lambda _: state.minimized),
@@ -193,7 +209,9 @@ class TestStartLoginPagePatch(unittest.TestCase):
         with (
             patch.object(game_window.win32gui, "GetForegroundWindow", return_value=12),
             patch.object(game_window.win32gui, "IsWindow", return_value=True),
-            patch.object(game_window, "active_and_send_mouse_delta", side_effect=lambda *a, **kw: controller.cancel_start()),
+            patch.object(
+                game_window, "active_and_send_mouse_delta", side_effect=lambda *a, **kw: controller.cancel_start()
+            ),
         ):
             self.assertFalse(controller.start_device())
         method.get_frame.assert_not_called()

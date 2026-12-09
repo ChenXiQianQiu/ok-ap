@@ -82,7 +82,7 @@ class TestTemplateSources(unittest.TestCase):
 
                 if name in ("interact_mining", "interact_logging"):
                     # 野外提示上方应保留场景，防止把裁片补纯色当作源图。
-                    scene = frame[:top // 2]
+                    scene = frame[: top // 2]
                     self.assertTrue(np.any(scene != scene[0, 0]))
 
         self.assertEqual({path.name for path in export_dir.iterdir()}, expected_files)

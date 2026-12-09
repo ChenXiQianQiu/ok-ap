@@ -147,9 +147,15 @@ def build_summary_lines(task, summary_info: dict) -> list[str]:
             )
 
         lines.append(
-            _tr("清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}").format(
-                total=total, success=len(success), failed=len(failed), aborted=len(aborted),
-                skipped=len(skipped), pending=len(pending)
+            _tr(
+                "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+            ).format(
+                total=total,
+                success=len(success),
+                failed=len(failed),
+                aborted=len(aborted),
+                skipped=len(skipped),
+                pending=len(pending),
             )
         )
         lines.append("")

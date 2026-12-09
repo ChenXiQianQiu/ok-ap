@@ -85,9 +85,13 @@ class PatrolSubroute:
 
 
 def _parse_subroute(doc, *, allow_name=True):
-    if (not isinstance(doc, dict)
-            or type(doc.get("area")) is not int or doc["area"] not in map_catalog()
-            or type(doc.get("waypoint")) is not int or not isinstance(doc.get("points"), list)):
+    if (
+        not isinstance(doc, dict)
+        or type(doc.get("area")) is not int
+        or doc["area"] not in map_catalog()
+        or type(doc.get("waypoint")) is not int
+        or not isinstance(doc.get("points"), list)
+    ):
         raise ValueError("Invalid patrol subroute")
     name = doc.get("name", "") if allow_name else ""
     if not isinstance(name, str):
@@ -100,9 +104,13 @@ def _parse_subroute(doc, *, allow_name=True):
     projection = area.projection
     points = []
     for index, row in enumerate(doc["points"], 1):
-        if (not isinstance(row, dict) or not isinstance(row.get("options", {}), dict)
-                or not all(type(n) in (int, float) and -1e9 < n < 1e9
-                           for n in (row.get("x"), row.get("z"), row.get("height", 0)))):
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("options", {}), dict)
+            or not all(
+                type(n) in (int, float) and -1e9 < n < 1e9 for n in (row.get("x"), row.get("z"), row.get("height", 0))
+            )
+        ):
             raise ValueError(f"Invalid patrol point {index}")
         point = PatrolPoint(row["x"], row["z"], row.get("height", 0), row.get("options", {}))
         x, y = projection.world_to_pixel(*point.xz)
@@ -146,8 +154,16 @@ class Patrol:
         if not subs:
             raise ValueError("Patrol needs at least one subroute")
         first = subs[0]
-        return cls(directory, name, first.area_id, first.waypoint_id, (),
-                   {} if options is None else options, first.start_height, _subroutes=subs)
+        return cls(
+            directory,
+            name,
+            first.area_id,
+            first.waypoint_id,
+            (),
+            {} if options is None else options,
+            first.start_height,
+            _subroutes=subs,
+        )
 
     @property
     def is_multi(self):
@@ -196,8 +212,14 @@ class Patrol:
 
     def document(self):
         if self._subroutes is None:
-            doc = {"version": 1, "name": self.name, "area": self.area_id, "waypoint": self.waypoint_id,
-                   "points": [asdict(p) for p in self.points], "options": self.options}
+            doc = {
+                "version": 1,
+                "name": self.name,
+                "area": self.area_id,
+                "waypoint": self.waypoint_id,
+                "points": [asdict(p) for p in self.points],
+                "options": self.options,
+            }
             if self.start_height is not None:
                 doc["start_height"] = self.start_height
             return doc
@@ -211,8 +233,13 @@ class Patrol:
     @classmethod
     def parse(cls, directory, data):
         doc = json.loads(data)
-        if (not isinstance(doc, dict) or type(doc.get("version")) is not int or doc["version"] != 1
-                or not isinstance(doc.get("name"), str) or not doc["name"].strip()):
+        if (
+            not isinstance(doc, dict)
+            or type(doc.get("version")) is not int
+            or doc["version"] != 1
+            or not isinstance(doc.get("name"), str)
+            or not doc["name"].strip()
+        ):
             raise ValueError("Invalid patrol.json")
         options = _validate_options(doc.get("options", {}))
         if "subroutes" in doc:
@@ -296,7 +323,9 @@ class PatrolStore:
                     raise TypeError(f"Unexpected patrol update fields with subroutes: {', '.join(changes)}")
                 updated = Patrol.of(plan.directory, name, subroutes, options)
             else:
-                if plan.is_multi and any(key in changes for key in ("area_id", "waypoint_id", "points", "start_height")):
+                if plan.is_multi and any(
+                    key in changes for key in ("area_id", "waypoint_id", "points", "start_height")
+                ):
                     raise ValueError("Pass subroutes when editing a multi-subroute patrol")
                 updated = replace(plan, **changes)
             return self._write(updated)
@@ -310,14 +339,16 @@ class PatrolStore:
             if not source.runnable:
                 raise ValueError(f"Patrol {source.name!r} has an empty subroute")
             for sub in source.subroutes:
-                collected.append(PatrolSubroute(
-                    sub.area_id,
-                    sub.waypoint_id,
-                    sub.points,
-                    sub.name or source.name,
-                    {**source.options, **sub.options},
-                    sub.start_height,
-                ))
+                collected.append(
+                    PatrolSubroute(
+                        sub.area_id,
+                        sub.waypoint_id,
+                        sub.points,
+                        sub.name or source.name,
+                        {**source.options, **sub.options},
+                        sub.start_height,
+                    )
+                )
         return tuple(collected)
 
     def merge(self, name, source_keys, *, options=None):

@@ -134,7 +134,7 @@ def make_bottom_left_black(frame: np.ndarray) -> np.ndarray:  # 可选. 某些�
     try:
         height, width = frame.shape[:2]
         for box in blur_area(width, height):
-            frame[box.y:box.y + box.height, box.x:box.x + box.width] = 0
+            frame[box.y : box.y + box.height, box.x : box.x + box.width] = 0
 
         return frame
     except Exception as e:
@@ -156,22 +156,22 @@ config: AppConfig = {
     "wait_until_before_delay": 0,
     "wait_until_check_delay": 0,
     "wait_until_settle_time": 0,  # 调用 wait_until时候, 在第一次满足条件的时候, 会等待再次检测, 以避免某些滑动动画没到预定位置就在动画路径中被检测到
-    'ocr': {
-        'default': {
-            'lib': 'onnxocr',
-            'params': {'use_openvino': True, 'use_npu': True},
+    "ocr": {
+        "default": {
+            "lib": "onnxocr",
+            "params": {"use_openvino": True, "use_npu": True},
         },
     },
-    'item_map': {
+    "item_map": {
         # 物品地图数据的相对路径（如有）
-        'summary_json': os.path.join('assets', 'items', 'map', 'summary.json'),
-        'item_names_json': os.path.join('assets', 'items', 'map', 'item_names.json'),
+        "summary_json": os.path.join("assets", "items", "map", "summary.json"),
+        "item_names_json": os.path.join("assets", "items", "map", "item_names.json"),
     },
     "windows": {  # Windows游戏请填写此设置
         "exe": ["AzurPromilia.exe", "AzurPromiliaJP.exe"],  # 蓝色星原：旅谣 国服 / 日服
         "launch_arguments": _windows_launch_arguments,
         "start_method": "os.startfile",
-        'hwnd_class': 'UnityWndClass',  # 增加重名检查准确度
+        "hwnd_class": "UnityWndClass",  # 增加重名检查准确度
         # GUI 需要可迭代配置；设备管理器需要类对象，使用包装器同时满足两者。
         "interaction": [GameInteraction],
         # 部分游戏支持 PostMessage:可后台点击, 极少游戏支持 ForegroundPostMessage:前台使用PostMessage Pynput/PyDirect:仅支持前台使用

@@ -47,7 +47,8 @@ class BaseScheduler(ABC):
         if any(not sub.points for sub in subroutes):
             raise RouteNavigationError(
                 self.task.tr("请先为每条子路线录制至少一个途径点。")
-                if len(subroutes) > 1 else self.task.tr("请先录制至少一个途径点。")
+                if len(subroutes) > 1
+                else self.task.tr("请先录制至少一个途径点。")
             )
         if isinstance(self.route, Route):
             self._segments = tuple(sub.segment(i) for sub in subroutes for i in range(len(sub.points)))

@@ -118,7 +118,9 @@ def install_child_session_patch() -> None:
         def _launch_game_in_child_session(tab, session_id: int) -> None:
             path = _resolve_game_exe_path(tab)
             if not path:
-                logger.info(f"child session {session_id} ready, but game exe path is not configured; skipping auto-launch")
+                logger.info(
+                    f"child session {session_id} ready, but game exe path is not configured; skipping auto-launch"
+                )
                 return
             args = child_session_launch_arguments(getattr(tab, "app_config", None), include_dx11=True)
             window_spec = host.window_spec(getattr(tab, "windows_config", None) or {})

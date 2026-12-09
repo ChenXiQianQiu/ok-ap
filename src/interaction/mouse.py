@@ -41,10 +41,10 @@ def _window_input(native):
 
 @_window_input
 def smooth_drag(
-        hwnd,
-        start,
-        end,
-        duration=0.12,
+    hwnd,
+    start,
+    end,
+    duration=0.12,
 ):
     """
     平滑拖动鼠标（保持按下状态）。
@@ -84,12 +84,12 @@ def _safe_print(message):
 
 
 def calc_direction_step(
-        from_pos,
-        to_pos,
-        max_step=100,
-        min_step=5,
-        slow_radius=200,
-        deadzone=8,
+    from_pos,
+    to_pos,
+    max_step=100,
+    min_step=5,
+    slow_radius=200,
+    deadzone=8,
 ):
     """
     平滑版移动计算
@@ -109,11 +109,7 @@ def calc_direction_step(
         return 0, 0
 
     # 指数减速
-    step = min_step + (
-        max_step - min_step
-    ) * (
-        1 - math.exp(-dist / slow_radius)
-    )
+    step = min_step + (max_step - min_step) * (1 - math.exp(-dist / slow_radius))
 
     step = min(step, max_step)
 
@@ -121,6 +117,7 @@ def calc_direction_step(
     dy = round(dy_raw / dist * step)
 
     return dx, dy
+
 
 @_window_input
 def click_down(hwnd, x, y, key="left"):
@@ -142,6 +139,7 @@ def click_down(hwnd, x, y, key="left"):
     elif key == "right":
         user32.mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0)
 
+
 @_window_input
 def click_up(hwnd, key="left"):
     """
@@ -156,16 +154,17 @@ def click_up(hwnd, key="left"):
     elif key == "right":
         user32.mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
 
+
 # ===== device control =====
 @_window_input
 def active_and_send_mouse_delta(
-        hwnd,
-        dx=1,
-        dy=1,
-        activate=True,
-        only_activate=False,
-        delay=0.005,
-        steps=5,
+    hwnd,
+    dx=1,
+    dy=1,
+    activate=True,
+    only_activate=False,
+    delay=0.005,
+    steps=5,
 ) -> bool:
     """
     激活指定窗口并发送相对鼠标移动。
@@ -201,7 +200,6 @@ def active_and_send_mouse_delta(
 
             # 如果当前窗口不是目标窗口
             if current_hwnd != hwnd:
-
                 # 如果窗口最小化，先恢复
                 if win32gui.IsIconic(hwnd):
                     win32gui.ShowWindow(hwnd, 9)  # SW_RESTORE
@@ -254,7 +252,6 @@ def active_and_send_mouse_delta(
 
     # 只激活窗口不发送鼠标移动
     if not only_activate:
-
         abs_steps = max(1, steps)
 
         base_dx = dx // abs_steps
@@ -264,7 +261,6 @@ def active_and_send_mouse_delta(
         remain_dy = dy % abs_steps
 
         for _i in range(abs_steps):
-
             move_dx = base_dx
             move_dy = base_dy
 

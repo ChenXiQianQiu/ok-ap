@@ -59,8 +59,13 @@ class _RouteSignals(QObject):
 
 class _NewRouteDialog(Dialog):
     def __init__(self, page):
-        super().__init__(page, page.tr("新建路线"), page.tr("请先在游戏中站到起始传送点旁。"),
-                         ok_text=page.tr("创建路线"), cancel_text=page.tr("取消"))
+        super().__init__(
+            page,
+            page.tr("新建路线"),
+            page.tr("请先在游戏中站到起始传送点旁。"),
+            ok_text=page.tr("创建路线"),
+            cancel_text=page.tr("取消"),
+        )
         self.name_edit = QLineEdit()
         self.name_edit.setAccessibleName(page.tr("路线名称"))
         self.body.addWidget(Label(page.tr("路线名称")))
@@ -81,8 +86,13 @@ class _NewRouteDialog(Dialog):
 
 class _NewSubrouteDialog(Dialog):
     def __init__(self, page):
-        super().__init__(page, page.tr("新增子路线"), page.tr("请先在游戏中站到新子路线的起始传送点旁。"),
-                         ok_text=page.tr("添加子路线"), cancel_text=page.tr("取消"))
+        super().__init__(
+            page,
+            page.tr("新增子路线"),
+            page.tr("请先在游戏中站到新子路线的起始传送点旁。"),
+            ok_text=page.tr("添加子路线"),
+            cancel_text=page.tr("取消"),
+        )
         self.name_edit = QLineEdit()
         self.name_edit.setAccessibleName(page.tr("子路线名称"))
         self.name_edit.setPlaceholderText(page.tr("可选，留空使用传送点名称"))
@@ -270,8 +280,13 @@ class RouteTab(CustomTab):
         self.config_error.setTextFormat(Qt.TextFormat.PlainText)
         self.config_error.hide()
         self.add_widget(self.config_error)
-        self.add_widget(Label(self.tr("站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"),
-                              "secondary", word_wrap=True))
+        self.add_widget(
+            Label(
+                self.tr("站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"),
+                "secondary",
+                word_wrap=True,
+            )
+        )
         self.segments = QListWidget()
         self.segments.setAccessibleName(self.tr("途径点"))
         self.segments.currentRowChanged.connect(self._buttons)
@@ -293,8 +308,11 @@ class RouteTab(CustomTab):
         self.delete.clicked.connect(self._delete_route)
         line.addWidget(self.delete)
         self.addLayout(line)
-        self.add_widget(Label(self.tr("录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"),
-                              "secondary", word_wrap=True))
+        self.add_widget(
+            Label(
+                self.tr("录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"), "secondary", word_wrap=True
+            )
+        )
         controls = QHBoxLayout()
         self.save = Button(self.tr("结束并保存"), variant="primary")
         self.cancel = Button(self.tr("取消"))
@@ -373,8 +391,13 @@ class RouteTab(CustomTab):
     def changeEvent(self, event):
         super().changeEvent(event)
         # Returning from an external editor should pick up new types and syntax fixes.
-        if (event.type() == QEvent.Type.ActivationChange and self.isVisible() and self.isActiveWindow()
-                and self.route and self.phase == "idle"):
+        if (
+            event.type() == QEvent.Type.ActivationChange
+            and self.isVisible()
+            and self.isActiveWindow()
+            and self.route
+            and self.phase == "idle"
+        ):
             self._show_types()
             self._buttons()
 
@@ -391,8 +414,9 @@ class RouteTab(CustomTab):
         try:
             self.type_labels = route_labels(route)
         except (OSError, ValueError, SyntaxError) as exc:
-            self.config_error.setText(self.tr("无法加载 {path}。请检查路线配置。{error}").format(
-                path=route.meta_file, error=exc))
+            self.config_error.setText(
+                self.tr("无法加载 {path}。请检查路线配置。{error}").format(path=route.meta_file, error=exc)
+            )
             self.config_error.show()
 
         area = map_catalog()[sub.area_id]
@@ -413,7 +437,8 @@ class RouteTab(CustomTab):
         text = f"{label} ({x:.1f}, {z:.1f})"
         if len(route.subroutes) > 1:
             text += "  ·  " + self.tr("{count} 条子路线 · 共 {points} 段").format(
-                count=len(route.subroutes), points=len(route.points))
+                count=len(route.subroutes), points=len(route.points)
+            )
         self.origin.setText(text)
 
     def _select(self, *_args, subroute=0):
@@ -447,8 +472,7 @@ class RouteTab(CustomTab):
         if sub is not None:
             for number, point in enumerate(sub.points, 1):
                 x, z = point.xz
-                self.segments.addItem(self.tr("途径点 {number}（{x:.1f}, {z:.1f}）")
-                                      .format(number=number, x=x, z=z))
+                self.segments.addItem(self.tr("途径点 {number}（{x:.1f}, {z:.1f}）").format(number=number, x=x, z=z))
         self._show_types()
         if self.segments.count():
             self.segments.setCurrentRow(self.segments.count() - 1)
@@ -519,8 +543,12 @@ class RouteTab(CustomTab):
         # The scheduler finishes any in-progress trigger check before starting the route.
         if self._running_selection(task):
             stop_task(task)
-        elif (self._busy(task) or executor.current_job or executor.exclusive_owner
-              or executor.current_task in executor.onetime_tasks):
+        elif (
+            self._busy(task)
+            or executor.current_job
+            or executor.exclusive_owner
+            or executor.current_task in executor.onetime_tasks
+        ):
             self.message.setText(self.tr("请先停止正在运行的任务。"))
         elif self.route.type_id in self.type_labels:
             self.message.clear()
@@ -536,8 +564,14 @@ class RouteTab(CustomTab):
         if route is None or self.job is not None:
             return
         key = route.directory.name
-        dialog = Dialog(self, self.tr("删除路线"), self.tr("将「{name}」和已录制的全部路段移到回收站？").format(name=route.name),
-                        ok_text=self.tr("删除路线"), cancel_text=self.tr("取消"), danger=True)
+        dialog = Dialog(
+            self,
+            self.tr("删除路线"),
+            self.tr("将「{name}」和已录制的全部路段移到回收站？").format(name=route.name),
+            ok_text=self.tr("删除路线"),
+            cancel_text=self.tr("取消"),
+            danger=True,
+        )
         try:
             if not dialog.exec():
                 return
@@ -605,8 +639,12 @@ class RouteTab(CustomTab):
         if self.control:
             self.destroyed.disconnect(self.control.cancel.set)
         self.job = self.control = None
-        added_subroute = bool(result and self.route and result.directory == self.route.directory
-                              and len(result.subroutes) > len(self.route.subroutes))
+        added_subroute = bool(
+            result
+            and self.route
+            and result.directory == self.route.directory
+            and len(result.subroutes) > len(self.route.subroutes)
+        )
         if isinstance(error, RoutePause):
             text = str(error)
         elif isinstance(error, (TaskDisabledException, CancelledError)):
@@ -649,7 +687,9 @@ class RouteTab(CustomTab):
                 if route.runnable:
                     area_names = "、".join(self.tr(map_catalog()[a].name) for a in route.areas)
                     suffix = (
-                        self.tr("{count} 条子路线 · {points} 段").format(count=len(route.subroutes), points=len(route.points))
+                        self.tr("{count} 条子路线 · {points} 段").format(
+                            count=len(route.subroutes), points=len(route.points)
+                        )
                         if len(route.subroutes) > 1
                         else self.tr("{points} 段").format(points=len(route.points))
                     )
@@ -667,8 +707,10 @@ class RouteTab(CustomTab):
             type_id = dialog.route_type.currentData()
         finally:
             dialog.deleteLater()
-        self._launch(lambda task, control: task.create_route(name, type_id, self.store, control=control),
-                     self.tr("正在读取初始传送点…"))
+        self._launch(
+            lambda task, control: task.create_route(name, type_id, self.store, control=control),
+            self.tr("正在读取初始传送点…"),
+        )
 
     def _new_subroute(self):
         route = self.route
@@ -681,8 +723,10 @@ class RouteTab(CustomTab):
             name = dialog.name_edit.text().strip()
         finally:
             dialog.deleteLater()
-        self._launch(lambda task, control: task.add_subroute(route, name=name, store=self.store, control=control),
-                     self.tr("正在读取初始传送点…"))
+        self._launch(
+            lambda task, control: task.add_subroute(route, name=name, store=self.store, control=control),
+            self.tr("正在读取初始传送点…"),
+        )
 
     def _merge(self):
         if self.phase != "idle" or self._busy(self.route_task):
@@ -766,8 +810,13 @@ class RouteTab(CustomTab):
         sub = self._current_subroute()
         if self.route is None or sub is None or self.phase != "idle" or self._busy(self.route_task):
             return
-        dialog = Dialog(self, self.tr("重命名子路线"), self.tr("留空使用传送点名称。"),
-                        ok_text=self.tr("保存"), cancel_text=self.tr("取消"))
+        dialog = Dialog(
+            self,
+            self.tr("重命名子路线"),
+            self.tr("留空使用传送点名称。"),
+            ok_text=self.tr("保存"),
+            cancel_text=self.tr("取消"),
+        )
         field = QLineEdit(sub.name)
         field.selectAll()
         dialog.body.addWidget(field)

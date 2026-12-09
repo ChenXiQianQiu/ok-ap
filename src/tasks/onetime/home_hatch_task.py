@@ -33,10 +33,12 @@ class HomeHatchTask(HomeBuildingTask):
         Returns:
             bool: 已进入详情页时为 True。
         """
-        return bool(self.find_one(
-            FeatureList.tutorial_close,
-            box=self.box_of_screen(0.63, 0.79, 0.69, 0.89),
-        ))
+        return bool(
+            self.find_one(
+                FeatureList.tutorial_close,
+                box=self.box_of_screen(0.63, 0.79, 0.69, 0.89),
+            )
+        )
 
     def process_building(self) -> None:
         """领取当前孵化柱中已完成的奇波，最多领取四次。"""
@@ -58,7 +60,9 @@ class HomeHatchTask(HomeBuildingTask):
                 time_out=10,
                 raise_if_not_found=True,
                 post_action=lambda: self.wait_click_feature(
-                    FeatureList.home_hatch_collect, box=claim_area, time_out=1,
+                    FeatureList.home_hatch_collect,
+                    box=claim_area,
+                    time_out=1,
                     raise_if_not_found=False,
                 ),
             )

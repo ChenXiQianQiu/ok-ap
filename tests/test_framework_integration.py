@@ -87,7 +87,8 @@ class TestFrameworkIntegration(unittest.TestCase):
     def test_running_collection_blacklists_can_be_viewed_and_edited_only_when_unlocked(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         with (
-            TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder),
+            TemporaryDirectory() as folder,
+            patch.object(Config, "config_folder", folder),
             patch.object(config_form, "config_editor", config_form.config_editor),
             patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False),
             patch.object(TaskDetail, "refresh", TaskDetail.refresh),
@@ -198,8 +199,9 @@ class TestFrameworkIntegration(unittest.TestCase):
                             with self.subTest(exe_name=exe_name, dx11=dx11):
                                 global_config.get_config.return_value = {"Launch with DX11": dx11}
                                 self.assertTrue(controller.start_device())
-                                launch.assert_called_with(str(exe), "open", prefix + "-start=azurpromilia_launcher",
-                                                          directory, 5)
+                                launch.assert_called_with(
+                                    str(exe), "open", prefix + "-start=azurpromilia_launcher", directory, 5
+                                )
 
     def test_find_game_hwnd_matches_cn_and_jp_clients(self):
         windows_by_case = (
@@ -362,7 +364,10 @@ class TestFrameworkIntegration(unittest.TestCase):
             self.assertEqual(editor.button.text(), "夏露露村")
             self.assertEqual(task.config[key], "100000/1000100")
             position = SimpleNamespace(map_name="夏露露村", x=-19.91, z=-56.41, heading_deg=106)
-            with patch.object(task, "teleport_to", return_value=position) as travel, patch.object(task, "log_info") as log:
+            with (
+                patch.object(task, "teleport_to", return_value=position) as travel,
+                patch.object(task, "log_info") as log,
+            ):
                 task.run()
                 travel.assert_called_once_with(100000, 1000100)
                 message = log.call_args.args[0]

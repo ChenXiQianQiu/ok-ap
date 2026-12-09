@@ -22,9 +22,13 @@ class RunRouteTask(BaseRouteTask):
         self.description = self.tr("按队列顺序运行已录制的路线，同一条路线可以多次添加。")
         self.default_config = {self.route_config_key: [], self.repeat_config_key: False}
         self.config_description = {self.repeat_config_key: "全部路线完成后，从第一条重新开始。"}
-        self.config_type = {self.route_config_key: {
-            "type": "route_queue", "options_provider": self.route_choices, "repeat_key": self.repeat_config_key,
-        }}
+        self.config_type = {
+            self.route_config_key: {
+                "type": "route_queue",
+                "options_provider": self.route_choices,
+                "repeat_key": self.repeat_config_key,
+            }
+        }
 
     def route_choices(self):
         choices = {}
@@ -67,8 +71,11 @@ class RunRouteTask(BaseRouteTask):
             try:
                 route = route_store.load(key)
             except (OSError, ValueError, KeyError) as exc:
-                raise RouteNavigationError(self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
-                    number=position, route=key, error=exc)) from exc
+                raise RouteNavigationError(
+                    self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
+                        number=position, route=key, error=exc
+                    )
+                ) from exc
             self.info_set(self.tr("轮次"), cycle)
             self.info_set(self.tr("路线"), f"{position}/{len(queue)} · {route.name}")
             self.run_route(route)

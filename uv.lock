@@ -920,7 +920,7 @@ dev = [
     { name = "pycryptodome", specifier = ">=3.20,<4" },
     { name = "pypinyin", specifier = ">=0.55,<1" },
     { name = "pyyaml", specifier = ">=6.0,<7" },
-    { name = "ruff", specifier = ">=0.16,<1" },
+    { name = "ruff", specifier = "==0.16.7" },
     { name = "ty", specifier = ">=1.2.0" },
     { name = "types-pywin32", specifier = ">=312.0.0.20261202" },
     { name = "unitypy", specifier = ">=1.25,<2" },

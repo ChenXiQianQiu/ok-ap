@@ -90,7 +90,7 @@ pos = self.get_player_position()
 print(pos.area_id, pos.map_name, pos.x, pos.z, pos.heading_deg)
 
 arrival = self.teleport_to(100000, 1000001)  # 新芽山谷，狼嚎平原·星脉节点
-view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地图打开
+view = self.open_region_map(101000)  # 保持弗利斯城邦的区域地图打开
 ```
 
 定位会从主界面按 M 打开玩家所在区域，配准可见地形，读取金色箭头，连续两帧一致后回到主界面。
@@ -844,11 +844,11 @@ Good / Normal / Miss / Wrong 全部为 0，总完成度 99.86%；另用 WGC 实�
 ```python
 from src.image.treasure_band_detector import TreasureBandDetector
 
-detector = TreasureBandDetector()                 # 复用实例，不要逐帧新建
+detector = TreasureBandDetector()  # 复用实例，不要逐帧新建
 roi = self.box_of_screen(0.6797, 0.2324, 0.7021, 0.7778)
 
-bands = detector.find(frame, roi)                 # 命中，按 Y 升序
-results = detector.analyze(frame, roi)            # 全部连通域，含被过滤项与原因
+bands = detector.find(frame, roi)  # 命中，按 Y 升序
+results = detector.analyze(frame, roi)  # 全部连通域，含被过滤项与原因
 # 返回示例：[(286, 391), (552, 605), (672, 725)]
 detector.y_ranges(bands)
 TreasureBandDetector.hit_by_center_y(bands, 580)  # 钥匙 center_y 落在哪条带
@@ -914,19 +914,23 @@ WAIT_TREASURE ──宝箱、钥匙和条带可见──> CALIBRATING_BANDS ─�
 
 ```python
 box = self.box_of_screen(0.575, 0.61, 0.64, 0.64)
-if result := self.find_button(box):      # 默认 = 深灰底 + 亮色文字
-    self.click(result)                   # 结果可直接点击
+if result := self.find_button(box):  # 默认 = 深灰底 + 亮色文字
+    self.click(result)  # 结果可直接点击
 
 # 直接传颜色
 self.find_button(box, text_hsv=((0, 0, 170), (180, 100, 255)))
-self.find_button(box, text_hsv=((0, 0, 0), (180, 255, 90)),
-                      backdrop_hsv=((0, 0, 170), (180, 80, 255)))
+self.find_button(
+    box,
+    text_hsv=((0, 0, 0), (180, 255, 90)),
+    backdrop_hsv=((0, 0, 170), (180, 80, 255)),
+)
 
 # 或封装成语义常量复用
 from src.image.button_detector import ButtonThresholds
+
 SKIP_BUTTON = ButtonThresholds.for_button(
-    ((0, 0, 170), (180, 100, 255)),   # 文字：亮色
-    ((0, 0, 30), (180, 80, 110)),     # 底色：深灰
+    ((0, 0, 170), (180, 100, 255)),  # 文字：亮色
+    ((0, 0, 30), (180, 80, 110)),  # 底色：深灰
     name="skip_button",
 )
 self.find_button(box, thresholds=SKIP_BUTTON)
@@ -975,10 +979,12 @@ from src.data.feature_list import FeatureList
 
 # A≠C：看到宝箱图标 → 点击 → 等解锁界面出现
 self.wait_action_result(
-    condition=TemplateDetector(FeatureList.treasure_icon),   # A 前置条件
-    action=lambda hit: self.click(hit.box),                  # 主 Action
-    expect=TemplateDetector(FeatureList.unlock_ui),          # C 预期结果
-    time_out=5, expect_time_out=1.5, max_attempts=2,
+    condition=TemplateDetector(FeatureList.treasure_icon),  # A 前置条件
+    action=lambda hit: self.click(hit.box),  # 主 Action
+    expect=TemplateDetector(FeatureList.unlock_ui),  # C 预期结果
+    time_out=5,
+    expect_time_out=1.5,
+    max_attempts=2,
 )
 ```
 
@@ -1088,11 +1094,11 @@ hit = self.wait_expectation(TemplateDetector(FeatureList.main_ui), time_out=2.0)
 ```python
 from src.image.glow_target_detector import GlowTargetDetector
 
-detector = GlowTargetDetector()                    # 复用实例，不要逐帧新建
+detector = GlowTargetDetector()  # 复用实例，不要逐帧新建
 roi = self.box_of_screen(0.4724, 0.4426, 0.5365, 0.5611)
 
-result = detector.analyze(frame, roi)              # 含残差 / 半径 / 厚度 / 未命中原因
-box = detector.find(frame, roi)                    # 命中的帧坐标 Box，可直接 click()
+result = detector.analyze(frame, roi)  # 含残差 / 半径 / 厚度 / 未命中原因
+box = detector.find(frame, roi)  # 命中的帧坐标 Box，可直接 click()
 ```
 
 两个容易踩的点：
@@ -1206,7 +1212,7 @@ python tools/task_i18n_helper.py scan --task src/tasks/onetime/daily_task.py
 
 ```bash
 # 重新生成 src/data/lang/_lang_typed.py 类型桩
-python tools/gen_lang_stubs.py
+uv run --locked python tools/gen_lang_stubs.py
 
 # 补全 assets/lang/*.json 缺失语言（--dry-run 可预览）
 python scripts/lang_fill_missing.py

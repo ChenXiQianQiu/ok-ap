@@ -172,8 +172,11 @@ class _SprintInput:
             now = monotonic()
             if now >= hold.next_at(count):
                 source = hold.next_key(
-                    count, now, self.task.interval_ms(SPRINT_GAP) / 1000,
-                    self.task.interval_ms(SWITCH_GAP) / 1000, self.task.sprint_after_switch(),
+                    count,
+                    now,
+                    self.task.interval_ms(SPRINT_GAP) / 1000,
+                    self.task.interval_ms(SWITCH_GAP) / 1000,
+                    self.task.sprint_after_switch(),
                 )
                 if not self._can_send(hold):
                     return
