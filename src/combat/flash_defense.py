@@ -11,6 +11,7 @@ from ok.task.exceptions import HotkeyConfigException
 from src.combat.combat_events import CombatEvent, InterruptKind
 from src.combat.flash_response import FlashDefenseMonitor, FlashResponse
 from src.image.combat_flash import read_combat_flash
+from src.interaction.child_session import is_child_session_window
 
 if TYPE_CHECKING:
     from src.combat.combat import Combat
@@ -54,6 +55,8 @@ class CombatFlashDefense:
     def _is_game_foreground(self) -> bool:
         interaction = self.task.executor.interaction
         window = getattr(interaction, "hwnd_window", None)
+        if window is not None and is_child_session_window(window):
+            return bool(window.exists and window.is_foreground())
         foreground = win32gui.GetForegroundWindow()
         return bool(window and foreground and foreground in (window.hwnd, getattr(window, "top_hwnd", None)))
 

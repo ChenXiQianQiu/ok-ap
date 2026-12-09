@@ -25,15 +25,21 @@ from src.image.button_detector import (
     ButtonDetector,
     ButtonThresholds,
 )
+from src.interaction.child_session import (
+    child_session_window_id,
+    is_child_session_interaction,
+    is_child_session_window,
+)
 from src.interaction.key import move_keys as send_move_keys
 from src.interaction.mouse import (
     active_and_send_mouse_delta as send_mouse_delta,
 )
 from src.interaction.mouse import (
-    move_to_target_once as move_to_target_once_impl,
+    calc_direction_step,
+    smooth_drag,
 )
 from src.interaction.mouse import (
-    smooth_drag,
+    move_to_target_once as move_to_target_once_impl,
 )
 from src.yolo.loader import YoloModelLoader
 
@@ -96,10 +102,17 @@ class RuntimeMixin(TaskMixinBase):
 
     # ── 坐标 / 窗口 ────────────────────────────────────
 
+    def _child_session_interaction(self):
+        executor = getattr(self, "executor", None)
+        interaction = getattr(executor, "interaction", None)
+        if is_child_session_interaction(interaction) or is_child_session_window(getattr(self, "hwnd", None)):
+            return interaction
+        return None
+
     def can_input_in_foreground(self, hwnd: int | None) -> bool:
         """任务可运行，且当前捕获的游戏窗口仍是指定的前台窗口。"""
         executor = self.executor
-        return (
+        if not (
             bool(hwnd)
             and self.enabled
             and not self.paused
@@ -107,9 +120,12 @@ class RuntimeMixin(TaskMixinBase):
             and executor.exclusive_owner is None
             and not executor.exit_event.is_set()
             and executor.interaction is not None
-            and getattr(self.hwnd, "hwnd", None) == hwnd
-            and win32gui.GetForegroundWindow() == hwnd
-        )
+        ):
+            return False
+        window = self.hwnd
+        if is_child_session_window(window):
+            return child_session_window_id(window) == hwnd and bool(window.is_foreground())
+        return getattr(window, "hwnd", None) == hwnd and win32gui.GetForegroundWindow() == hwnd
 
     def normalize_pos(self, pos):
         """
@@ -132,6 +148,15 @@ class RuntimeMixin(TaskMixinBase):
         )
 
     def smooth_drag(self, start, end, duration=0.12):
+        interaction = self._child_session_interaction()
+        if interaction is not None:
+            start_pos = self.normalize_pos(start)
+            end_pos = self.normalize_pos(end)
+            if hasattr(interaction, "smooth_drag"):
+                interaction.smooth_drag(start_pos, end_pos, duration)
+            else:
+                interaction.move(*end_pos)
+            return
         smooth_drag(
             self.get_game_hwnd(),
             self.normalize_pos(start),
@@ -157,6 +182,9 @@ class RuntimeMixin(TaskMixinBase):
 
     def restore_game_window(self, game_hwnd: int | None = None):
         """恢复游戏窗口到前台。"""
+        if is_child_session_window(getattr(self, "hwnd", None)):
+            self.ensure_in_front()
+            return
         if game_hwnd:
             _user32.SetForegroundWindow(game_hwnd)
         else:
@@ -368,6 +396,16 @@ class RuntimeMixin(TaskMixinBase):
             activate: True 时先激活窗口到前台。
             after_sleep: 点击后等待时间。
         """
+        if self._child_session_interaction() is not None:
+            if x < 0 or y < 0:
+                x = round(self.width * 0.5)
+                y = round(self.height * 0.5)
+            if alt:
+                self.click_with_alt(x, y, after_sleep=after_sleep)
+            else:
+                self.click(x, y, after_sleep=after_sleep)
+            return
+
         import pyautogui
 
         from src.interaction.mouse import run_at_window_pos
@@ -964,6 +1002,21 @@ class RuntimeMixin(TaskMixinBase):
         scaled_min_step = min(scaled_max_step, self.scale_distance(min_step))
         scaled_slow_radius = self.scale_distance(slow_radius)
         scaled_deadzone = self.scale_distance(deadzone)
+        if self._child_session_interaction() is not None:
+            if ocr_obj is None:
+                return None
+            target_center = (ocr_obj.x + ocr_obj.width // 2, ocr_obj.y + ocr_obj.height // 2)
+            dx, dy = calc_direction_step(
+                self.screen_center(),
+                target_center,
+                max_step=scaled_max_step,
+                min_step=scaled_min_step,
+                slow_radius=scaled_slow_radius,
+                deadzone=scaled_deadzone,
+            )
+            if dx != 0 or dy != 0:
+                self.active_and_send_mouse_delta(dx, dy)
+            return dx, dy
         return move_to_target_once_impl(
             self.get_game_hwnd(),
             ocr_obj,
@@ -989,6 +1042,28 @@ class RuntimeMixin(TaskMixinBase):
         Returns:
             bool: 请求激活时窗口是否成功成为前台窗口；未请求激活时返回 True。
         """
+        interaction = self._child_session_interaction()
+        if interaction is not None:
+            window = getattr(self, "hwnd", None)
+            if only_activate:
+                if window is None:
+                    return False
+                return bool(window.bring_to_front()) if activate else bool(window.exists)
+            if activate and window is not None and not window.exists:
+                return False
+            if not hasattr(interaction, "move_relative"):
+                return False
+            try:
+                return bool(interaction.move_relative(dx, dy, steps=steps, delay=delay))
+            except TypeError:
+                abs_steps = max(1, int(steps))
+                for i in range(1, abs_steps + 1):
+                    step_dx = round(dx * i / abs_steps) - round(dx * (i - 1) / abs_steps)
+                    step_dy = round(dy * i / abs_steps) - round(dy * (i - 1) / abs_steps)
+                    interaction.move_relative(step_dx, step_dy)
+                    if delay > 0:
+                        time.sleep(delay)
+                return True
         return send_mouse_delta(self.get_game_hwnd(), dx, dy, activate, only_activate, delay, steps)
 
     def click_with_alt(

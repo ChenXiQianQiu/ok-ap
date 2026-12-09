@@ -21,6 +21,7 @@ from src.data.game_map import map_catalog
 from src.image.combat_hud import battle_visible, on_foot_attack_visible
 from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, minimap_heading, scene_image
 from src.image.team_portraits import read_team_hud
+from src.interaction.child_session import child_session_window_id, is_child_session_window
 from src.interaction.key_mapping import key_mapping
 from src.route.store import POINT_RADIUS, Route, RoutePose
 
@@ -532,6 +533,18 @@ class RouteNavigationMixin(_RouteNavigationBase):
         # block the worker that handles that very click and restores the game window.
         if self.executor.exit_event.is_set():
             raise TaskDisabledException()
+        if is_child_session_window(self.hwnd):
+            remote_hwnd = child_session_window_id(self.hwnd)
+            if not remote_hwnd or not self.hwnd.is_foreground():
+                return None
+            try:
+                frame = self.executor.method.get_frame(busy_wait=0.06)
+            except CaptureBusyException:
+                return None
+            if frame is None or child_session_window_id(self.hwnd) != remote_hwnd:
+                return None
+            self._inspect_frame(frame)
+            return frame
         window = self.hwnd.hwnd
         if not window or win32gui.GetForegroundWindow() != window:
             return None
@@ -580,11 +593,15 @@ class RouteNavigationMixin(_RouteNavigationBase):
 
     def _can_drive(self):
         job = self.executor.current_job
+        if (self.executor.exit_event.is_set()
+                or (self._control and self._control.cancel.is_set())
+                or (job and job.cancel_requested)
+                or (self.executor.paused and not (job and job.ignore_pause))):
+            return False
+        if is_child_session_window(self.hwnd):
+            return bool(self.hwnd.exists and self.hwnd.is_foreground())
         hwnd = getattr(self.hwnd, "hwnd", None)
-        return (bool(hwnd) and not self.executor.exit_event.is_set()
-                and not (self._control and self._control.cancel.is_set())
-                and not (job and job.cancel_requested)
-                and (not self.executor.paused or (job and job.ignore_pause))
+        return (bool(hwnd)
                 and (hwnd == win32gui.GetForegroundWindow()
                      or hwnd == getattr(getattr(self.executor, "interaction", None), "background_route_hwnd", None)))
 

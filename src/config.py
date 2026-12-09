@@ -3,10 +3,15 @@ from collections.abc import Callable
 from typing import NotRequired, TypedDict
 
 import numpy as np
-from ok import ConfigOption
+from ok import ConfigOption, og
 from ok.device.interaction import BaseInteraction
 from ok.feature.Box import Box
 
+from src.interaction.child_session import (
+    BASE_WINDOWS_LAUNCH_ARGUMENTS,
+    child_session_launch_arguments,
+    device_uses_child_session,
+)
 from src.interaction.game_interaction import GameInteraction
 
 version = "dev"
@@ -40,7 +45,7 @@ class ItemMapConfig(TypedDict):
 
 class WindowsConfig(TypedDict):
     exe: list[str]
-    launch_arguments: NotRequired[str]
+    launch_arguments: NotRequired[str | Callable[[], str]]
     start_method: NotRequired[str]
     title: NotRequired[str]
     calculate_pc_exe_path: NotRequired[Callable[[str | None], str | None] | str]
@@ -50,6 +55,10 @@ class WindowsConfig(TypedDict):
     check_hdr: bool
     force_no_hdr: NotRequired[bool]
     require_bg: bool
+
+
+class ChildSessionConfig(TypedDict):
+    resolution: tuple[int, int]
 
 
 class SupportedResolutionConfig(TypedDict):
@@ -80,6 +89,7 @@ class AppConfig(TypedDict):
     ocr: dict[str, OcrBackendConfig]
     item_map: ItemMapConfig
     windows: WindowsConfig
+    child_session: NotRequired[ChildSessionConfig]
     start_timeout: int
     supported_resolution: SupportedResolutionConfig
     screenshots_folder: str
@@ -101,6 +111,14 @@ def blur_area(width: int, height: int) -> list[Box]:
     if w <= 0 or h <= 0:
         return []
     return [Box(int(x1 * width), height - h, w, h)]
+
+
+def _windows_launch_arguments() -> str:
+    """Resolve Windows game launch arguments; use borderless resolution inside child sessions."""
+    dm = getattr(og, "device_manager", None)
+    if device_uses_child_session(dm):
+        return child_session_launch_arguments(config, include_dx11=False)
+    return BASE_WINDOWS_LAUNCH_ARGUMENTS
 
 
 def make_bottom_left_black(frame: np.ndarray) -> np.ndarray:  # 可选. 某些游戏截图时遮挡UID使用
@@ -151,7 +169,7 @@ config: AppConfig = {
     },
     "windows": {  # Windows游戏请填写此设置
         "exe": ["AzurPromilia.exe", "AzurPromiliaJP.exe"],  # 蓝色星原：旅谣 国服 / 日服
-        "launch_arguments": "-start=azurpromilia_launcher",
+        "launch_arguments": _windows_launch_arguments,
         "start_method": "os.startfile",
         'hwnd_class': 'UnityWndClass',  # 增加重名检查准确度
         # GUI 需要可迭代配置；设备管理器需要类对象，使用包装器同时满足两者。
@@ -162,6 +180,9 @@ config: AppConfig = {
         "check_hdr": False,  # 当用户开启AutoHDR时候提示用户, 但不禁止使用
         "force_no_hdr": False,  # True=当用户开启AutoHDR时候禁止使用
         "require_bg": True,  # 要求使用后台截图
+    },
+    "child_session": {
+        "resolution": (1920, 1080),
     },
     "start_timeout": 60,  # default 60
     "supported_resolution": {

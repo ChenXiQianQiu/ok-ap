@@ -8,6 +8,7 @@ from src.core.base_game_task import BaseGameTask
 from src.core.config_migration import migrate_minigame_config
 from src.core.game_window import matches_window_sample
 from src.icons import Icons
+from src.interaction.child_session import child_session_window_id, is_child_session_window
 from src.tasks.trigger.auto_jenga_task import JengaGameplayMixin
 from src.tasks.trigger.auto_rhythm_task import RhythmGameplayMixin
 from src.tasks.trigger.treasure_unlock_task import TreasureUnlockGameplayMixin
@@ -49,7 +50,7 @@ class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGa
         if not any(self.config[game] for game in self.games):
             self._stalled_frame = None
             return
-        hwnd = getattr(self.hwnd, "hwnd", None)
+        hwnd = child_session_window_id(self.hwnd) if is_child_session_window(self.hwnd) else getattr(self.hwnd, "hwnd", None)
         try:
             frame = self.executor.nullable_frame()
             if frame is None or not self._can_input(hwnd):

@@ -26,6 +26,11 @@ from ok.feature.Box import relative_box
 
 from src.core.game_window import ManualCaptureError, foreground_capture_window
 from src.data.feature_list import FeatureList
+from src.interaction.child_session import (
+    device_uses_child_session,
+    is_child_session_window,
+    track_child_session_launch,
+)
 
 logger = Logger.get_logger(__name__)
 
@@ -94,8 +99,14 @@ def _is_page_login_visible(frame, feature_set, page=None) -> bool:
 def _startup_capture(device):
     """前台抓屏需要焦点。后台抓屏只在游戏已最小化时恢复窗口。"""
     method = getattr(device, "capture_method", None)
+    window = getattr(method, "hwnd_window", None)
+    if is_child_session_window(window):
+        info_fn = getattr(window, "info", None)
+        info = info_fn() if callable(info_fn) else {}
+        if isinstance(info, dict) and info.get("iconic"):
+            return foreground_capture_window(device, method)
+        return nullcontext(method)
     if isinstance(method, BaseWindowsCaptureMethod):
-        window = method.hwnd_window
         hwnd = (window.top_hwnd or window.hwnd) if window is not None else 0
         if isinstance(method, ForegroundBitBltCaptureMethod) or (hwnd and win32gui.IsIconic(hwnd)):
             return foreground_capture_window(device, method)
@@ -204,8 +215,20 @@ def install_start_login_page_patch():
     def start_device(self, initial_refresh_done=False):
         dm = og.device_manager
         device = dm.get_preferred_device() if dm is not None else None
-        launched_by_script = bool(device and not device.get("connected"))
         previous = getattr(self, "_wait_login_page_after_ready", False)
+        if device_uses_child_session(dm, device):
+            self._wait_login_page_after_ready = False
+
+            def mark_launched():
+                self._wait_login_page_after_ready = True
+
+            try:
+                with track_child_session_launch(dm, mark_launched):
+                    return original_start_device(self, initial_refresh_done=initial_refresh_done)
+            finally:
+                self._wait_login_page_after_ready = previous
+
+        launched_by_script = bool(device and not device.get("connected"))
         self._wait_login_page_after_ready = launched_by_script
         try:
             return original_start_device(self, initial_refresh_done=initial_refresh_done)
@@ -214,6 +237,8 @@ def install_start_login_page_patch():
 
     @wraps(original_wait_until_device_ready)
     def wait_until_device_ready(self, refresh_first=True):
+        if getattr(self, "_wait_login_page_after_ready", False):
+            refresh_first = True
         if not original_wait_until_device_ready(self, refresh_first=refresh_first):
             return False
         if getattr(self, "_wait_login_page_after_ready", False):

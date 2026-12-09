@@ -78,7 +78,7 @@ def configure(session):
         return host_title, hwnd, host_path, 0, 0, 1920, 1080, [record]
 
     # Both ok-script modules import the concrete function directly. Rebind their process-local aliases.
-    manager.find_hwnd = window_tracker.find_hwnd = find_host  # ty: ignore[invalid-assignment]
+    manager.find_hwnd = window_tracker.find_hwnd = find_host
     # The framework's Windows-device stop normally kills processes by executable path.
     manager.DeviceManager.stop_hwnd = lambda self: session.close()
 
@@ -117,13 +117,14 @@ def configure(session):
         return capture_method
 
     # DeviceManager also imports the concrete capture factory directly.
-    manager.update_capture_method = update_capture  # ty: ignore[invalid-assignment]
+    manager.update_capture_method = update_capture
 
     from src.gui.route_tab import RouteTab
 
     # The editor normally activates the control panel after a route operation.
-    RouteTab._return_to_editor = lambda self: None
+    RouteTab._return_to_editor = lambda self: None  # ty: ignore[missing-attribute]
 
+    config.pop("child_session", None)
     config.update({
         "windows": {
             "title": host_title, "hwnd_class": host_class,

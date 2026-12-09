@@ -5,6 +5,7 @@ from __future__ import annotations
 import cv2
 
 from src.core.base_mixin._typing import TaskMixinBase
+from src.interaction.child_session import is_child_session_interaction, is_child_session_window
 from src.interaction.mouse import run_at_window_pos
 
 
@@ -116,7 +117,11 @@ class FrameworkOverrideMixin(TaskMixinBase):
         if 0 < x < 1 or 0 < y < 1:
             return self.scroll_relative(x, y, count, after_sleep=after_sleep)
         px, py = int(x), int(y)
-        run_at_window_pos(self.get_game_hwnd(), super().scroll, px, py, 0.5, px, py, count)
+        interaction = getattr(getattr(self, "executor", None), "interaction", None)
+        if is_child_session_interaction(interaction) or is_child_session_window(getattr(self, "hwnd", None)):
+            super().scroll(px, py, count)
+        else:
+            run_at_window_pos(self.get_game_hwnd(), super().scroll, px, py, 0.5, px, py, count)
         if after_sleep > 0:
             self.sleep(after_sleep)
 

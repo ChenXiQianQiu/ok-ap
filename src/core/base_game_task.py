@@ -27,6 +27,7 @@ from src.image.button_detector import ButtonThresholds
 from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.image.stability import hamming_distance, perceptual_hash
+from src.interaction.child_session import is_child_session_window
 from src.interaction.screen_position import ScreenPosition
 
 # 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
@@ -461,11 +462,13 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
 
     def get_game_hwnd(self) -> int:
         """Return the game hwnd resolved from the configured window features."""
+        device_manager = getattr(getattr(self, "executor", None), "device_manager", None)
+        hwnd_window = getattr(device_manager, "hwnd_window", None)
+        if is_child_session_window(hwnd_window):
+            return 0
         hwnd = find_game_hwnd(app_config.get("windows", {}))
         if hwnd:
             return hwnd
-        device_manager = getattr(getattr(self, "executor", None), "device_manager", None)
-        hwnd_window = getattr(device_manager, "hwnd_window", None)
         return getattr(hwnd_window, "hwnd", 0)
 
     def register_config_groups(self, groups: dict, dropdown_name: str = "配置选择"):

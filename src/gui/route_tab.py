@@ -14,6 +14,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QSizePolicy
 
 from src.data.game_map import map_catalog
+from src.interaction.child_session import is_child_session_window
 from src.interaction.mouse import active_and_send_mouse_delta
 from src.route.base_scheduler import RoutePause
 from src.route.registry import route_labels
@@ -45,7 +46,7 @@ def return_to_editor(tab):
     bring_to_front = getattr(window, "bring_to_front", None)
     if tab.isVisible() and callable(bring_to_front) and tab.executor:
         game = getattr(tab.executor.device_manager, "hwnd_window", None)
-        if game and game.is_foreground():
+        if game and not is_child_session_window(game) and game.is_foreground():
             bring_to_front()
             if game.is_foreground() and not active_and_send_mouse_delta(int(window.winId()), only_activate=True):
                 QApplication.alert(window)

@@ -29,6 +29,7 @@ from src.combat.team_manager import team_manager as default_team_manager
 from src.image.combat_hud import battle_visible, read_boss_state, skill_e_cooldown_crop, skill_ready
 from src.image.kibo_hunt import has_kibo_target_lock
 from src.image.team_portraits import SLOT_COUNT, valid_frame
+from src.interaction.child_session import GameChildSessionInteraction
 from src.interaction.game_interaction import GameInteraction
 
 if TYPE_CHECKING:
@@ -135,7 +136,9 @@ class Combat:
     @property
     def input_lock(self):
         interaction = getattr(getattr(self.task, "executor", None), "interaction", None)
-        return interaction.input_lock if isinstance(interaction, GameInteraction) else self._input_lock
+        if isinstance(interaction, (GameInteraction, GameChildSessionInteraction)):
+            return interaction.input_lock
+        return self._input_lock
 
     @property
     def blocked_interrupts(self) -> InterruptKind:
