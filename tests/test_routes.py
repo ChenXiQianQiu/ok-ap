@@ -1889,6 +1889,28 @@ class TestHuntSequence(unittest.TestCase):
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1, 0, 0])
         self.assertEqual(task.teleport_to.call_count, 3)
 
+    def test_hunt_stops_after_three_consecutive_failed_teleports(self):
+        task, route = Mock(tr=str), Mock(points=[(1, 2)])
+        task.loop.return_value = range(5)
+        failure = MapUnavailableError("Waypoint 1000017 could not be brought into the visible map")
+        task.teleport_to.side_effect = failure
+        with self.assertRaises(MapUnavailableError) as stopped:
+            self.run_hunt(task, route)
+        self.assertIs(stopped.exception, failure)
+        self.assertEqual(task.teleport_to.call_count, 3)
+        task.replay_segment.assert_not_called()
+
+    def test_successful_teleport_resets_hunt_retries_even_if_movement_then_fails(self):
+        task, route = Mock(tr=str), Mock(points=[(1, 2)])
+        task.loop.return_value = range(6)
+        failure = MapUnavailableError("map covered")
+        task.teleport_to.side_effect = [failure, failure, None, failure, failure, None]
+        task.replay_segment.side_effect = [RoutePathBlocked("ledge"), None]
+        task._clear_site.return_value = False
+        self.run_hunt(task, route)
+        self.assertEqual(task.teleport_to.call_count, 6)
+        task._clear_site.assert_called_once()
+
     def test_hunt_restarts_even_when_the_same_segment_is_blocked_twice(self):
         task, route = Mock(tr=str), Mock(points=[(1, 2), (3, 4)])
         task.loop.return_value = range(3)
