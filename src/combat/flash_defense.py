@@ -12,6 +12,7 @@ from src.combat.combat_events import CombatEvent, InterruptKind
 from src.combat.flash_response import FlashDefenseMonitor, FlashResponse
 from src.image.combat_flash import read_combat_flash
 from src.interaction.child_session import is_child_session_window
+from src.interaction.mouse import InputFocusError
 
 if TYPE_CHECKING:
     from src.combat.combat import Combat
@@ -119,10 +120,13 @@ class CombatFlashDefense:
             if not self._can_run_flash_monitor():
                 return False
             source_index = self.combat.state.current_index
-            if key in MOUSE_BUTTONS:
-                sent = self.task.executor.interaction.click(key=MOUSE_BUTTONS[key], down_time=0.08) is not False
-            else:
-                sent = self._send_flash_key(key)
+            try:
+                if key in MOUSE_BUTTONS:
+                    sent = self.task.executor.interaction.click(key=MOUSE_BUTTONS[key], down_time=0.08) is not False
+                else:
+                    sent = self._send_flash_key(key)
+            except InputFocusError:
+                return False
             if not sent:
                 return False
             self.combat.on_flash_defense_sent()

@@ -1,4 +1,4 @@
-"""Framework entry point and foreground-only editor capture."""
+"""Framework entry point and editor capture."""
 
 from src.core.config_migration import single_route_to_queue
 from src.core.game_window import capture_manual_frame
@@ -41,7 +41,7 @@ class RunPatrolTask(BaseRouteTask):
 
     def capture_point(self, area_id):
         # The editor may start on an already open regional map or on the ordinary HUD.
-        # All map reads, including automatic panning and confirmation, need fresh focused frames.
+        # All map reads, including automatic panning and confirmation, need fresh frames.
         self._capturing = True
         try:
             frame = self.next_frame()

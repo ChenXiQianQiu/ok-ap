@@ -13,12 +13,10 @@ import cv2
 import numpy as np
 from ok import og
 from ok.core import start_controller
-from ok.device.capture import ForegroundBitBltCaptureMethod, WindowsGraphicsCaptureMethod
-from ok.device.capture_methods import bitblt
+from ok.device.capture import BitBltCaptureMethod, WindowsGraphicsCaptureMethod
 from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
-from src.core import game_window
 from src.data.feature_list import FeatureList
 from src.data.page import Page, page_login
 from src.patches import start_login_page_patch
@@ -100,7 +98,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
         self.stack.enter_context(patch.object(os, "startfile"))
 
         exit_event = threading.Event()
-        # 启动闸门本身可以无限等待。回归时若未能恢复焦点，让测试及时失败。
+        # 启动闸门本身可以无限等待。回归时若一直未识别到登录页，让测试及时失败。
         watchdog = threading.Timer(5, exit_event.set)
         watchdog.start()
         self.stack.callback(watchdog.cancel)
@@ -112,110 +110,37 @@ class TestStartLoginPagePatch(unittest.TestCase):
             self.stack.enter_context(patch.object(controller, "check_resolution", return_value=None))
         return controller, device_manager, communicate, exit_event
 
-    def test_launch_refocuses_for_first_frame_and_retries_interrupted_login_capture(self):
-        window = Mock(
-            hwnd=73,
-            top_hwnd=73,
-            pos_valid=True,
-            exists=True,
-            x=0,
-            y=0,
-            real_x_offset=0,
-            real_y_offset=0,
-            real_width=1920,
-            real_height=1080,
-        )
-        front, minimized = 12, True
-        reads = 0
-        stale_login = _load_login_source_frame()
-        fresh_login = stale_login.copy()
-        splash = np.zeros_like(fresh_login)
+    def test_startup_reads_both_backends_without_activating_or_restoring_game(self):
+        login = _load_login_source_frame()
+        for backend in (BitBltCaptureMethod, WindowsGraphicsCaptureMethod):
+            with self.subTest(backend=backend):
+                method = Mock(spec=backend)
+                method.hwnd_window = Mock(hwnd=73, top_hwnd=73, pos_valid=True)
+                method.connected.return_value = True
+                method.get_frame.side_effect = [np.zeros_like(login), login]
+                features = Mock()
+                features.find_feature.return_value = [object()]
+                controller, _, _, _ = self._build_controller_env(
+                    connected=False, capture_method=method, feature_set=features, mock_ready=False
+                )
+                with patch("src.core.game_window.local_capture_hwnd", return_value=73):
+                    self.assertTrue(controller.start_device())
+                self.assertEqual(method.get_frame.call_count, 2)
+                self.assertIs(features.find_feature.call_args.args[0], login)
+                method.hwnd_window.bring_to_front.assert_not_called()
 
-        def restore():
-            nonlocal front, minimized
-            front, minimized = window.hwnd, False
-
-        def read_desktop(_capture, _width, _height, _x, _y):
-            nonlocal front, reads
-            self.assertEqual(front, window.hwnd)
-            self.assertFalse(minimized)
-            reads += 1
-            if reads == 1:
-                return splash  # 框架就绪检查的首帧。
-            if reads == 2:
-                front = 12  # 桌面抓屏返回登录图，但取帧期间焦点已切走。
-                return stale_login
-            return fresh_login
-
-        method = ForegroundBitBltCaptureMethod(window)
-        window.is_foreground.side_effect = lambda: front == window.hwnd and not minimized
-        window.bring_to_front.side_effect = restore
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
-        features = Mock(wraps=FeatureSet(debug=False, coco_json=None, **config["template_matching"]))
-        controller, _, _, exit_event = self._build_controller_env(
-            connected=False,
-            capture_method=method,
-            feature_set=features,
-            mock_ready=False,
-        )
-        method.exit_event = exit_event
-        with (
-            patch.object(game_window.win32gui, "GetForegroundWindow", side_effect=lambda: front),
-            patch.object(game_window.win32gui, "IsIconic", side_effect=lambda _: minimized),
-            patch.object(bitblt, "capture_desktop_by_bitblt", side_effect=read_desktop),
-        ):
-            self.assertTrue(controller.start_device())
-
-        self.assertEqual(window.bring_to_front.call_count, 2)
-        self.assertEqual(reads, 3)
-        features.find_feature.assert_called_once()
-        self.assertIs(features.find_feature.call_args.args[0], fresh_login)
-
-    def test_background_capture_only_activates_a_minimized_window(self):
-        method = Mock(spec=WindowsGraphicsCaptureMethod)
-        method.hwnd_window = Mock(hwnd=73, top_hwnd=73, pos_valid=True)
+    def test_invalid_window_is_not_recentered_for_the_first_frame(self):
+        method = Mock(spec=BitBltCaptureMethod)
+        method.hwnd_window = Mock(hwnd=73, pos_valid=False)
         method.connected.return_value = True
-        method.get_frame.return_value = _load_login_source_frame()
-        state = SimpleNamespace(front=12, minimized=False)
-
-        def restore():
-            state.front = method.hwnd_window.hwnd
-            state.minimized = False
-
-        method.hwnd_window.bring_to_front.side_effect = restore
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
-        features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         controller, _, _, _ = self._build_controller_env(
-            connected=False,
-            capture_method=method,
-            feature_set=features,
-            mock_ready=False,
+            connected=True, capture_method=method, feature_set=Mock(), mock_ready=False
         )
-        with (
-            patch.object(game_window.win32gui, "IsIconic", side_effect=lambda _: state.minimized),
-            patch.object(game_window.win32gui, "GetForegroundWindow", side_effect=lambda: state.front),
-        ):
-            self.assertTrue(controller.start_device())
-            method.hwnd_window.bring_to_front.assert_not_called()
-            state.minimized = True
-            self.assertTrue(controller.start_device())
-            method.hwnd_window.bring_to_front.assert_called_once_with()
-
-    def test_cancelling_while_foreground_is_refused_ends_without_capturing(self):
-        method = Mock(spec=ForegroundBitBltCaptureMethod)
-        method.hwnd_window = Mock(hwnd=73, top_hwnd=73)
-        features = Mock()
-        controller, _, _, _ = self._build_controller_env(connected=False, capture_method=method, feature_set=features)
-        with (
-            patch.object(game_window.win32gui, "GetForegroundWindow", return_value=12),
-            patch.object(game_window.win32gui, "IsWindow", return_value=True),
-            patch.object(
-                game_window, "active_and_send_mouse_delta", side_effect=lambda *a, **kw: controller.cancel_start()
-            ),
-        ):
-            self.assertFalse(controller.start_device())
+        with patch("ok.util.window.resize_window") as resize:
+            self.assertTrue(controller.check_device_error())
+        resize.assert_not_called()
         method.get_frame.assert_not_called()
-        features.find_feature.assert_not_called()
+        method.hwnd_window.bring_to_front.assert_not_called()
 
     def test_blocks_launched_game_until_real_page_login_appears(self):
         login_frame = _load_login_source_frame()
@@ -326,7 +251,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
 
     def test_already_connected_game_does_not_wait_for_page_login(self):
         splash_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        capture_method = Mock(spec=ForegroundBitBltCaptureMethod)
+        capture_method = Mock(spec=BitBltCaptureMethod)
         capture_method.hwnd_window = Mock(hwnd=73, top_hwnd=73, pos_valid=True)
         capture_method.connected.return_value = True
         capture_method.get_frame.return_value = splash_frame
@@ -340,9 +265,9 @@ class TestStartLoginPagePatch(unittest.TestCase):
             mock_ready=False,
         )
 
-        with patch.object(start_login_page_patch, "foreground_capture_window") as focus:
+        with patch("src.core.game_window.local_capture_hwnd", return_value=73):
             self.assertTrue(controller.start_device(initial_refresh_done=True))
-        focus.assert_not_called()
+        capture_method.hwnd_window.bring_to_front.assert_not_called()
         capture_method.get_frame.assert_called_once_with(busy_wait=1)
         feature_set.find_feature.assert_not_called()
         communicate.starting_emulator.emit.assert_called_once_with(True, None, 0)

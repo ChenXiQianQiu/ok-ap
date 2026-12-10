@@ -19,12 +19,11 @@ from enum import Enum
 from functools import wraps
 from typing import Protocol, cast
 
-import win32gui
 from ok import Logger, og
-from ok.device.capture import BaseWindowsCaptureMethod, ForegroundBitBltCaptureMethod
+from ok.device.capture import BaseWindowsCaptureMethod
 from ok.feature.Box import relative_box
 
-from src.core.game_window import ManualCaptureError, foreground_capture_window
+from src.core.game_window import ManualCaptureError, capture_window
 from src.data.feature_list import FeatureList
 from src.interaction.child_session import (
     device_uses_child_session,
@@ -97,19 +96,16 @@ def _is_page_login_visible(frame, feature_set, page=None) -> bool:
 
 
 def _startup_capture(device):
-    """前台抓屏需要焦点。后台抓屏只在游戏已最小化时恢复窗口。"""
+    """仅在子会话内恢复最小化的游戏。"""
     method = getattr(device, "capture_method", None)
     window = getattr(method, "hwnd_window", None)
     if is_child_session_window(window):
         info_fn = getattr(window, "info", None)
         info = info_fn() if callable(info_fn) else {}
         if isinstance(info, dict) and info.get("iconic"):
-            return foreground_capture_window(device, method)
-        return nullcontext(method)
-    if isinstance(method, BaseWindowsCaptureMethod):
-        hwnd = (window.top_hwnd or window.hwnd) if window is not None else 0
-        if isinstance(method, ForegroundBitBltCaptureMethod) or (hwnd and win32gui.IsIconic(hwnd)):
-            return foreground_capture_window(device, method)
+            return capture_window(device, method)
+    elif isinstance(method, BaseWindowsCaptureMethod) and method.connected():
+        return capture_window(device, method)
     return nullcontext(method)
 
 
@@ -131,7 +127,6 @@ def _wait_until_login_page(self) -> bool:
                 connected = method is not None and method.connected()
                 frame = method.get_frame(busy_wait=self.LOGIN_PAGE_CAPTURE_BUSY_WAIT) if connected else None
         except Exception as exc:
-            # 取帧期间失焦或捕获窗口被替换时，丢弃已返回的桌面像素。
             frame = None
             now = time.monotonic()
             if last_error_log is None or now - last_error_log >= self.LOGIN_PAGE_ERROR_LOG_INTERVAL:
@@ -246,9 +241,13 @@ def install_start_login_page_patch():
 
     @wraps(original_check_device_error)
     def check_device_error(self):
-        if not getattr(self, "_wait_login_page_after_ready", False):
+        method = getattr(og.device_manager, "capture_method", None)
+        if isinstance(method, BaseWindowsCaptureMethod):
+            # 框架会尝试用 SetWindowPos 居中无效窗口，可能在检查首帧时激活游戏。
+            if method.connected() and not method.hwnd_window.pos_valid:
+                return self.tr("Window is minimized or out of screen, and don't use full-screen exclusive mode!")
+        elif not getattr(self, "_wait_login_page_after_ready", False):
             return original_check_device_error(self)
-        # 就绪检查本身也要取首帧，每次刷新设备后按当时选中的截图后端处理。
         try:
             with _startup_capture(og.device_manager):
                 return original_check_device_error(self)
