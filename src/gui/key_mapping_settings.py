@@ -4,11 +4,11 @@ from ok import og
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.cards import Card
 from ok.ui.qt.kit.labels import Label
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QKeySequence
-from PySide6.QtWidgets import QGridLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QGridLayout, QSizePolicy, QVBoxLayout, QWidget
 
-from src.interaction.key_mapping import KEYS, SIDE_VKS, key_mapping, normalize_key
+from src.interaction.key_mapping import KEYS, MOUSE_KEYS, MOUSE_LABELS, SIDE_VKS, key_mapping, normalize_key
 
 _BY_VK = {vk: name for name, (_, _, vk) in KEYS.items() if name not in SIDE_VKS}
 _BY_VK.update({vk: name for name, vk in SIDE_VKS.items()})
@@ -32,7 +32,42 @@ def captured_key(event: QKeyEvent) -> str | None:
     return name if name in KEYS else None
 
 
+_SIDE_BUTTONS = {Qt.MouseButton.XButton1: "mouse4", Qt.MouseButton.XButton2: "mouse5"}
+_CAPTURING = None  # 正在录入的按钮
+
+
+class _SideButtonCapture(QObject):
+    """录入期间把侧键转发给正在监听的按钮。
+
+    鼠标事件按指针位置分派，setFocus() 不会把鼠标事件带过去；指针不在按钮上时
+    侧键会落到别的控件。这里用应用级过滤器兜住。
+    """
+
+    def eventFilter(self, watched, event):
+        button = _CAPTURING
+        if button is None or event.type() != QEvent.Type.MouseButtonPress:
+            return False
+        name = _SIDE_BUTTONS.get(event.button())
+        if name is None:
+            return False
+        button.captured.emit(name)
+        return True
+
+
+_capture_filter = None
+
+
+def ensure_side_button_capture():
+    global _capture_filter
+    app = QApplication.instance()
+    if app is not None and _capture_filter is None:
+        _capture_filter = _SideButtonCapture(app)
+        app.installEventFilter(_capture_filter)
+
+
 def display_key(name: str) -> str:
+    if name in MOUSE_LABELS:
+        return MOUSE_LABELS[name]
     if len(name) == 1:
         return name.upper()
     if name in SIDE_VKS:
@@ -55,15 +90,21 @@ class KeyButton(Button):
         self.finish()
 
     def toggle_capture(self):
+        global _CAPTURING
         if self.listening:
             self.finish()
             return
+        ensure_side_button_capture()
+        _CAPTURING = self
         self.setFocus()
         self.listening = True
         self.set_variant("primary")
         self.setText(self.prompt)
 
     def finish(self):
+        global _CAPTURING
+        if _CAPTURING is self:
+            _CAPTURING = None
         self.listening = False
         self.set_variant("secondary")
         self.setText(display_key(self.key) if self.key else "—")
@@ -83,6 +124,12 @@ class KeyButton(Button):
             if event.type() == QEvent.Type.KeyPress:
                 self.captured.emit(captured_key(event) or "")
                 return True
+            if event.type() == QEvent.Type.MouseButtonPress:
+                # 兜底：应用级过滤器未安装时，指针正好在按钮上也能录入。
+                name = _SIDE_BUTTONS.get(event.button())
+                if name is not None:
+                    self.captured.emit(name)
+                    return True
         return super().event(event)
 
 
@@ -137,7 +184,7 @@ class KeyMappingSettings(QWidget):
     def save(self, bindings):
         try:
             key_mapping.save(bindings)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             self.show_error(self.tr("无法保存按键映射。") + " " + str(exc))
             return False
         self.show_error()
@@ -156,6 +203,10 @@ class KeyMappingSettings(QWidget):
 
         def record(button, name):
             if not name:
+                self.show_error(self.tr("暂不支持这个键，请按其他键。"))
+                return
+            if button is left and name in MOUSE_KEYS:
+                # 程序按键必须是键盘键：鼠标侧键只能作为“实际按键”。
                 self.show_error(self.tr("暂不支持这个键，请按其他键。"))
                 return
             bindings = key_mapping.bindings()

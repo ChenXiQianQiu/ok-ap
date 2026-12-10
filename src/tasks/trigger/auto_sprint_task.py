@@ -8,16 +8,18 @@ from functools import partial
 from time import monotonic
 from typing import ClassVar
 
+import win32api
 import win32con
 import win32gui
 from ok import Handler, Logger, TriggerTask
 from pynput import keyboard
 from pynput.keyboard import Controller, Key
+from pynput.mouse import Controller as MouseController
 
 from src.core.base_game_task import BaseGameTask
 from src.icons import Icons
 from src.interaction.game_interaction import keyboard_key
-from src.interaction.key_mapping import key_mapping
+from src.interaction.key_mapping import MOUSE_BUTTONS, key_mapping
 from src.tasks.trigger.combat_disable_link import disable_combat_on_sprint, set_sprint_suppression
 
 logger = Logger.get_logger(__name__)
@@ -83,6 +85,7 @@ class _SprintInput:
         self._hold: _ShiftHold | None = None
         self._closed = False
         self._keyboard = Controller()
+        self._mouse = MouseController()
         self.listener = keyboard.Listener(win32_event_filter=self._filter)
         self._handler = Handler(task.executor.exit_event, name="auto-sprint", daemon=True)
 
@@ -102,6 +105,32 @@ class _SprintInput:
         finally:
             self._handler.stop()
             self._handler.join()
+
+    def _pointer_over_game(self) -> bool:
+        try:
+            hwnd = self.task.executor.interaction.hwnd_window.hwnd
+            return win32gui.WindowFromPoint(win32api.GetCursorPos()) == hwnd
+        except Exception:
+            return False
+
+    def _send_once(self, target: str, hold: _ShiftHold) -> None:
+        """按下并释放一次冲刺键。映射到鼠标侧键时改用鼠标控制器。"""
+        button = MOUSE_BUTTONS.get(target)
+        if button is not None and not self._pointer_over_game():
+            # 鼠标事件发给指针下的窗口；指针不在游戏内时这一发会打到别处，跳过。
+            return
+        key = None if button is not None else keyboard_key(target)
+        try:
+            if button is not None:
+                self._mouse.press(button)
+            else:
+                self._keyboard.press(key)
+            hold.released.wait(KEY_DOWN_SECONDS)
+        finally:
+            if button is not None:
+                self._mouse.release(button)
+            else:
+                self._keyboard.release(key)
 
     def _filter(self, msg: int, data) -> bool:
         """返回 False 跳过 pynput 的字符翻译，系统事件仅由 suppress_event 拦截。"""
@@ -180,12 +209,7 @@ class _SprintInput:
                 )
                 if not self._can_send(hold):
                     return
-                key = keyboard_key(key_mapping.resolve(source))
-                try:
-                    self._keyboard.press(key)
-                    hold.released.wait(KEY_DOWN_SECONDS)
-                finally:
-                    self._keyboard.release(key)
+                self._send_once(key_mapping.resolve(source), hold)
             if not hold.released.is_set():
                 delay = max(0.0, hold.next_at(count) - monotonic())
                 self._handler.post(partial(self._step, hold), delay=delay)

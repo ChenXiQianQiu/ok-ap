@@ -6,6 +6,8 @@ from pathlib import Path
 from string import ascii_lowercase, digits
 from tempfile import NamedTemporaryFile
 
+from pynput.mouse import Button as MouseButton
+
 from src.core.user_data import KEY_MAPPING_FILE
 
 # DOM key、DOM code、Windows 虚拟键。普通修饰键与左键共用映射。
@@ -91,6 +93,12 @@ def key_fields(key: str) -> tuple[str, str, int]:
 
 SIDE_VKS = {"shift": 160, "rshift": 161, "ctrl": 162, "rctrl": 163, "alt": 164, "ralt": 165}
 
+# 鼠标侧键不是键盘键：桌面端走鼠标控制器发送，云游戏不支持。
+# 值同时是 GetAsyncKeyState 使用的虚拟键，路线录制据此判断按住状态。
+MOUSE_KEYS = {"mouse4": 5, "mouse5": 6}  # VK_XBUTTON1 / VK_XBUTTON2
+MOUSE_LABELS = {"mouse4": "Mouse 4", "mouse5": "Mouse 5"}
+MOUSE_BUTTONS = {"mouse4": MouseButton.x1, "mouse5": MouseButton.x2}
+
 
 class KeyMapping:
     """界面是唯一写入方。保存成功后整体替换，发键线程只读内存快照。"""
@@ -105,7 +113,7 @@ class KeyMapping:
             for source, target in data.items():
                 if isinstance(target, str):
                     source, target = normalize_key(source), normalize_key(target)
-                    if source in KEYS and target in KEYS and source != target:
+                    if source in KEYS and (target in KEYS or target in MOUSE_KEYS) and source != target:
                         self._bindings[source] = target
         except FileNotFoundError:
             pass
@@ -122,10 +130,12 @@ class KeyMapping:
     def recording_vk(self, key: str) -> int:
         # 未改键的 Ctrl 保持原来的左右通用检测。用户明确录入的修饰键区分左右。
         target = self.resolve(key)
+        if target in MOUSE_KEYS:
+            return MOUSE_KEYS[target]
         return SIDE_VKS[target] if target != key and target in SIDE_VKS else KEYS[target][2]
 
     def save(self, bindings: dict[str, str]) -> None:
-        if any(k not in KEYS or v not in KEYS or k == v for k, v in bindings.items()):
+        if any(k not in KEYS or (v not in KEYS and v not in MOUSE_KEYS) or k == v for k, v in bindings.items()):
             raise ValueError("无效的按键映射")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=self.path.parent, delete=False) as stream:

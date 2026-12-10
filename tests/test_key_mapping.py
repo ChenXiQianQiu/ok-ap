@@ -9,8 +9,9 @@ from unittest.mock import Mock, call, patch
 from ok import og
 from ok.ui.qt.settings.settings_page import SettingsPage
 from pynput.keyboard import Key, KeyCode
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QKeyEvent
+from pynput.mouse import Button
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from src.gui import key_mapping_settings as ui
@@ -27,6 +28,14 @@ class MappingTest(unittest.TestCase):
         self.mapping = KeyMapping(self.path)
         for module in (ui, cloud_game, game_interaction):
             self.enterContext(patch.object(module, "key_mapping", self.mapping))
+
+    def desktop(self):
+        window = SimpleNamespace(hwnd=42, visible_monitors=[])
+        with patch.object(game_interaction, "Controller"), patch.object(game_interaction, "MouseController"):
+            device = game_interaction.GameInteraction(Mock(), window)
+        self.enterContext(patch.object(game_interaction.win32gui, "GetForegroundWindow", return_value=42))
+        self.activate = self.enterContext(patch("src.interaction.mouse.ensure_foreground", return_value=True))
+        return device
 
 
 class TestKeyMapping(MappingTest):
@@ -59,14 +68,6 @@ class TestKeyMapping(MappingTest):
         self.path.write_text("{", encoding="utf-8")
         with self.assertLogs("src.interaction.key_mapping", level="WARNING"):
             self.assertEqual(KeyMapping(self.path).bindings(), {})
-
-    def desktop(self):
-        window = SimpleNamespace(hwnd=42, visible_monitors=[])
-        with patch.object(game_interaction, "Controller"):
-            device = game_interaction.GameInteraction(Mock(), window)
-        self.enterContext(patch.object(game_interaction.win32gui, "GetForegroundWindow", return_value=42))
-        self.activate = self.enterContext(patch("src.interaction.mouse.ensure_foreground", return_value=True))
-        return device
 
     def test_tap_swap_and_long_press_keep_original_target(self):
         device = self.desktop()
@@ -183,6 +184,102 @@ class TestKeyMapping(MappingTest):
         self.assertEqual([e["modifiers"] for e in events], [2, 0, 0, 2, 0])
 
 
+class TestMouseSideButtons(MappingTest):
+    def test_side_button_target_persists_and_records_xbutton(self):
+        self.mapping.save({"t": "mouse4"})
+        loaded = KeyMapping(self.path)
+        self.assertEqual(loaded.resolve("T"), "mouse4")
+        self.assertEqual(loaded.recording_vk("t"), 5)
+        self.assertEqual(loaded.recording_vk("mouse5"), 6)
+        with self.assertRaises(ValueError):
+            loaded.save({"mouse4": "t"})
+
+    def test_mapped_side_button_uses_mouse_controller(self):
+        device = self.desktop()
+        self.mapping.save({"t": "mouse5"})
+        with (
+            patch.object(game_interaction.win32gui, "WindowFromPoint", return_value=42),
+            patch.object(game_interaction.win32api, "GetCursorPos", return_value=(7, 9)),
+        ):
+            device.send_key_down("t")
+            device.send_key_up("t")
+        device.mouse.press.assert_called_once_with(Button.x2)
+        device.keyboard.press.assert_not_called()
+        device.mouse.release.assert_called_once_with(Button.x2)
+
+    def test_side_button_moves_pointer_into_game_window_and_restores(self):
+        device = self.desktop()
+        self.mapping.save({"t": "mouse4"})
+        with (
+            patch.object(game_interaction.win32gui, "WindowFromPoint", return_value=1),
+            patch.object(game_interaction.win32gui, "GetClientRect", return_value=(0, 0, 200, 100)),
+            patch.object(game_interaction.win32gui, "ClientToScreen", return_value=(100, 50)),
+            patch.object(game_interaction.win32api, "GetCursorPos", return_value=(7, 9)),
+            patch.object(game_interaction.win32api, "SetCursorPos") as set_pos,
+            patch.object(game_interaction, "require_pointer_target"),
+        ):
+            device.send_key_down("t")
+            device.send_key_up("t")
+        # 按下与释放前都确认指针位置，最后一次释放后还原最初位置。
+        self.assertEqual(set_pos.call_args_list, [call((100, 50)), call((100, 50)), call((7, 9))])
+
+    def test_side_button_is_not_pressed_when_target_is_occluded(self):
+        device = self.desktop()
+        self.mapping.save({"t": "mouse4"})
+        with (
+            patch.object(game_interaction.win32gui, "WindowFromPoint", return_value=1),
+            patch.object(game_interaction.win32gui, "GetClientRect", return_value=(0, 0, 200, 100)),
+            patch.object(game_interaction.win32gui, "ClientToScreen", return_value=(100, 50)),
+            patch.object(game_interaction.win32api, "GetCursorPos", return_value=(7, 9)),
+            patch.object(game_interaction.win32api, "SetCursorPos"),
+            patch.object(
+                game_interaction, "require_pointer_target", side_effect=game_interaction.InputFocusError("遮挡")
+            ),
+            self.assertRaises(game_interaction.InputFocusError),
+        ):
+            device.send_key_down("t")
+        device.mouse.press.assert_not_called()
+        self.assertNotIn("t", device._pressed_keys)
+
+    def test_second_side_button_does_not_restore_the_first_hold_position(self):
+        device = self.desktop()
+        self.mapping.save({"t": "mouse4", "f": "mouse5"})
+        with (
+            patch.object(game_interaction.win32gui, "WindowFromPoint", return_value=1),
+            patch.object(game_interaction.win32gui, "GetClientRect", return_value=(0, 0, 200, 100)),
+            patch.object(game_interaction.win32gui, "ClientToScreen", return_value=(100, 50)),
+            patch.object(game_interaction.win32api, "GetCursorPos", return_value=(7, 9)),
+            patch.object(game_interaction.win32api, "SetCursorPos") as set_pos,
+            patch.object(game_interaction, "require_pointer_target"),
+        ):
+            device.send_key_down("t")
+            device.send_key_down("f")
+            # 第二个键只把指针移回游戏，不应还原到最初的窗口外位置。
+            self.assertEqual([c.args[0] for c in set_pos.call_args_list], [(100, 50), (100, 50)])
+            device.send_key_up("t")
+            self.assertEqual(device._restore_position, (7, 9))
+            device.send_key_up("f")
+        self.assertEqual(set_pos.call_args_list[-1], call((7, 9)))
+
+    def test_side_button_keeps_pointer_when_already_over_game(self):
+        device = self.desktop()
+        self.mapping.save({"t": "mouse4"})
+        with (
+            patch.object(game_interaction.win32gui, "WindowFromPoint", return_value=42),
+            patch.object(game_interaction.win32api, "GetCursorPos", return_value=(7, 9)),
+            patch.object(game_interaction.win32api, "SetCursorPos") as set_pos,
+        ):
+            device.send_key_down("t")
+            device.send_key_up("t")
+        set_pos.assert_not_called()
+
+    def test_unmapped_key_still_uses_keyboard(self):
+        device = self.desktop()
+        device.send_key("t", down_time=0)
+        device.keyboard.press.assert_called_once()
+        device.mouse.press.assert_not_called()
+
+
 class TestKeyMappingSettings(MappingTest):
     @classmethod
     def setUpClass(cls):
@@ -263,6 +360,47 @@ class TestKeyMappingSettings(MappingTest):
             with self.subTest(vk=vk, scan=scan):
                 event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_unknown, Qt.KeyboardModifier.NoModifier, scan, vk, 0)
                 self.assertEqual(ui.captured_key(event), expected)
+
+    def mouse_press(self, button):
+        target = QApplication.focusWidget()
+        self.assertIsInstance(target, ui.KeyButton)
+        assert target is not None
+        event = QMouseEvent(
+            QEvent.Type.MouseButtonPress, QPointF(1, 1), QPointF(1, 1), button, button, Qt.KeyboardModifier.NoModifier
+        )
+        self.app.sendEvent(target, event)
+        self.app.processEvents()
+
+    def test_side_button_records_only_as_target(self):
+        self.section.add_button.click()
+        self.app.processEvents()
+        self.mouse_press(Qt.MouseButton.XButton1)
+        self.assertTrue(self.section.error.isVisible())
+        self.assertFalse(self.path.exists())
+        self.press(Qt.Key.Key_T)
+        self.mouse_press(Qt.MouseButton.XButton1)
+        self.assertEqual(KeyMapping(self.path).bindings(), {"t": "mouse4"})
+        _, right = self.section.findChildren(ui.KeyButton)
+        self.assertEqual(right.text(), "Mouse 4")
+
+    def test_side_button_capture_does_not_depend_on_pointer_position(self):
+        self.section.add_button.click()
+        self.app.processEvents()
+        self.press(Qt.Key.Key_T)
+        listening = QApplication.focusWidget()
+        self.assertIsInstance(listening, ui.KeyButton)
+        # 指针不在按钮上：事件发给父控件，仍应转发给正在录入的按钮。
+        event = QMouseEvent(
+            QEvent.Type.MouseButtonPress,
+            QPointF(1, 1),
+            QPointF(1, 1),
+            Qt.MouseButton.XButton2,
+            Qt.MouseButton.XButton2,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        self.app.sendEvent(self.section, event)
+        self.app.processEvents()
+        self.assertEqual(KeyMapping(self.path).bindings(), {"t": "mouse5"})
 
     def test_every_recordable_key_can_be_sent_with_the_same_virtual_key(self):
         for name, (_, _, vk) in KEYS.items():

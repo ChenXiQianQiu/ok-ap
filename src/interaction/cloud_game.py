@@ -7,7 +7,7 @@ import time
 from ok.device.capture import BaseCaptureMethod
 from ok.device.interaction import BaseInteraction
 
-from src.interaction.key_mapping import key_fields, key_mapping, normalize_key
+from src.interaction.key_mapping import MOUSE_KEYS, key_fields, key_mapping, normalize_key
 
 
 class CloudCapture(BaseCaptureMethod):
@@ -93,6 +93,9 @@ class CloudInteraction(BaseInteraction):
         if previous and key_fields(previous)[1] in self._releasing_keys:
             self.send_key_up(key)
         target = target or self._targets.get(key) or key_mapping.resolve(key)
+        if target in MOUSE_KEYS:
+            # 云游戏没有鼠标侧键，退回程序默认键，避免整段路线因映射中断。
+            target = key
         name, code, vk = key_fields(target)
         if code in self._releasing_keys:
             # A different logical key may have failed to release this same target.

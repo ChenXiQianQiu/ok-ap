@@ -10,9 +10,11 @@ import win32con
 import win32gui
 from ok.device.interaction import BaseInteraction, PostMessageInteraction
 from pynput.keyboard import Controller, Key, KeyCode
+from pynput.mouse import Button as MouseButton
+from pynput.mouse import Controller as MouseController
 
-from src.interaction.key_mapping import KEYS, key_mapping, normalize_key
-from src.interaction.mouse import require_foreground, require_pointer_target
+from src.interaction.key_mapping import KEYS, MOUSE_BUTTONS, MOUSE_KEYS, key_mapping, normalize_key
+from src.interaction.mouse import InputFocusError, require_foreground, require_pointer_target
 
 # 真实鼠标事件标志（pywin32 未提供常量）
 MOUSEEVENTF_MIDDLEDOWN = 0x0020
@@ -66,11 +68,39 @@ class GameInteraction(PostMessageInteraction):
         self._pending_key_releases: set[str] = set()
         self._held_outputs = {}  # 同一实际键可能被多个逻辑键共用，松开时复用首次发送的对象。
         self.keyboard = Controller()
+        self.mouse = MouseController()
         self._held_buttons = {}
         self._restore_position = None
 
     def try_activate(self, force=False):
         require_foreground(self.hwnd_window.hwnd, activate=not self._held_buttons)
+
+    def _enter_side_button_target(self):
+        """真实鼠标事件投递给指针下的窗口：先把指针放进游戏窗口。
+
+        键盘事件发给前台窗口，鼠标事件不是；指针停在别的窗口时侧键会落到那里。
+        首次移动前记录原位置，全部侧键释放后由 _exit_side_button_target 还原。
+        """
+        hwnd = self.hwnd_window.hwnd
+        x, y = win32api.GetCursorPos()
+        target = win32gui.WindowFromPoint((x, y))
+        if target == hwnd or win32gui.IsChild(hwnd, target):
+            return
+        _, _, width, height = win32gui.GetClientRect(hwnd)
+        point = win32gui.ClientToScreen(hwnd, (width // 2, height // 2))
+        if self._restore_position is None:
+            self._restore_position = (x, y)  # 只记录第一次移动前的位置
+        try:
+            win32api.SetCursorPos(point)
+            time.sleep(0.001)
+        except OSError as exc:
+            raise InputFocusError(f"无法把光标移入游戏窗口：{exc}") from exc
+        require_pointer_target(hwnd, point)
+
+    def _exit_side_button_target(self):
+        if any(isinstance(value, MouseButton) for value in self._held_outputs.values()):
+            return
+        self._restore_cursor()
 
     def post(self, message, wParam, lParam, hwnd=None):
         # 同时覆盖框架继承的滚轮、移动和逐字符输入。抬起必须发回按下时的窗口。
@@ -185,12 +215,20 @@ class GameInteraction(PostMessageInteraction):
         if source in self._pending_key_releases:
             self.send_key_up(source)
         target, count = self._pressed_keys.get(source) or (key_mapping.resolve(source), 0)
-        output = self._held_outputs.get(target) or keyboard_key(target, use_vk=target != source)
+        button = MOUSE_BUTTONS.get(target) if target in MOUSE_KEYS else None
+        if button is not None:
+            output = button
+        else:
+            output = self._held_outputs.get(target) or keyboard_key(target, use_vk=target != source)
         if activate:
             require_foreground(hwnd)
         elif not hwnd or win32gui.GetForegroundWindow() != hwnd:
             return False
-        self.keyboard.press(output)
+        if button is not None:
+            self._enter_side_button_target()
+            self.mouse.press(output)
+        else:
+            self.keyboard.press(output)
         self._held_outputs[target] = output
         self._pressed_keys[source] = target, count + 1
         return True
@@ -206,11 +244,19 @@ class GameInteraction(PostMessageInteraction):
             self._pressed_keys[source] = target, count - 1
             return
         if not any(k != source and held == target for k, (held, _) in self._pressed_keys.items()):
-            try:
-                self.keyboard.release(self._held_outputs[target])
-            except Exception:
-                self._pending_key_releases.add(source)
-                raise
-            del self._held_outputs[target]
+            output = self._held_outputs[target]
+            if isinstance(output, MouseButton):
+                # 释放同样要投递到游戏窗口，否则游戏里的键会一直按住。
+                self._enter_side_button_target()
+                self.mouse.release(output)
+                del self._held_outputs[target]
+                self._exit_side_button_target()
+            else:
+                try:
+                    self.keyboard.release(output)
+                except Exception:
+                    self._pending_key_releases.add(source)
+                    raise
+                del self._held_outputs[target]
         del self._pressed_keys[source]
         self._pending_key_releases.discard(source)
