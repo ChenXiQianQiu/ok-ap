@@ -1692,3 +1692,21 @@ msgstr "Semillas no encontradas o no disponibles"
 
 msgid "进出家园后未检测到加载画面，已停止移动。"
 msgstr "No apareció la pantalla de carga al entrar o salir del hogar. Se ha detenido el movimiento."
+
+msgid "推理设置"
+msgstr "Ajustes de inferencia"
+
+msgid "使用 Windows ML 加速"
+msgstr "Usar aceleración de Windows ML"
+
+msgid "使用 Windows ML 推理 YOLO 和 OCR。支持的系统可能在后台下载 GPU 或 NPU 推理组件。修改推理设置后重启应用生效。"
+msgstr "Usa Windows ML para la inferencia de YOLO y OCR. Los sistemas compatibles pueden descargar componentes de GPU o NPU en segundo plano. Los cambios en los ajustes de inferencia se aplican al reiniciar la aplicación."
+
+msgid "推理后端"
+msgstr "Backend de inferencia"
+
+msgid "自动选择"
+msgstr "Selección automática"
+
+msgid "选择优先使用的后端。所选后端不可用时自动回退。"
+msgstr "Elige el backend preferido. La aplicación cambia automáticamente a otro si el backend seleccionado no está disponible."
