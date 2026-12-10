@@ -3,7 +3,7 @@
 from src.combat import Combat, CombatTeamError
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
 from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
-from src.image.kibo_hunt import confirmed_markers, has_kibo_target_lock
+from src.image.kibo_hunt import draw_shiny_badges, has_kibo_target_lock, special_kibo_badges
 from src.image.route_navigation import minimap_heading
 from src.route.base_scheduler import RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
@@ -91,8 +91,12 @@ class ShinyScheduler(DefaultScheduler):
             self.task.next_frame()
 
     def on_frame(self, frame):
-        if next(confirmed_markers(frame), None) is not None:
-            raise RoutePause(self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"), frame)
+        if badges := tuple(special_kibo_badges(frame)):
+            raise RoutePause(
+                self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"),
+                frame,
+                notification_frame=draw_shiny_badges(frame, badges),
+            )
 
     def _target_visible(self, frame):
         return self.has_target_lock(frame) or battle_visible(frame)

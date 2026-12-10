@@ -250,6 +250,7 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         task.loop = Mock(return_value=range(3))
         task._can_drive = Mock(return_value=True)
         frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
+        assert frame is not None
         candidates = list(special_kibo_markers(hunt_view(frame)))
         self.assertTrue(any(math.dist(p, (345, 295)) < 8 for p in candidates))
         task._map_hud = Mock(return_value=False)
@@ -272,7 +273,9 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         task.replay_segment.assert_not_called()
         task.executor.pause.assert_called_once()
         self.assertTrue(task.log_info.call_args.kwargs["notify"])
-        self.assertIs(task.log_info.call_args.kwargs["images"], frame)
+        annotated = task.log_info.call_args.kwargs["images"]
+        self.assertEqual(annotated.shape, frame.shape)
+        self.assertTrue(np.any(np.any(annotated != frame, axis=2) & np.all(annotated == (60, 255, 60), axis=2)))
         self.assertIsNone(task.scheduler)
         self.assertIsNone(task.running_route_key)
 
@@ -2433,7 +2436,9 @@ class TestHuntSequence(unittest.TestCase):
             task._inspect_frame(frame)
         task._map_text.assert_not_called()
         task.executor.pause.assert_called_once()
-        self.assertIs(task.log_info.call_args.kwargs["images"], frame)
+        annotated = task.log_info.call_args.kwargs["images"]
+        self.assertEqual(annotated.shape, frame.shape)
+        self.assertTrue(np.any(annotated != frame))
 
     def test_gold_background_without_ring_edge_needs_no_distance(self):
         view = np.zeros((540, 960, 3), np.uint8)

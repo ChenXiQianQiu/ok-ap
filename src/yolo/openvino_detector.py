@@ -16,6 +16,9 @@ class OpenVinoYolo8Detect:
         model_h=640,
         model_w=640,
         iou_thres=0.45,
+        *,
+        input_size: tuple[int, int] | None = None,
+        cpu_threads: int | None = None,
     ):
         self.dic_labels = labels or {0: "battle_end"}
         self.weights = weights
@@ -27,11 +30,14 @@ class OpenVinoYolo8Detect:
 
         try:
             model = self.core.read_model(model=self.openfile_name_model)
+            if input_size is not None or model.input().partial_shape.is_dynamic:
+                width, height = input_size or self.model_size
+                model.reshape([1, 3, height, width])
 
             device_used = "CPU"
             compiled_model = None
 
-            if "NPU" in self.core.available_devices:
+            if cpu_threads is None and "NPU" in self.core.available_devices:
                 try:
                     compiled_model = self.core.compile_model(
                         model=model,
@@ -43,17 +49,20 @@ class OpenVinoYolo8Detect:
                     pass
 
             if compiled_model is None:
+                config = {"PERFORMANCE_HINT": "LATENCY"}
+                if cpu_threads is not None:
+                    config.update(INFERENCE_NUM_THREADS=str(cpu_threads), INFERENCE_PRECISION_HINT="f32")
                 compiled_model = self.core.compile_model(
                     model=model,
                     device_name="CPU",
-                    config={"PERFORMANCE_HINT": "LATENCY"},
+                    config=config,
                 )
 
             self.compiled_model = compiled_model
             self.input_layer = compiled_model.input(0)
             self.output_layer = compiled_model.output(0)
-            self.input_width = self.input_layer.shape[2]
-            self.input_height = self.input_layer.shape[3]
+            self.input_height = self.input_layer.shape[2]
+            self.input_width = self.input_layer.shape[3]
             logger.info(
                 f"OpenVINO model compiled successfully for {device_used} {self.input_width}x{self.input_height}."
             )
@@ -64,10 +73,10 @@ class OpenVinoYolo8Detect:
     def letterbox(self, img: np.ndarray, new_shape: tuple[int, int] = (640, 640)) -> tuple[np.ndarray, tuple[int, int]]:
         shape = img.shape[:2]
 
-        r = min(new_shape[0] / shape[0], new_shape[1] / shape[1])
+        r = min(new_shape[0] / shape[1], new_shape[1] / shape[0])
 
         new_unpad = round(shape[1] * r), round(shape[0] * r)
-        dw, dh = (new_shape[1] - new_unpad[0]) / 2, (new_shape[0] - new_unpad[1]) / 2
+        dw, dh = (new_shape[0] - new_unpad[0]) / 2, (new_shape[1] - new_unpad[1]) / 2
 
         if shape[::-1] != new_unpad:
             img = cv2.resize(img, new_unpad, interpolation=cv2.INTER_LINEAR)
@@ -143,7 +152,7 @@ class OpenVinoYolo8Detect:
             h, w = image.shape[:2]
             img_data, pad = self._preprocess(image)
 
-            results = compiled_model({input_layer: img_data})
+            results = compiled_model.infer_new_request({input_layer: img_data})
             outputs = results[output_layer]
 
             boxes = self._postprocess(outputs, pad, (h, w), threshold, label)
