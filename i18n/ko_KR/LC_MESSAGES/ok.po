@@ -1693,6 +1693,26 @@ msgstr "찾지 못했거나 구매할 수 없는 씨앗"
 msgid "进出家园后未检测到加载画面，已停止移动。"
 msgstr "홈 이동을 확인한 후 로딩 화면이 나타나지 않아 이동을 중단했습니다."
 
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "자동 전투를 켜지 않고도 적의 붉은/노란 섬광 공격 신호를 단독으로 감지해 회피하거나 패리합니다."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "붉은 섬광 회피 사용"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "노란 섬광 패리 사용"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "붉은 섬광 공격 신호가 감지되면 자동으로 회피 키를 누릅니다."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "노란 섬광 공격 신호가 감지되면 자동으로 패리 키를 누릅니다."
+
 msgid "推理设置"
 msgstr "추론 설정"
 

@@ -1693,6 +1693,26 @@ msgstr "未找到可购买的种子"
 msgid "进出家园后未检测到加载画面，已停止移动。"
 msgstr "进出家园后未检测到加载画面，已停止移动。"
 
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "启用红光闪避"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "启用黄光弹反"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "检测到红光招式提示时自动按下闪避键。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "检测到黄光招式提示时自动按下弹反键。"
+
 msgid "推理设置"
 msgstr "推理设置"
 
