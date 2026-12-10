@@ -999,6 +999,7 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         self.stack.enter_context(patch.object(ctrl_cls, "start_device", ctrl_cls.start_device))
         self.stack.enter_context(patch.object(ctrl_cls, "_wait_until_device_ready", ctrl_cls._wait_until_device_ready))
         self.stack.enter_context(patch.object(ctrl_cls, "check_device_error", ctrl_cls.check_device_error))
+        self.stack.enter_context(patch.object(ctrl_cls, "check_resolution", ctrl_cls.check_resolution))
         self.stack.enter_context(patch.object(ctrl_cls, "_do_start", ctrl_cls._do_start))
         self.stack.enter_context(patch.object(exec_cls, "_prepare_task_for_run", exec_cls._prepare_task_for_run))
         self.stack.enter_context(patch.object(exec_cls, "start", exec_cls.start))
@@ -1053,7 +1054,7 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         self.stack.enter_context(patch.object(controller, "check_device_error", return_value=None))
         self.stack.enter_context(
             patch.object(
-                controller, "_wait_until_login_page", side_effect=lambda: (wait_login_calls.append(1), True)[1]
+                controller, "_wait_until_login_page", side_effect=lambda *a, **kw: (wait_login_calls.append(1), True)[1]
             )
         )
 

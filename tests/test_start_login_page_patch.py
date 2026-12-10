@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import threading
 import unittest
@@ -15,6 +16,7 @@ from ok import og
 from ok.core import start_controller
 from ok.device.capture import BitBltCaptureMethod, WindowsGraphicsCaptureMethod
 from ok.feature.FeatureSet import FeatureSet
+from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
 from src.config import config
 from src.data.feature_list import FeatureList
@@ -38,6 +40,15 @@ def _load_login_source_frame():
     raise AssertionError("login_out annotation not found in ok_templates/coco_annotations.json")
 
 
+def _update_frame():
+    # Issue #231 的局部回归样本，按原画面位置放回。仅用于测试。
+    popup = cv2.imread(str(ROOT / "tests/fixtures/login/resource_update.jpg"))
+    assert popup is not None
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    frame[420:700, 480:1440] = popup
+    return frame
+
+
 class _PatchedStartController(Protocol):
     LOGIN_PAGE_POLL_INTERVAL: float
     LOGIN_PAGE_REFRESH_INTERVAL: float
@@ -53,6 +64,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
         self.stack.enter_context(patch.object(cls, "start_device", cls.start_device))
         self.stack.enter_context(patch.object(cls, "_wait_until_device_ready", cls._wait_until_device_ready))
         self.stack.enter_context(patch.object(cls, "check_device_error", cls.check_device_error))
+        self.stack.enter_context(patch.object(cls, "check_resolution", cls.check_resolution))
         for attr in (
             "_wait_until_login_page",
             "LOGIN_PAGE_POLL_INTERVAL",
@@ -84,7 +96,12 @@ class TestStartLoginPagePatch(unittest.TestCase):
         device_manager.capture_method = capture_method
         device_manager.hwnd_window = capture_method.hwnd_window
 
-        executor = SimpleNamespace(feature_set=feature_set)
+        self.ocr_lib = Mock()
+        executor = SimpleNamespace(
+            feature_set=feature_set,
+            ocr_lib=self.ocr_lib,
+            check_frame_and_resolution=Mock(return_value=(True, "1920x1080")),
+        )
         global_config = Mock()
         global_config.get_config.return_value = {"Launch with DX11": False}
         communicate = Mock()
@@ -106,8 +123,6 @@ class TestStartLoginPagePatch(unittest.TestCase):
         self.stack.enter_context(patch.object(controller, "_wait_until_started_window_stable", return_value=True))
         if mock_ready:
             self.stack.enter_context(patch.object(controller, "check_device_error", return_value=None))
-        else:
-            self.stack.enter_context(patch.object(controller, "check_resolution", return_value=None))
         return controller, device_manager, communicate, exit_event
 
     def test_startup_reads_both_backends_without_activating_or_restoring_game(self):
@@ -119,7 +134,9 @@ class TestStartLoginPagePatch(unittest.TestCase):
                 method.connected.return_value = True
                 method.get_frame.side_effect = [np.zeros_like(login), login]
                 features = Mock()
-                features.find_feature.return_value = [object()]
+                features.find_feature.side_effect = lambda frame, name, **kw: (
+                    [object()] if frame is login and name == FeatureList.login_out.value else []
+                )
                 controller, _, _, _ = self._build_controller_env(
                     connected=False, capture_method=method, feature_set=features, mock_ready=False
                 )
@@ -269,8 +286,104 @@ class TestStartLoginPagePatch(unittest.TestCase):
             self.assertTrue(controller.start_device(initial_refresh_done=True))
         capture_method.hwnd_window.bring_to_front.assert_not_called()
         capture_method.get_frame.assert_called_once_with(busy_wait=1)
-        feature_set.find_feature.assert_not_called()
+        self.assertEqual(
+            [call.args[1] for call in feature_set.find_feature.call_args_list], [FeatureList.confirm_button.value]
+        )
+        self.ocr_lib.assert_not_called()
         communicate.starting_emulator.emit.assert_called_once_with(True, None, 0)
+
+    def test_issue_231_confirms_update_and_waits_for_login_even_after_long_download(self):
+        ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        login = _load_login_source_frame()
+        update = _update_frame()
+        blank = np.zeros_like(update)
+        for connected in (False, True):
+            with self.subTest(connected=connected):
+                method = Mock()
+                method.connected.return_value = True
+                controller, dm, _, _ = self._build_controller_env(
+                    connected=connected, capture_method=method, feature_set=features, mock_ready=False
+                )
+                self.ocr_lib.return_value = ocr
+                clock = Mock()
+                clock.monotonic.return_value = 10.0
+                # 已连接时弹窗可能只出现在首帧。新启动时它可能稍后出现并短暂停留。
+                frames = iter([update, blank, login] if connected else [blank, update, update, blank, login])
+
+                def capture(busy_wait=0):
+                    frame = next(frames)
+                    if frame is blank and dm.interaction.click.called:
+                        clock.monotonic.return_value += 3600
+                    return frame
+
+                method.get_frame.side_effect = capture
+                with patch.object(start_login_page_patch, "time", clock):
+                    self.assertTrue(controller.start_device())
+                dm.interaction.click.assert_called_once_with(1173, 670, down_time=0.05)
+                self.assertIsNone(next(frames, None), "必须等到登录页出现才能启动任务")
+
+    def test_unrelated_confirmation_does_not_click_or_block_connected_game(self):
+        method = Mock()
+        method.connected.return_value = True
+        method.get_frame.return_value = _update_frame()
+        features = Mock()
+        features.find_feature.return_value = [Mock()]
+        controller, dm, _, _ = self._build_controller_env(
+            connected=True, capture_method=method, feature_set=features, mock_ready=False
+        )
+        self.ocr_lib.return_value.ocr.return_value = [[(None, ("是否退出游戏？", 0.99))]]
+        self.assertTrue(controller.start_device())
+        dm.interaction.click.assert_not_called()
+        method.get_frame.assert_called_once_with(busy_wait=1)
+
+    def test_cancel_during_update_recognition_prevents_click(self):
+        method = Mock()
+        method.connected.return_value = True
+        method.get_frame.return_value = _update_frame()
+        features = Mock()
+        features.find_feature.return_value = [Mock()]
+        controller, dm, _, _ = self._build_controller_env(connected=False, capture_method=method, feature_set=features)
+
+        def cancel_during_ocr(image):
+            controller.cancel_start()
+            return [[(None, ("需要更新 1.2G", 0.99)), (None, ("的游戏资源", 0.99))]]
+
+        self.ocr_lib.return_value.ocr.side_effect = cancel_during_ocr
+        self.assertFalse(controller.start_device())
+        dm.interaction.click.assert_not_called()
+
+    def test_failed_update_click_retries_only_after_delay_and_fresh_recognition(self):
+        update = _update_frame()
+        login = _load_login_source_frame()
+        method = Mock()
+        method.connected.return_value = True
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        controller, dm, _, _ = self._build_controller_env(connected=False, capture_method=method, feature_set=features)
+        clock = Mock()
+        clicks = []
+        frames = iter([(0, update), (1, update), (6, update), (7, update), (8, login)])
+
+        def capture(busy_wait=0):
+            clock.monotonic.return_value, frame = next(frames)
+            return frame
+
+        def recognize(image):
+            message = "是否退出游戏？" if clock.monotonic() == 6 else "需要更新 1.2 G 的游戏资源"
+            return [[(None, (message, 0.99))]]
+
+        def click(*args, **kwargs):
+            clicks.append(clock.monotonic())
+            return len(clicks) > 1
+
+        method.get_frame.side_effect = capture
+        self.ocr_lib.return_value.ocr.side_effect = recognize
+        dm.interaction.click.side_effect = click
+        with patch.object(start_login_page_patch, "time", clock):
+            self.assertTrue(controller.start_device())
+        self.assertEqual(clicks, [0, 7])
 
     def test_cancel_start_unblocks_waiting_for_page_login(self):
         splash_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
