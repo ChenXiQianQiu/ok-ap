@@ -1710,3 +1710,7 @@ msgstr "Selección automática"
 
 msgid "选择优先使用的后端。所选后端不可用时自动回退。"
 msgstr "Elige el backend preferido. La aplicación cambia automáticamente a otro si el backend seleccionado no está disponible."
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "Juego en la nube oficial"
