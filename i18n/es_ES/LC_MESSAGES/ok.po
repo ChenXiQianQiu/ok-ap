@@ -1614,3 +1614,81 @@ msgstr "No se pudo confirmar la acción del molino. Revisa la pantalla del juego
 
 msgid "无法确认磨坊配方或原料数量（{product}）。"
 msgstr "No se pudo verificar la receta del molino o la cantidad de ingredientes ({product})."
+
+msgid "自动买种子"
+msgstr "Comprar semillas"
+
+msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
+msgstr "Entra en tu hogar y compra en un solo pedido las semillas seleccionadas hasta el límite diario restante. Si ya estás en casa, saldrás y volverás a entrar."
+
+msgid "金麦种子"
+msgstr "Semillas de trigo dorado"
+
+msgid "新月薯种子"
+msgstr "Semillas de patata de luna creciente"
+
+msgid "丰盈玉米种子"
+msgstr "Semillas de maíz abundante"
+
+msgid "脆心红萝种子"
+msgstr "Semillas de zanahoria crujiente"
+
+msgid "红茄种子"
+msgstr "Semillas de tomate"
+
+msgid "糖心包菜种子"
+msgstr "Semillas de col dulce"
+
+msgid "狼椒种子"
+msgstr "Semillas de chile lobo"
+
+msgid "水灵瓜种子"
+msgstr "Semillas de sandía jugosa"
+
+msgid "金沙南瓜种子"
+msgstr "Semillas de calabaza dorada"
+
+msgid "派派种子"
+msgstr "Semillas de fruta Pai"
+
+msgid "月麻种子"
+msgstr "Semillas de lino lunar"
+
+msgid "云棉种子"
+msgstr "Semillas de algodón de nube"
+
+msgid "点击失败，已停止购买。"
+msgstr "Error al hacer clic. Se ha detenido la compra."
+
+msgid "无法确认进出家园的提示。"
+msgstr "No se pudo identificar el aviso para entrar en el hogar o salir de él."
+
+msgid "未找到栗栗花小铺的交互图标。"
+msgstr "No se encontró el icono para hablar con la vendedora de semillas."
+
+msgid "未能打开小铺或开启批量购买。"
+msgstr "No se pudo abrir la tienda o activar la compra múltiple."
+
+msgid "小铺已有待购买商品，请清空后重试。"
+msgstr "Ya hay productos seleccionados. Vacía la cesta y vuelve a intentarlo."
+
+msgid "无法核对商品或最大数量，已停止购买。"
+msgstr "No se pudo verificar el producto o la cantidad máxima. Se ha detenido la compra."
+
+msgid "结算前商品或数量发生变化，已取消付款。"
+msgstr "Los productos o las cantidades cambiaron antes del pago. Se ha cancelado el pago."
+
+msgid "已点击购买但未确认到账，请检查背包后再运行。"
+msgstr "Se pulsó Comprar, pero no se pudo confirmar la entrega. Revisa el inventario antes de volver a ejecutar la tarea."
+
+msgid "已购买种子"
+msgstr "Semillas compradas"
+
+msgid "请先勾选要购买的种子。"
+msgstr "Selecciona primero las semillas que quieres comprar."
+
+msgid "未找到可购买的种子"
+msgstr "Semillas no encontradas o no disponibles"
+
+msgid "进出家园后未检测到加载画面，已停止移动。"
+msgstr "No apareció la pantalla de carga al entrar o salir del hogar. Se ha detenido el movimiento."

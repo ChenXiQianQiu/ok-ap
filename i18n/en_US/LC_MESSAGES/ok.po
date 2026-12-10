@@ -1614,3 +1614,81 @@ msgstr "Could not confirm the mill action. Check the game screen and production 
 
 msgid "无法确认磨坊配方或原料数量（{product}）。"
 msgstr "Could not verify the mill recipe or ingredient quantity ({product})."
+
+msgid "自动买种子"
+msgstr "Buy seeds"
+
+msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
+msgstr "Enter your home and buy the remaining daily stock of the selected seeds in one order. If already home, leave and re-enter first."
+
+msgid "金麦种子"
+msgstr "Golden wheat seeds"
+
+msgid "新月薯种子"
+msgstr "Crescent potato seeds"
+
+msgid "丰盈玉米种子"
+msgstr "Bountiful corn seeds"
+
+msgid "脆心红萝种子"
+msgstr "Crisp carrot seeds"
+
+msgid "红茄种子"
+msgstr "Tomato seeds"
+
+msgid "糖心包菜种子"
+msgstr "Sweetheart cabbage seeds"
+
+msgid "狼椒种子"
+msgstr "Wolf pepper seeds"
+
+msgid "水灵瓜种子"
+msgstr "Juicy watermelon seeds"
+
+msgid "金沙南瓜种子"
+msgstr "Golden sand pumpkin seeds"
+
+msgid "派派种子"
+msgstr "Pie fruit seeds"
+
+msgid "月麻种子"
+msgstr "Moon flax seeds"
+
+msgid "云棉种子"
+msgstr "Cloud cotton seeds"
+
+msgid "点击失败，已停止购买。"
+msgstr "Click failed. Purchasing stopped."
+
+msgid "无法确认进出家园的提示。"
+msgstr "Could not identify the prompt to enter or leave home."
+
+msgid "未找到栗栗花小铺的交互图标。"
+msgstr "Could not find the seed shop interaction icon."
+
+msgid "未能打开小铺或开启批量购买。"
+msgstr "Could not open the shop or enable bulk buying."
+
+msgid "小铺已有待购买商品，请清空后重试。"
+msgstr "The cart already contains items. Clear it and try again."
+
+msgid "无法核对商品或最大数量，已停止购买。"
+msgstr "Could not verify the item or maximum quantity. Purchasing stopped."
+
+msgid "结算前商品或数量发生变化，已取消付款。"
+msgstr "The items or quantities changed before checkout. Payment was cancelled."
+
+msgid "已点击购买但未确认到账，请检查背包后再运行。"
+msgstr "Purchase clicked, but receipt was not confirmed. Check your inventory before running again."
+
+msgid "已购买种子"
+msgstr "Seeds purchased"
+
+msgid "请先勾选要购买的种子。"
+msgstr "Select the seeds to buy first."
+
+msgid "未找到可购买的种子"
+msgstr "Seeds not found or unavailable"
+
+msgid "进出家园后未检测到加载画面，已停止移动。"
+msgstr "No loading screen appeared after confirming travel. Movement stopped."
