@@ -18,6 +18,7 @@ class RunPatrolTask(BaseRouteTask):
         super().__init__(*args, **kwargs)
         self.name = self.tr("运行巡游")
         self.description = self.tr("按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。")
+        self.support_schedule_task = True
         self.default_config = {self.route_config_key: []}
         self.config_type = {self.route_config_key: {"type": "patrol_queue", "options_provider": self.choices}}
         self.progress = None
